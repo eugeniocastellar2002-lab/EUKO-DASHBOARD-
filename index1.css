@@ -1046,3 +1046,44 @@ svg.chart{touch-action:pan-y}
 @media print{.glass::before,.sg::before{display:none!important}}
 
 @media (max-width:480px){.top{gap:4px;padding:6px 7px}.top .iconbtn{width:34px;height:34px}.top .iconbtn svg.i{width:17px;height:17px}}
+
+/* ---------- 25. cristal líquido ligero (poco desenfoque, más brillo) + sin parpadeo ---------- */
+:root{--lq-blur:5px;--lq-spec:rgba(255,255,255,.34);--lq-disp-a:rgba(255,110,200,.16);--lq-disp-b:rgba(90,200,255,.18)}
+:root[data-theme="light"]{--lq-spec:rgba(255,255,255,.85);--lq-disp-a:rgba(255,120,200,.14);--lq-disp-b:rgba(80,170,255,.2)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--lq-spec:rgba(255,255,255,.85);--lq-disp-a:rgba(255,120,200,.14);--lq-disp-b:rgba(80,170,255,.2)}}
+/* las tarjetas no llevan desenfoque propio (evita capas apiladas que parpadean); el brillo y el borde dan el efecto */
+.sg:not(.hero),.card.sg{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.sg:not(.hero){background:var(--lq-sheen),linear-gradient(150deg,var(--lq-a),var(--lq-b))}
+/* barras: desenfoque mínimo, el cristal se nota por brillo, refracción de color y borde */
+.top.glass,.dock.glass,.rail.glass,.modesw.glass{
+  -webkit-backdrop-filter:blur(var(--lq-blur)) saturate(200%);backdrop-filter:blur(var(--lq-blur)) saturate(200%);
+  background:radial-gradient(130% 90% at 50% -25%,var(--lq-spec),transparent 62%),radial-gradient(90% 70% at 50% 135%,var(--lq-disp-b),transparent 70%),linear-gradient(150deg,var(--lq-a),var(--lq-b));
+  box-shadow:var(--lq-edge),inset 2px 0 3px -2px var(--lq-disp-a),inset -2px 0 3px -2px var(--lq-disp-b),var(--lq-drop)}
+/* simetría del selector de modo: .mb también es una utilidad de margen, aquí se anula */
+.modesw .mb{margin:0;padding:0 8px;min-width:0;line-height:1;text-align:center;white-space:nowrap}
+.modesw .mb span{display:block;line-height:1;transform:translateY(.5px)}
+.modesw .mb svg.i{flex:none;display:block}
+.modebar{display:flex;justify-content:center}
+/* botones: contenido siempre centrado */
+.iconbtn,.btn,.chip,.plus,.rbtn,.dk{display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.iconbtn svg,.btn svg,.chip svg{flex:none}
+.dock .dk{display:flex}.rbtn{display:grid}.plus{display:grid}
+/* selector Entrada / Salida de la bandeja */
+.bseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:999px;margin:0 0 14px;background:var(--lq-b);box-shadow:inset 0 1px 1px rgba(255,255,255,.14),inset 0 0 0 1px var(--gb)}
+.bseg button{height:40px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:700;font-size:13.5px;color:var(--fg2);transition:background .2s,color .2s,box-shadow .2s}
+.bseg button svg.i{width:17px;height:17px;flex:none}
+.bseg button.on{color:var(--fg);background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.1));box-shadow:inset 0 1px 1px rgba(255,255,255,.55),0 6px 16px -8px rgba(0,0,0,.45)}
+:root[data-theme="light"] .bseg button.on{background:linear-gradient(180deg,#fff,rgba(255,255,255,.7));box-shadow:inset 0 1px 1px #fff,0 6px 16px -8px rgba(30,34,48,.35)}
+.bseg em{font-style:normal;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--bad);color:#fff;font-size:11px;font-weight:800;display:inline-grid;place-items:center}
+/* móvil / táctil: la barra inferior sin backdrop-filter (causa del parpadeo), cristal por tinte + borde */
+@media (max-width:900px),(hover:none){
+  .dock.glass{-webkit-backdrop-filter:none;backdrop-filter:none;
+    background:radial-gradient(130% 90% at 50% -25%,var(--lq-spec),transparent 62%),radial-gradient(90% 70% at 50% 135%,var(--lq-disp-b),transparent 70%),linear-gradient(150deg,var(--modal-bg),var(--modal-bg))}
+  .dockin{width:100%;max-width:520px}
+  .dock{transform:none;will-change:auto}
+  .dk:active,.plus:active{transform:none}
+  .dk,.plus{transition:color .2s}
+  .lens.ready{transition:transform .35s var(--spring),width .35s var(--spring),opacity .2s}
+  .top.glass,.rail.glass,.modesw.glass{-webkit-backdrop-filter:blur(4px) saturate(170%);backdrop-filter:blur(4px) saturate(170%)}
+}
+@media print{.modebar{display:none!important}}
