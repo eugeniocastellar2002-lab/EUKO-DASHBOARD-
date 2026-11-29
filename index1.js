@@ -161,7 +161,7 @@ const ico=(n,cls)=>'<svg class="i'+(cls?' '+cls:'')+'" viewBox="0 0 24 24" aria-
 
 /* ===== datos y guardado ===== */
 const LS='euko-dashboard-v1',LSB=LS+'-bak';
-const S={clients:[],transactions:[],tasks:[],files:[],settings:{goal:8000000,hideDemo:false}};
+const S={clients:[],transactions:[],tasks:[],files:[],settings:{goal:8000000,hideDemo:false},fin:{}};
 const FKINDS=['Comprobante de pago','Pendiente por cobrar','Crédito','Otro'];
 const METHODS=['Efectivo','Transferencia','Tarjeta','Crédito'];
 const meta={saveErr:false,savedAt:0,noStorage:false,recovered:false};
@@ -171,7 +171,7 @@ let bakAt=0;
 const STATUS_C=['Activo','Pendiente','Inactivo'];
 
 function sanitize(r){
-  const o={clients:[],transactions:[],tasks:[],files:[],settings:{goal:8000000,hideDemo:false,budgets:{}}};
+  const o={clients:[],transactions:[],tasks:[],files:[],settings:{goal:8000000,hideDemo:false,budgets:{}},fin:window.EUKOX&&EUKOX.san?EUKOX.san(null):{}};
   if(!r||typeof r!=='object')return o;
   const str=v=>typeof v==='string'?v:(v==null?'':String(v));
   const num=v=>{v=Number(v);return isFinite(v)&&v>0?Math.round(v):0};
@@ -182,7 +182,7 @@ function sanitize(r){
   arr(r.clients).forEach(c=>{if(!c||typeof c!=='object')return;const name=str(c.name).trim();if(!name)return;
     o.clients.push({id:ic(c.id),name,phone:str(c.phone),email:str(c.email),plan:str(c.plan),fee:num(c.fee),status:STATUS_C.indexOf(c.status)>=0?c.status:'Activo',joined:dt(c.joined)||today(),nextPay:dt(c.nextPay),notes:str(c.notes),payEntity:str(c.payEntity).slice(0,40),photo:okPhoto(c.photo),alias:str(c.alias).trim().slice(0,40),code:str(c.code).trim().slice(0,24)})});
   arr(r.transactions).forEach(x=>{if(!x||typeof x!=='object')return;const amount=num(x.amount);if(!amount||(x.type!=='ingreso'&&x.type!=='egreso'))return;
-    o.transactions.push({id:it(x.id),type:x.type,date:dt(x.date)||today(),amount,category:str(x.category).trim()||'Otros',concept:str(x.concept),clientId:str(x.clientId),status:x.status==='Pendiente'?'Pendiente':'Completado',method:METHODS.indexOf(x.method)>=0?x.method:'',entity:str(x.entity).slice(0,40),installments:Math.min(60,num(x.installments))})});
+    o.transactions.push({id:it(x.id),type:x.type,date:dt(x.date)||today(),amount,category:str(x.category).trim()||'Otros',concept:str(x.concept),clientId:str(x.clientId),status:x.status==='Pendiente'?'Pendiente':'Completado',method:METHODS.indexOf(x.method)>=0?x.method:'',entity:str(x.entity).slice(0,40),installments:Math.min(60,num(x.installments)),code:str(x.code).slice(0,24),account:str(x.account).slice(0,40)})});
   arr(r.tasks).forEach(t=>{if(!t||typeof t!=='object')return;const text=str(t.text).trim();if(!text)return;
     o.tasks.push({id:ik(t.id),date:dt(t.date)||today(),text,done:!!t.done,clientId:str(t.clientId),createdAt:str(t.createdAt)})});
   const owners=new Set(o.clients.map(c=>'client:'+c.id).concat(o.transactions.map(x=>'tx:'+x.id))),ifl=mk();
@@ -191,9 +191,10 @@ function sanitize(r){
   const st=r.settings&&typeof r.settings==='object'?r.settings:{};
   o.settings={goal:isFinite(Number(st.goal))&&Number(st.goal)>=0?Math.round(Number(st.goal)):8000000,hideDemo:!!st.hideDemo,budgets:{}};
   if(st.budgets&&typeof st.budgets==='object'&&!Array.isArray(st.budgets)){let n=0;Object.keys(st.budgets).forEach(k=>{const v=num(st.budgets[k]),key=str(k).trim().slice(0,40);if(key&&v&&n<40&&!(key in o.settings.budgets)){o.settings.budgets[key]=v;n++}})}
+  if(window.EUKOX&&EUKOX.san)o.fin=EUKOX.san(r.fin,o);
   return o;
 }
-const snapshotJSON=()=>JSON.stringify({clients:S.clients,transactions:S.transactions,tasks:S.tasks,files:S.files,settings:S.settings});
+const snapshotJSON=()=>JSON.stringify({clients:S.clients,transactions:S.transactions,tasks:S.tasks,files:S.files,settings:S.settings,fin:S.fin});
 function readKey(k){const t=localStorage.getItem(k);return t?JSON.parse(t):null}
 function load(){
   let r=null;
@@ -203,9 +204,11 @@ function load(){
   Object.assign(S,sanitize(r));
 }
 function save(force){
+  let prev=null;try{prev=localStorage.getItem(LS)}catch(e){}
+  if(!applyingRemote&&window.EUKOX&&EUKOX.onSave){try{EUKOX.onSave(prev)}catch(e){console.error(e)}}
   const json=snapshotJSON();
   try{
-    const now=Date.now(),prev=localStorage.getItem(LS);
+    const now=Date.now();
     if(prev&&(force||now-bakAt>300000)){try{localStorage.setItem(LSB,prev);bakAt=now}catch(e){}}
     localStorage.setItem(LS,json);
     meta.saveErr=false;meta.savedAt=now;
@@ -239,14 +242,14 @@ function cloudBoxInner(){
 }
 let pendingChoice=null;
 const cloudApi={
-  getState:()=>({clients:S.clients,transactions:S.transactions,tasks:S.tasks,files:S.files,settings:S.settings,profile:PF}),
+  getState:()=>({clients:S.clients,transactions:S.transactions,tasks:S.tasks,files:S.files,settings:S.settings,fin:S.fin,profile:PF}),
   fget:id=>fget(id),fput:(id,b)=>fput(id,b),
   filesReady:()=>{try{render(false);if(typeof refreshFiles==='function')refreshFiles()}catch(e){}},
-  hasData:()=>S.clients.length+S.transactions.length+S.tasks.length>0,
+  hasData:()=>S.clients.length+S.transactions.length+S.tasks.length+(S.fin&&S.fin.ptx?S.fin.ptx.length+S.fin.xf.length:0)>0,
   apply:o=>{
     const n=sanitize(o);applyingRemote=true;
     if(o&&o.profile&&typeof o.profile==='object'){const q=o.profile;PF={name:String(q.name||'').slice(0,40),code:String(q.code||'').slice(0,24),photo:okPhoto(q.photo)};try{localStorage.setItem(PFK,JSON.stringify(PF))}catch(e){}try{applyProfile()}catch(e){}}
-    try{S.clients=n.clients;S.transactions=n.transactions;S.tasks=n.tasks;S.settings=n.settings;
+    try{S.clients=n.clients;S.transactions=n.transactions;S.tasks=n.tasks;S.settings=n.settings;S.fin=n.fin;
       const owners=new Set(S.clients.map(c=>'client:'+c.id).concat(S.transactions.map(x=>'tx:'+x.id)));S.files=n.files;
       undoStack.length=0;save(true)}
     finally{applyingRemote=false}
@@ -432,7 +435,7 @@ function donut(items,total,fFor){
   const R=54,C=2*Math.PI*R;let off=0;
   let s='<div class="dwrap"><svg viewBox="0 0 140 140" width="150" height="150" role="img" aria-label="Distribución de egresos"><defs>'+[0,1,2,3,4,5].map(k=>'<linearGradient id="gd'+k+'" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--d'+k+'a)"/><stop offset="1" stop-color="var(--d'+k+'b)"/></linearGradient>').join('')+'</defs><circle cx="70" cy="70" r="'+R+'" fill="none" stroke="var(--field)" stroke-width="16"/>';
   items.forEach((it,i)=>{const len=Math.max(total?it.v/total*C-3:0,0);
-    s+='<circle class="seg seg-c" style="--i:'+i+'" cx="70" cy="70" r="'+R+'" fill="none" stroke="url(#gd'+(i%6)+')" stroke-width="16" stroke-linecap="round" stroke-dasharray="'+len+' '+(C-len)+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 70 70)" tabindex="0" role="button" aria-label="'+esc(it.k)+'"'+drillA('movimientos',fFor(it))+tipA(it.k+'\n'+copRaw(it.v)+' · '+Math.round(it.v/total*100)+'%','Toca otra vez para ver los movimientos')+'/>';
+    s+='<circle class="seg seg-c" style="--i:'+i+'" cx="70" cy="70" r="'+R+'" fill="none" stroke="url(#gd'+(i%6)+')" stroke-width="16" stroke-linecap="round" stroke-dasharray="'+len+' '+(C-len)+'" stroke-dashoffset="'+(-off)+'" transform="rotate(-90 70 70)" tabindex="0" role="button" aria-label="'+esc(it.k)+'"'+(fFor?drillA('movimientos',fFor(it)):'')+tipA(it.k+'\n'+copRaw(it.v)+' · '+Math.round(it.v/total*100)+'%','Toca otra vez para ver los movimientos')+'/>';
     off+=total?it.v/total*C:0});
   return s+'</svg><div class="dtxt"><div><b class="num mv">'+kfmt(total)+'</b><small>total</small></div></div></div>';
 }
@@ -441,7 +444,7 @@ function txRow(x,mode){
   const inn=x.type==='ingreso',c=cname(x.clientId),full=mode==='full';
   const act=full?'<div class="c-act">'+(inn&&x.status==='Pendiente'?'<button class="iconbtn sm" data-act="markPaid" data-id="'+x.id+'" aria-label="Marcar como cobrado" data-tip="Marcar como cobrado">'+ico('tick')+'</button>':'<span class="mut">'+ico('chevR')+'</span>')+'</div>':'';
   const lead=x.entity?logoHtml(x.entity,38):'<div class="tico '+(inn?'in':'out')+'">'+ico(inn?'in':'out')+'</div>';
-  const sub=esc(c||'Sin cliente')+(x.method==='Crédito'?' · Crédito'+(x.installments?' · '+x.installments+' cuotas':''):x.entity?' · '+esc(entName(x.entity)):'');
+  const sub=esc(c||'Sin cliente')+(x.method==='Crédito'?' · Crédito'+(x.installments?' · '+x.installments+' cuotas':''):x.entity?' · '+esc(entName(x.entity)):'')+(x.code?' · <span class="tcode">'+esc(x.code)+'</span>':'');
   return '<div class="tr '+(full?'tx':'rc')+'" data-act="editTx" data-id="'+x.id+'" tabindex="0"><div class="who">'+lead+'<div><b>'+esc(x.concept||x.category)+'</b><small>'+sub+' '+clipHtml('tx:'+x.id)+'</small></div></div>'
    +'<div class="cell c-cat mut">'+esc(x.category)+'</div><div class="cell amt '+(inn?'in':'')+'">'+(inn?'+':'-')+cop(x.amount)+'</div><div class="cell c-st">'+statusPill(x.status)+'</div><div class="cell c-date mut">'+fdate(x.date)+'</div>'
    +'<div class="c-sub"><span>'+esc(x.category)+'</span><span>·</span><span>'+fdate(x.date)+'</span>'+(x.status==='Pendiente'?statusPill(x.status):'')+'</div>'+act+'</div>';
@@ -678,6 +681,7 @@ function render(animate){
   view.className='view'+(animate?' enter':'');
   view.innerHTML=html;
   navUI();
+  if(window.EUKOX&&EUKOX.afterRender){try{EUKOX.afterRender()}catch(e){}}
   if(animate)runCounts();
   if(fid){const el=document.getElementById(fid);if(el){el.focus({preventScroll:true});if(pos!=null&&el.setSelectionRange)try{el.setSelectionRange(pos,pos)}catch(e){}}}
   if(!animate)window.scrollTo(0,sy);
@@ -697,17 +701,19 @@ function refreshTx(){const a=$('#tlist');if(!a){return render(false)}const l=fil
 function refreshFilters(){ui.lim={c:30,t:30};const g=$('#gsearch');if(g&&document.activeElement!==g)g.value=ui.clientQ;ui.view==='clientes'?refreshClients():ui.view==='movimientos'?refreshTx():render(false)}
 
 /* navegación (menú lateral y barra inferior se crean una sola vez) */
+const curViews=()=>window.EUKOX&&EUKOX.views?EUKOX.views():VIEWS;
+const panelKeys=()=>window.EUKOX&&EUKOX.panelKeys?EUKOX.panelKeys():Object.keys(PANELS);
 function buildNav(){
-  $('#dock').innerHTML='<span class="lens" aria-hidden="true"></span>'+VIEWS.map(v=>'<button class="dk" data-act="nav" data-v="'+v.id+'" aria-label="'+v.label+'">'+ico(v.icon)+'<span class="lb">'+v.short+'</span></button>').join('')
+  $('#dock').innerHTML='<span class="lens" aria-hidden="true"></span>'+curViews().map(v=>'<button class="dk" data-act="nav" data-v="'+v.id+'" aria-label="'+v.label+'">'+ico(v.icon)+'<span class="lb">'+v.short+'</span></button>').join('')
     +'<div class="plusw"><button class="plus" id="plusbtn" data-act="quick" aria-label="Agregar" aria-expanded="false" aria-haspopup="menu">'+ico('plus')+'</button></div>';
   let dw=$('#dock').parentNode;
   if(!dw.classList.contains('dockin')){const d=document.createElement('div');d.className='dockin';dw.insertBefore(d,$('#dock'));d.appendChild($('#dock'));dw=d}
   const oldq=$('#quick');if(oldq)oldq.remove();
   const qd=document.createElement('div');qd.className='quick';qd.id='quick';qd.setAttribute('role','menu');
-  qd.innerHTML='<button data-act="addClient" role="menuitem">'+ico('users')+'Nuevo cliente</button><button data-act="addTx" data-type="ingreso" role="menuitem">'+ico('in')+'Registrar ingreso</button><button data-act="addTx" data-type="egreso" role="menuitem">'+ico('out')+'Registrar egreso</button><button data-act="quickTask" role="menuitem">'+ico('check')+'Tarea de hoy</button>'
-    +'<div class="qtools"><div class="qsep">Herramientas</div>'+Object.keys(PANELS).map(k=>'<button data-act="panel" data-p="'+k+'" role="menuitem">'+ico(PANELS[k].icon)+PANELS[k].label+'</button>').join('')+'</div>';
+  qd.innerHTML=(window.EUKOX&&EUKOX.quickTop?EUKOX.quickTop():'<button data-act="addClient" role="menuitem">'+ico('users')+'Nuevo cliente</button><button data-act="addTx" data-type="ingreso" role="menuitem">'+ico('in')+'Registrar ingreso</button><button data-act="addTx" data-type="egreso" role="menuitem">'+ico('out')+'Registrar egreso</button><button data-act="quickTask" role="menuitem">'+ico('check')+'Tarea de hoy</button>')
+    +'<div class="qtools"><div class="qsep">Herramientas</div>'+panelKeys().map(k=>'<button data-act="panel" data-p="'+k+'" role="menuitem">'+ico(PANELS[k].icon)+PANELS[k].label+'</button>').join('')+'</div>';
   dw.appendChild(qd);
-  $('#rail').innerHTML='<span class="lens" aria-hidden="true"></span><span class="logo-m" style="--h:26px;margin:6px 0 8px" role="img" aria-label="EUKO"><i class="ld"></i><i class="ll"></i></span>'+Object.keys(PANELS).map(k=>'<button class="rbtn" data-act="panel" data-p="'+k+'" aria-label="'+PANELS[k].label+'" aria-haspopup="dialog" aria-expanded="false">'+ico(PANELS[k].icon)+'<span class="tt">'+PANELS[k].label+'</span></button>').join('')
+  $('#rail').innerHTML='<span class="lens" aria-hidden="true"></span><span class="logo-m" style="--h:26px;margin:6px 0 8px" role="img" aria-label="EUKO"><i class="ld"></i><i class="ll"></i></span>'+panelKeys().map(k=>'<button class="rbtn" data-act="panel" data-p="'+k+'" aria-label="'+PANELS[k].label+'" aria-haspopup="dialog" aria-expanded="false">'+ico(PANELS[k].icon)+'<span class="tt">'+PANELS[k].label+'</span></button>').join('')
     +'<div class="sep"></div><button class="rbtn" id="railhide" data-act="hide"></button><button class="rbtn" data-act="settings" aria-label="Ajustes y respaldo">'+ico('gear')+'<span class="tt">Ajustes y respaldo</span></button>';
 }
 function placeLens(nav,sel){
@@ -851,7 +857,7 @@ function calHtml(){
    +'<div class="pn-kpis" style="margin-top:14px">'+pnK('Ingresos',cop(ti),'')+pnK('Egresos',cop(te),'')+pnK('Cobros',cb+' · '+cop(cs),'')+'</div><p class="pn-line" style="margin-top:10px">Toca un día para abrirlo en Gestión diaria.</p>';
 }
 function panelHtml(p){
-  const body=p==='cobros'?cobrosHtml():p==='metas'?metasHtml():p==='respaldo'?respaldoHtml():p==='cuentas'?cuentasHtml():calHtml();
+  const body=window.EUKOX&&EUKOX.panels&&EUKOX.panels[p]?EUKOX.panels[p]():p==='cobros'?cobrosHtml():p==='metas'?metasHtml():p==='respaldo'?respaldoHtml():p==='cuentas'?cuentasHtml():calHtml();
   return '<div data-panel="'+p+'"><div class="mh"><h2>'+PANELS[p].label+'</h2>'+xbtn+'</div>'+body+'</div>';
 }
 function openPanel(p){
@@ -956,7 +962,7 @@ function txForm(x,type){
   const method=x.method||(isNew?'Transferencia':'Efectivo');
   fOwner=x.id?'tx:'+x.id:'';draft=[];
   const kindDef=method==='Crédito'?'Crédito':(x.status==='Pendiente'?'Pendiente por cobrar':'Comprobante de pago');
-  const cats=[...new Set(['Membresías','Asesorías','Herramientas','Publicidad','Servicios','Impuestos','Otros'].concat(d.transactions.map(t=>t.category).filter(Boolean)))];
+  const cats=[...new Set(['Membresías','Asesorías','Herramientas','Publicidad','Servicios','Impuestos','Otros'].concat(d.transactions.map(t=>t.category).filter(Boolean)).concat(window.EUKOX&&EUKOX.catNames?EUKOX.catNames('negocio'):[]))];
   const isCred=method==='Crédito',isPay=method==='Transferencia'||method==='Tarjeta';
   return '<div class="mh"><h2>'+(isNew?'Nuevo movimiento':'Editar movimiento')+'</h2>'+xbtn+'</div>'
   +'<form data-form="tx" data-id="'+esc(x.id||'')+'" autocomplete="off"><input type="hidden" name="type" value="'+type+'"><input type="hidden" name="method" value="'+method+'"><div class="fg">'
@@ -964,7 +970,8 @@ function txForm(x,type){
   +'<label class="fl">Monto (COP)<input name="amount" data-money required inputmode="numeric" value="'+(x.amount?group(x.amount):'')+'" placeholder="250.000"></label>'
   +'<label class="fl">Fecha<input name="date" type="date" required value="'+(x.date||today())+'"></label>'
   +'<label class="fl full">Concepto<input name="concept" maxlength="120" value="'+esc(x.concept)+'" placeholder="Ej. Membresía de octubre"></label>'
-  +'<label class="fl">Categoría<input name="category" list="catl" required maxlength="40" value="'+esc(x.category||'')+'" placeholder="Membresías, Publicidad…"></label>'+dl('catl',cats)
+  +'<label class="fl">Categoría<input name="category" list="catl" maxlength="40" value="'+esc(x.category||'')+'" placeholder="Membresías, Publicidad… (o crea una nueva abajo)"></label>'+dl('catl',cats)
+  +(window.EUKOX&&EUKOX.txExtra?EUKOX.txExtra(x):'')
   +'<label class="fl">Estado<select name="status">'+['Completado','Pendiente'].map(s=>'<option'+((x.status||'Completado')===s?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'
   +'<label class="fl full">Cliente (opcional)<select name="clientId"><option value="">Sin cliente</option>'+d.clients.map(c=>'<option value="'+esc(c.id)+'"'+(x.clientId===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label>'
   +'<div class="full"><div class="elbl" style="font-size:12px;font-weight:700;color:var(--fg2);margin-bottom:6px">Método de pago</div><div class="seg4" role="group" aria-label="Método de pago">'+METHODS.map(m=>'<button type="button" class="'+(method===m?'on':'')+'" data-act="method" data-v="'+m+'">'+(m==='Transferencia'?'Transfer.':m)+'</button>').join('')+'</div></div>'
@@ -1041,7 +1048,7 @@ async function exportJson(){
   toast('Preparando respaldo…');
   const files=[];
   for(const f of S.files){try{const b=await fget(f.id);if(b)files.push(Object.assign({},f,{data:await blobToDataUrl(b)}))}catch(e){}}
-  const ok=download('euko-respaldo-'+today()+'.json','application/json',JSON.stringify({app:'euko',version:2,exportedAt:new Date().toISOString(),data:{clients:S.clients,transactions:S.transactions,tasks:S.tasks,files,settings:S.settings}}));
+  const ok=download('euko-respaldo-'+today()+'.json','application/json',JSON.stringify({app:'euko',version:2,exportedAt:new Date().toISOString(),data:{clients:S.clients,transactions:S.transactions,tasks:S.tasks,files,settings:S.settings,fin:S.fin}}));
   if(ok){try{localStorage.setItem(LB,today())}catch(e){}navUI();if(curPanel==='respaldo')refreshPanel()}
   toast(ok?'Respaldo descargado'+(files.length?' con '+files.length+' soportes':'')+'. Guárdalo en un lugar seguro':'No se pudo descargar el respaldo');
 }
@@ -1118,11 +1125,12 @@ const ACT={
   exportJson:()=>exportJson(),
   restoreBak:()=>{try{const b=readKey(LSB);if(!b)throw 0;const p=sanitize(b);snap();Object.assign(S,p);save();closeOverlay(true);render(false);toast('Copia automática recuperada',  'Deshacer','undo')}catch(e){toast('No hay una copia válida para recuperar')}},
   wipe:el=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.lastChild.textContent='Toca de nuevo para confirmar';return}
-    snap();save(true);S.clients=[];S.transactions=[];S.tasks=[];S.files=[];S.settings.hideDemo=true;closeOverlay(true);commit('Todos los datos fueron borrados',true)},
+    snap();save(true);S.clients=[];S.transactions=[];S.tasks=[];S.files=[];S.settings.hideDemo=true;if(window.EUKOX&&EUKOX.san)S.fin=EUKOX.san(null);closeOverlay(true);commit('Todos los datos fueron borrados',true)},
   importMerge:async()=>{if(!pendingImport)return;const p=pendingImport;snap();
     ['clients','transactions','tasks'].forEach(k=>{const have=new Set(S[k].map(x=>x.id));p[k].forEach(x=>{if(!have.has(x.id))S[k].push(x)})});
     const have=new Set(S.files.map(f=>f.id)),owners=new Set(S.clients.map(c=>'client:'+c.id).concat(S.transactions.map(x=>'tx:'+x.id)));
     for(const f of p.files){if(have.has(f.id)||!owners.has(f.owner))continue;if(await putImportBlob(f.id))S.files.push(f)}
+    if(window.EUKOX&&EUKOX.merge)EUKOX.merge(p.fin);
     pendingImport=null;closeOverlay(true);commit('Datos combinados',true)},
   importReplace:async()=>{if(!pendingImport)return;const p=pendingImport;snap();save(true);const ok=[];
     for(const f of p.files){if(await putImportBlob(f.id))ok.push(f)}
@@ -1189,6 +1197,7 @@ document.addEventListener('submit',async e=>{
   const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();
   const k=f.dataset.form,v=Object.fromEntries(new FormData(f).entries());
   const str=x=>String(x==null?'':x).trim();
+  if(window.EUKOX&&EUKOX.forms&&EUKOX.forms[k]){await EUKOX.forms[k](v,f);return}
   if(k==='demo'){toast('Son datos de ejemplo. Agrega tu primer cliente para empezar.');return}
   if(k==='profile'){
     PF={name:str(v.name).slice(0,40),code:str(v.code).slice(0,24),photo:okPhoto(v.photo)};
@@ -1218,8 +1227,9 @@ document.addEventListener('submit',async e=>{
     const method=METHODS.indexOf(v.method)>=0?v.method:'';
     const entity=method==='Crédito'?resolveEnt(v.credEntity):(method==='Transferencia'||method==='Tarjeta')?resolveEnt(v.entity):'';
     const sb=f.querySelector('[type=submit]');if(sb)sb.disabled=true;
+    let xs={};if(window.EUKOX&&EUKOX.txSave){xs=EUKOX.txSave(v,old,tid);if(xs.error){if(sb)sb.disabled=false;toast(xs.error);return}}
     const metas=draft.length?await flushDraft('tx:'+tid):[];
-    snap();upsert('transactions',Object.assign({},old,{id:tid,type:v.type==='egreso'?'egreso':'ingreso',amount:amt,date:v.date,concept:str(v.concept),category:str(v.category)||'Otros',status:v.status==='Pendiente'?'Pendiente':'Completado',clientId:v.clientId||'',method,entity:entity.slice(0,40),installments:method==='Crédito'?Math.min(60,numOnly(v.installments)):0}));
+    snap();upsert('transactions',Object.assign({},old,xs.fields||{},{id:tid,type:v.type==='egreso'?'egreso':'ingreso',amount:amt,date:v.date,concept:str(v.concept),category:str(v.category)||'Otros',status:v.status==='Pendiente'?'Pendiente':'Completado',clientId:v.clientId||'',method,entity:entity.slice(0,40),installments:method==='Crédito'?Math.min(60,numOnly(v.installments)):0}));
     S.files.push(...metas);
     closeOverlay(true);commit(f.dataset.id?'Movimiento actualizado':(v.type==='egreso'?'Egreso registrado':'Ingreso registrado'),true);
   }else if(k==='goal'){
@@ -1305,9 +1315,11 @@ setTheme(document.documentElement.getAttribute('data-theme'));
 const mq=matchMedia('(prefers-color-scheme: light)');mq.addEventListener&&mq.addEventListener('change',()=>setTheme(document.documentElement.getAttribute('data-theme')));
 try{HIDE=localStorage.getItem('euko-hide')==='1'}catch(e){}
 try{localStorage.setItem('euko-probe','1');localStorage.removeItem('euko-probe')}catch(e){meta.noStorage=true}
+if(window.EUKOX_MODS){const I={S,V,ACT,PANELS,VIEWS,ui,IC,ico,cop,copRaw,esc,uid,today,fdate,parse,addDays,addMonths,diffDays,pad,monthKey,mlong,mlabel,MESL,MES,DIASL,head,count,statusPill,donut,barChart,openOverlay,closeOverlay,toast,haptic,save,render,commit,snap,numOnly,group,kfmt,entPicker,logoHtml,ENT,entName,entById,dueInfo,pending,D,demoOn,navUI,buildNav,openPanel,refreshPanel,cname,drillA,xbtn,pnSec,pnK,pnEmpty,COLORS,hashColor,initials,resolveEnt,guardDemo,applyHide,closeQuick,get:{ov:()=>ov,curPanel:()=>curPanel,setDirty:()=>{ovDirty=true},navigate:v=>navigate(v)}};
+  window.EUKOX_MODS.forEach(f=>{try{f(I)}catch(e){console.error('mod',e)}})}
 load();
 buildNav();applyHide();
-{const h=location.hash.slice(1);if(V[h])ui.view=h}
+{const h=location.hash.slice(1);if(V[h]){ui.view=h;if(window.EUKOX&&EUKOX.viewMode)EUKOX.viewMode(h)}else if(window.EUKOX&&EUKOX.homeView)ui.view=EUKOX.homeView()}
 render(true);saveUI(false);
 window.addEventListener('hashchange',()=>navigate(location.hash.slice(1)));
 window.addEventListener('storage',e=>{if(e.key===LS){load();render(false)}});
