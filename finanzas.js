@@ -115,12 +115,12 @@
     IC.person = '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>';
 
     /* ----- paneles y vistas ----- */
-    PANELS.inbox = { label: 'Buzón de entrada', icon: 'inbox' };
+    PANELS.inbox = { label: 'Bandeja', icon: 'inbox' };
     PANELS.outbox = { label: 'Buzón de salida', icon: 'outbox' };
     PANELS.diagnostico = { label: 'Diagnóstico financiero', icon: 'pulse' };
     PANELS.categorias = { label: 'Categorías y logos', icon: 'tag' };
     E.panelKeys = function () {
-      var base = ['inbox', 'outbox'];
+      var base = ['inbox'];
       if (mode === 'negocio') return base.concat(['cobros', 'metas', 'diagnostico', 'categorias', 'cuentas', 'calendario', 'respaldo']);
       return base.concat(['diagnostico', 'categorias', 'respaldo']);
     };
@@ -784,13 +784,14 @@
         + (perm === 'default' ? '<div class="setrow" style="margin-top:12px"><button class="btn ghost" data-act="notifOn">' + ico('bell') + 'Activar avisos del navegador</button></div><p class="pn-line">Te avisamos de cobros, pagos y tareas del día mientras el panel esté abierto.</p>' : perm === 'denied' ? '<p class="pn-line">Los avisos del navegador están bloqueados. Puedes activarlos en los permisos del sitio.</p>' : '');
     }
     ACT.inb = function (el) { inb[el.dataset.k] = el.dataset.v; if (el.dataset.k === 'range' && el.dataset.v !== 'day') inb.day = ''; I.refreshPanel(); };
-    ACT.openInbox = function () { I.openPanel('inbox'); };
-    ACT.openOutbox = function () { I.openPanel('outbox'); };
+    ACT.openInbox = function () { band = 'in'; I.openPanel('inbox'); };
+    ACT.openOutbox = function () { band = 'out'; I.openPanel('inbox'); };
+    ACT.band = function (el) { band = el.dataset.v === 'out' ? 'out' : 'in'; I.refreshPanel(); };
     ACT.notifOn = function () {
       if (!('Notification' in window)) { I.toast('Este navegador no permite avisos'); return; }
       Notification.requestPermission().then(function (p) { I.toast(p === 'granted' ? 'Avisos activados' : 'No se activaron los avisos'); I.refreshPanel(); notifyCheck(true); });
     };
-    var oB = ACT.panel;
+    var oB = ACT.panel; var band = 'in';
 
     /* ----- buzón de salida (historial de lo que hiciste) ----- */
     var out = { kind: 'todos', day: '' };
@@ -812,7 +813,17 @@
     function localDay(iso) { var d = new Date(iso); if (isNaN(d.getTime())) return String(iso).slice(0, 10); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
     function hhmm(iso) { var d = new Date(iso); return isNaN(d.getTime()) ? '' : pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 
-    E.panels = { inbox: inboxHtml, outbox: outboxHtml, diagnostico: diagHtml, categorias: categoriasHtml };
+    function outSeen() { try { var v = localStorage.getItem('euko-outseen'); if (!v) { v = new Date().toISOString(); localStorage.setItem('euko-outseen', v); } return v; } catch (e) { return new Date().toISOString(); } }
+    function markOutSeen() { try { localStorage.setItem('euko-outseen', new Date().toISOString()); } catch (e) { } }
+    function countOut() { var sn = outSeen(); return F().log.filter(function (x) { return String(x.t) > sn; }).length; }
+    function bandejaHtml() {
+      var sc = mode === 'personal' ? 'personal' : mode === 'global' ? 'all' : 'negocio', ni = countOpen(sc), no = countOut();
+      var seg = '<div class="bseg" role="tablist"><button role="tab" aria-selected="' + (band === 'in') + '" class="' + (band === 'in' ? 'on' : '') + '" data-act="band" data-v="in">' + ico('inbox') + '<span>Entrada</span>' + (ni ? '<em>' + (ni > 9 ? '9+' : ni) + '</em>' : '') + '</button><button role="tab" aria-selected="' + (band === 'out') + '" class="' + (band === 'out' ? 'on' : '') + '" data-act="band" data-v="out">' + ico('outbox') + '<span>Salida</span>' + (no ? '<em>' + (no > 9 ? '9+' : no) + '</em>' : '') + '</button></div>';
+      var body = band === 'out' ? outboxHtml() : inboxHtml();
+      if (band === 'out') setTimeout(function () { if (band === 'out') { markOutSeen(); badges(); } }, 1200);
+      return seg + body;
+    }
+    E.panels = { inbox: bandejaHtml, outbox: outboxHtml, diagnostico: diagHtml, categorias: categoriasHtml };
 
     /* ----- registro automático de acciones (buzón de salida) ----- */
     function log(k, a, x, ref) { F().log.push({ id: I.uid(), t: new Date().toISOString(), k: k, a: a, x: x, ref: ref || '' }); if (F().log.length > 600) F().log.splice(0, F().log.length - 600); }
@@ -858,7 +869,7 @@
 
     /* ----- avisos y distintivos ----- */
     function badges() {
-      var sc = mode === 'personal' ? 'personal' : mode === 'global' ? 'all' : 'negocio', n = countOpen(sc), s = n > 9 ? '9+' : String(n);
+      var sc = mode === 'personal' ? 'personal' : mode === 'global' ? 'all' : 'negocio', n = countOpen(sc) + countOut(), s = n > 9 ? '9+' : String(n);
       var ib = $('#inboxbtn'); if (ib) { if (n) ib.setAttribute('data-badge', s); else ib.removeAttribute('data-badge'); ib.classList.toggle('alert', n > 0); }
       document.querySelectorAll('#rail .rbtn[data-p="inbox"]').forEach(function (b) { if (n) b.setAttribute('data-badge', s); else b.removeAttribute('data-badge'); });
     }
@@ -880,9 +891,8 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { badges(); setTimeout(function () { notifyCheck(false); }, 600); } });
     setInterval(function () { badges(); notifyCheck(false); }, 5 * 60 * 1000);
     setTimeout(function () { renderModeBar(); badges(); notifyCheck(false); }, 900);
-    var ib = $('#inboxbtn'), ob = $('#outboxbtn');
+    var ib = $('#inboxbtn');
     if (ib) { ib.innerHTML = ico('inbox'); }
-    if (ob) { ob.innerHTML = ico('outbox'); }
     renderModeBar();
   });
 })();
