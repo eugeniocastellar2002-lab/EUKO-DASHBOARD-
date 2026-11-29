@@ -1,0 +1,888 @@
+/* EUKO · Finanzas: modo Negocio / Personal / Global, bolsillos, categorías, presupuesto personal,
+   diagnóstico, buzón de entrada y de salida, y avisos. Se carga ANTES de index1.js y se engancha a él.
+   Todo vive en S.fin (se guarda y se sincroniza igual que lo demás). Nada de esto toca la sección de clientes. */
+(function () {
+  'use strict';
+  var E = window.EUKOX = window.EUKOX || {};
+
+  /* ---------- datos por defecto ---------- */
+  var DEF_ACC = [
+    { id: 'a-neg', name: 'Caja negocio', scope: 'negocio', ent: '', code: 'NEG', open: 0, ic: '🏦' },
+    { id: 'a-efe', name: 'Efectivo', scope: 'personal', ent: '', code: 'EFE', open: 0, ic: '💵' },
+    { id: 'a-nequi', name: 'Nequi', scope: 'personal', ent: 'nequi', code: 'NEQ', open: 0, ic: '📱' },
+    { id: 'a-banco', name: 'Bancolombia', scope: 'personal', ent: 'bancolombia', code: 'BCO', open: 0, ic: '🏦' }
+  ];
+  var DEF_CATS = [
+    { id: 'c-com', name: 'Comida', code: 'COM', ic: '🍔', scope: 'personal', kind: 'egreso' },
+    { id: 'c-tra', name: 'Transporte / Gasolina', code: 'TRA', ic: '⛽', scope: 'personal', kind: 'egreso' },
+    { id: 'c-sus', name: 'Suscripciones', code: 'SUS', ic: '📺', scope: 'personal', kind: 'egreso' },
+    { id: 'c-oci', name: 'Ocio', code: 'OCI', ic: '🎮', scope: 'personal', kind: 'egreso' },
+    { id: 'c-deu', name: 'Deudas / Créditos', code: 'DEU', ic: '💳', scope: 'personal', kind: 'egreso' },
+    { id: 'c-sal', name: 'Salud', code: 'SAL', ic: '💊', scope: 'personal', kind: 'egreso' },
+    { id: 'c-hog', name: 'Hogar', code: 'HOG', ic: '🏠', scope: 'personal', kind: 'egreso' },
+    { id: 'c-edu', name: 'Educación', code: 'EDU', ic: '📚', scope: 'personal', kind: 'egreso' },
+    { id: 'c-rop', name: 'Ropa', code: 'ROP', ic: '👕', scope: 'personal', kind: 'egreso' },
+    { id: 'c-sue', name: 'Sueldo', code: 'SUE', ic: '💼', scope: 'personal', kind: 'ingreso' },
+    { id: 'c-ext', name: 'Ingresos extra', code: 'EXT', ic: '💰', scope: 'personal', kind: 'ingreso' },
+    { id: 'c-reg', name: 'Regalos', code: 'REG', ic: '🎁', scope: 'personal', kind: 'ingreso' },
+    { id: 'c-mem', name: 'Membresías', code: 'MEM', ic: '🎟️', scope: 'negocio', kind: 'ingreso' },
+    { id: 'c-ase', name: 'Asesorías', code: 'ASE', ic: '🧠', scope: 'negocio', kind: 'ingreso' },
+    { id: 'c-her', name: 'Herramientas', code: 'HER', ic: '🛠️', scope: 'negocio', kind: 'egreso' },
+    { id: 'c-pub', name: 'Publicidad', code: 'PUB', ic: '📣', scope: 'negocio', kind: 'egreso' },
+    { id: 'c-ser', name: 'Servicios', code: 'SER', ic: '🔌', scope: 'negocio', kind: 'egreso' },
+    { id: 'c-imp', name: 'Impuestos', code: 'IMP', ic: '🧾', scope: 'negocio', kind: 'egreso' },
+    { id: 'c-otr', name: 'Otros', code: 'OTR', ic: '🧩', scope: 'ambos', kind: 'ambos' }
+  ];
+  var EMO = ['🍔', '🛒', '⛽', '🚌', '🚗', '🏠', '💡', '📱', '📺', '🎮', '🎬', '🎵', '💳', '🏦', '💊', '🩺', '📚', '🎓', '👕', '🐶', '✈️', '🎁', '☕', '🍺', '💼', '💰', '🧾', '🛠️', '📣', '🧠', '🎟️', '🔌', '🧩', '🏋️', '💈', '🧴', '🔧', '📦', '🪙', '📈', '🎯', '🧳', '🍕', '🥗', '🚕', '🛵', '📷', '💻', '🎧', '🕹️', '🏖️', '❤️', '🧸', '🪴', '🔒', '🧹', '🛍️', '💵', '🏷️', '⚽', '🎰', '🏆', '🧮'];
+
+  /* ---------- limpieza de datos (se usa al cargar, importar y sincronizar) ---------- */
+  var RE_D = /^\d{4}-\d{2}-\d{2}$/;
+  function isD(s) { return typeof s === 'string' && RE_D.test(s) && !isNaN(new Date(s + 'T00:00:00').getTime()); }
+  function todayS() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function str(v) { return typeof v === 'string' ? v : (v == null ? '' : String(v)); }
+  function num(v) { v = Number(v); return isFinite(v) && v > 0 ? Math.round(v) : 0; }
+  function arr(v) { return Array.isArray(v) ? v : []; }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function normCode(c, max) { return str(c).toUpperCase().replace(/[^A-Z0-9\-]/g, '').slice(0, max || 24); }
+  function pad4(n) { return ('0000' + n).slice(-4); }
+  function genCode(prefix, used) { var n = 1; while (used[prefix + '-' + pad4(n)]) n++; var c = prefix + '-' + pad4(n); used[c] = 1; return c; }
+
+  E.san = function (r, ctx) {
+    var o = { acc: [], ptx: [], xf: [], cats: [], bud: {}, log: [] };
+    var has = r && typeof r === 'object';
+    var ids = {};
+    function uniq(id) { id = str(id).slice(0, 40); if (!id || ids[id]) id = 'x' + Math.random().toString(36).slice(2, 9); ids[id] = 1; return id; }
+    if (!has || !Array.isArray(r.acc)) o.acc = clone(DEF_ACC);
+    else arr(r.acc).forEach(function (a) {
+      if (!a || typeof a !== 'object') return; var name = str(a.name).trim().slice(0, 40); if (!name) return;
+      o.acc.push({ id: uniq(a.id), name: name, scope: a.scope === 'negocio' ? 'negocio' : 'personal', ent: str(a.ent).slice(0, 40), code: normCode(a.code, 8), open: Math.round(Number(a.open)) || 0, ic: str(a.ic).slice(0, 4) || '🏦' });
+    });
+    if (!has || !Array.isArray(r.cats)) o.cats = clone(DEF_CATS);
+    else {
+      var cc = {};
+      arr(r.cats).forEach(function (c) {
+        if (!c || typeof c !== 'object') return; var name = str(c.name).trim().slice(0, 30); if (!name) return;
+        var code = normCode(c.code, 8); if (!code || cc[code]) code = ''; if (code) cc[code] = 1;
+        o.cats.push({ id: uniq(c.id), name: name, code: code, ic: str(c.ic).slice(0, 4) || '🧩', scope: ['negocio', 'personal', 'ambos'].indexOf(c.scope) >= 0 ? c.scope : 'ambos', kind: ['ingreso', 'egreso', 'ambos'].indexOf(c.kind) >= 0 ? c.kind : 'ambos' });
+      });
+      o.cats.forEach(function (c) { if (!c.code) { var b = normCode(c.name.replace(/[^A-Za-z]/g, ''), 3) || 'CAT', n = 0, t = b; while (cc[t]) { n++; t = b + n; } cc[t] = 1; c.code = t; } });
+    }
+    arr(has && r.ptx).forEach(function (x) {
+      if (!x || typeof x !== 'object') return; var amount = num(x.amount); if (!amount || (x.type !== 'ingreso' && x.type !== 'egreso')) return;
+      o.ptx.push({ id: uniq(x.id), type: x.type, date: isD(x.date) ? x.date : todayS(), amount: amount, cat: str(x.cat).slice(0, 40), concept: str(x.concept).slice(0, 120), acc: str(x.acc).slice(0, 40), code: normCode(x.code), status: x.status === 'Pendiente' ? 'Pendiente' : 'Completado', paidAt: isD(x.paidAt) ? x.paidAt : '' });
+    });
+    arr(has && r.xf).forEach(function (x) {
+      if (!x || typeof x !== 'object') return; var amount = num(x.amount); if (!amount) return;
+      o.xf.push({ id: uniq(x.id), date: isD(x.date) ? x.date : todayS(), amount: amount, from: str(x.from).slice(0, 40), to: str(x.to).slice(0, 40), note: str(x.note).slice(0, 120), code: normCode(x.code), kind: x.kind === 'sueldo' ? 'sueldo' : '' });
+    });
+    if (has && r.bud && typeof r.bud === 'object' && !Array.isArray(r.bud)) { var n = 0; Object.keys(r.bud).forEach(function (k) { var v = num(r.bud[k]); if (v && n < 60) { o.bud[str(k).slice(0, 40)] = v; n++; } }); }
+    arr(has && r.log).forEach(function (l) {
+      if (!l || typeof l !== 'object' || !l.t) return;
+      o.log.push({ id: str(l.id).slice(0, 24) || Math.random().toString(36).slice(2, 10), t: str(l.t).slice(0, 30), k: str(l.k).slice(0, 14), a: str(l.a).slice(0, 8), x: str(l.x).slice(0, 180), ref: str(l.ref).slice(0, 40) });
+    });
+    if (o.log.length > 600) o.log = o.log.slice(-600);
+    /* códigos únicos para cada apunte (movimientos del negocio, personales y transferencias) */
+    var used = {}, fix = [];
+    function take(x, prefix) { if (x.code && !used[x.code]) used[x.code] = 1; else { x.code = ''; fix.push([x, prefix]); } }
+    if (ctx && ctx.transactions) ctx.transactions.forEach(function (x) { take(x, 'NEG'); });
+    o.ptx.forEach(function (x) { take(x, 'PER'); });
+    o.xf.forEach(function (x) { take(x, 'TRF'); });
+    fix.forEach(function (f) { f[0].code = genCode(f[1], used); });
+    return o;
+  };
+
+  window.EUKOX_MODS = window.EUKOX_MODS || [];
+  window.EUKOX_MODS.push(function (I) {
+    var S = I.S, ui = I.ui, esc = I.esc, ico = I.ico, cop = I.cop, copRaw = I.copRaw, today = I.today, fdate = I.fdate, pad = I.pad;
+    var $ = function (s) { return document.querySelector(s); };
+    var ACT = I.ACT, PANELS = I.PANELS;
+    var MK = 'euko-mode';
+    var mode = 'negocio';
+    try { var m0 = localStorage.getItem(MK); if (m0 === 'personal' || m0 === 'global') mode = m0; } catch (e) {}
+    document.documentElement.setAttribute('data-mode', mode);
+
+    /* ----- iconos nuevos ----- */
+    var IC = I.IC;
+    IC.inbox = '<path d="M4 13.5 6.5 5h11l2.5 8.5"/><path d="M4 13.5V19h16v-5.5h-4.5a3.5 3.5 0 0 1-7 0Z"/>';
+    IC.outbox = '<path d="M21 4 10.5 14.5"/><path d="M21 4l-6.5 16-3.5-6.5L4.5 9.5Z"/>';
+    IC.bell = '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z"/><path d="M10 21a2 2 0 0 0 4 0"/>';
+    IC.tag = '<path d="M3.5 12.5V4.5h8l9 9-8 8Z"/><circle cx="8" cy="9" r="1.2"/>';
+    IC.pulse = '<path d="M3 12h4l2.5-6 4 12 2.5-6H21"/>';
+    IC.transfer = '<path d="M7 7h12"/><path d="m16 4 3 3-3 3"/><path d="M17 17H5"/><path d="m8 14-3 3 3 3"/>';
+    IC.pie = '<path d="M12 3v9h9"/><path d="M20.5 15A9 9 0 1 1 9 3.5"/>';
+    IC.globe = '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.6 2.3 3.8 5.2 3.8 8.5s-1.2 6.2-3.8 8.5c-2.6-2.3-3.8-5.2-3.8-8.5S9.4 5.8 12 3.5Z"/>';
+    IC.briefcase = '<rect x="3.5" y="7.5" width="17" height="12" rx="3"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5"/><path d="M3.5 12.5h17"/>';
+    IC.person = '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>';
+
+    /* ----- paneles y vistas ----- */
+    PANELS.inbox = { label: 'Buzón de entrada', icon: 'inbox' };
+    PANELS.outbox = { label: 'Buzón de salida', icon: 'outbox' };
+    PANELS.diagnostico = { label: 'Diagnóstico financiero', icon: 'pulse' };
+    PANELS.categorias = { label: 'Categorías y logos', icon: 'tag' };
+    E.panelKeys = function () {
+      var base = ['inbox', 'outbox'];
+      if (mode === 'negocio') return base.concat(['cobros', 'metas', 'diagnostico', 'categorias', 'cuentas', 'calendario', 'respaldo']);
+      return base.concat(['diagnostico', 'categorias', 'respaldo']);
+    };
+    var VPERS = [
+      { id: 'p-resumen', label: 'Resumen personal', short: 'Inicio', icon: 'home' },
+      { id: 'p-mov', label: 'Gastos e ingresos', short: 'Dinero', icon: 'swap' },
+      { id: 'p-cuentas', label: 'Bolsillos', short: 'Cuentas', icon: 'wallet' },
+      { id: 'p-presup', label: 'Presupuesto', short: 'Topes', icon: 'target' },
+      { id: 'p-diag', label: 'Diagnóstico', short: 'Salud', icon: 'pulse' }
+    ];
+    var VGLOB = [
+      { id: 'g-resumen', label: 'Vista global', short: 'Global', icon: 'globe' },
+      { id: 'g-mov', label: 'Todos los movimientos', short: 'Dinero', icon: 'swap' },
+      { id: 'p-cuentas', label: 'Bolsillos', short: 'Cuentas', icon: 'wallet' },
+      { id: 'p-diag', label: 'Diagnóstico', short: 'Salud', icon: 'pulse' }
+    ];
+    E.views = function () { return mode === 'personal' ? VPERS : mode === 'global' ? VGLOB : I.VIEWS; };
+    E.homeView = function () { return mode === 'personal' ? 'p-resumen' : mode === 'global' ? 'g-resumen' : 'resumen'; };
+    function modeOfView(v) { return /^p-/.test(v) ? (mode === 'global' && (v === 'p-cuentas' || v === 'p-diag') ? 'global' : 'personal') : /^g-/.test(v) ? 'global' : 'negocio'; }
+    E.viewMode = function (v) {
+      if (!v || !I.V[v]) return;
+      if (E.views().some(function (x) { return x.id === v; })) return;
+      var m = modeOfView(v); if (m !== mode) { mode = m; saveMode(); I.buildNav(); renderModeBar(); }
+    };
+    function saveMode() { try { localStorage.setItem(MK, mode); } catch (e) {} document.documentElement.setAttribute('data-mode', mode); }
+    window.addEventListener('hashchange', function () { E.viewMode(location.hash.slice(1)); });
+
+    function setMode(m) {
+      if (m === mode || ['negocio', 'personal', 'global'].indexOf(m) < 0) return;
+      I.closeOverlay(true); mode = m; inb.scope = ''; saveMode(); I.buildNav(); renderModeBar();
+      ui.view = E.homeView();
+      try { history.replaceState(null, '', '#' + ui.view); } catch (e) {}
+      I.render(true); window.scrollTo(0, 0); badges();
+    }
+    function renderModeBar() {
+      var b = $('#modebar'); if (!b) return;
+      var items = [['negocio', 'Negocio', 'briefcase'], ['personal', 'Personal', 'person'], ['global', 'Global', 'globe']];
+      var idx = items.findIndex(function (x) { return x[0] === mode; });
+      b.innerHTML = '<div class="modesw glass" role="tablist" aria-label="Modo de trabajo" style="--i:' + idx + '"><span class="mthumb" aria-hidden="true"></span>'
+        + items.map(function (x) { return '<button type="button" role="tab" aria-selected="' + (x[0] === mode) + '" class="mb' + (x[0] === mode ? ' on' : '') + '" data-act="setMode" data-v="' + x[0] + '">' + ico(x[2]) + '<span>' + x[1] + '</span></button>'; }).join('') + '</div>';
+    }
+    ACT.setMode = function (el) { setMode(el.dataset.v); };
+
+    /* ----- utilidades de datos ----- */
+    function F() { return S.fin; }
+    var MES = I.MES;
+    function mkOf(d) { return String(d).slice(0, 7); }
+    function curMK() { return mkOf(today()); }
+    function monthsBack(n) { var t = new Date(), a = [], i; for (i = n - 1; i >= 0; i--) { var d = new Date(t.getFullYear(), t.getMonth() - i, 1); a.push(d.getFullYear() + '-' + pad(d.getMonth() + 1)); } return a; }
+    function accById(id) { return F().acc.filter(function (a) { return a.id === id; })[0] || null; }
+    function catById(id) { return F().cats.filter(function (c) { return c.id === id; })[0] || null; }
+    function catByName(n, scope) { n = String(n || '').toLowerCase(); return F().cats.filter(function (c) { return c.name.toLowerCase() === n && (c.scope === scope || c.scope === 'ambos'); })[0] || null; }
+    function defNeg() { return F().acc.filter(function (a) { return a.scope === 'negocio'; })[0] || null; }
+    function done(x) { return x.status !== 'Pendiente'; }
+    function sum(a, f) { return a.reduce(function (s, x) { return s + (f ? f(x) : x); }, 0); }
+    function usedCodes(except) {
+      var u = {}; S.transactions.forEach(function (x) { if (x.id !== except && x.code) u[x.code] = 1; });
+      F().ptx.forEach(function (x) { if (x.id !== except && x.code) u[x.code] = 1; }); F().xf.forEach(function (x) { if (x.id !== except && x.code) u[x.code] = 1; }); return u;
+    }
+    function nextCode(prefix) { return genCode(prefix, usedCodes()); }
+
+    /* saldos de bolsillos */
+    function balances() {
+      var m = {}, dn = defNeg();
+      F().acc.forEach(function (a) { m[a.id] = { acc: a, open: a.open, inn: 0, out: 0, bal: a.open }; });
+      function add(id, v) { var o = m[id]; if (!o) return; if (v >= 0) o.inn += v; else o.out -= v; o.bal += v; }
+      S.transactions.forEach(function (x) { if (!done(x)) return; var id = x.account && m[x.account] ? x.account : (dn ? dn.id : ''); add(id, x.type === 'ingreso' ? x.amount : -x.amount); });
+      F().ptx.forEach(function (x) { if (done(x)) add(x.acc, x.type === 'ingreso' ? x.amount : -x.amount); });
+      F().xf.forEach(function (x) { add(x.from, -x.amount); add(x.to, x.amount); });
+      return m;
+    }
+    function scopeBal(scope) { var b = balances(); return sum(Object.keys(b).filter(function (k) { return b[k].acc.scope === scope; }), function (k) { return b[k].bal; }); }
+    /* sumas por mes */
+    function bizMonth(mk) {
+      var i = 0, e = 0; S.transactions.forEach(function (x) { if (!done(x) || mkOf(x.date) !== mk) return; if (x.type === 'ingreso') i += x.amount; else e += x.amount; });
+      return { inc: i, exp: e };
+    }
+    function draws(mk) { return sum(F().xf.filter(function (x) { return x.kind === 'sueldo' && (!mk || mkOf(x.date) === mk); }), function (x) { return x.amount; }); }
+    function persMonth(mk) {
+      var i = 0, e = 0; F().ptx.forEach(function (x) { if (!done(x) || mkOf(x.date) !== mk) return; if (x.type === 'ingreso') i += x.amount; else e += x.amount; });
+      var s = draws(mk); return { inc: i + s, extra: i, sueldo: s, exp: e };
+    }
+    function spendByCat(mk) {
+      var m = {}; F().ptx.forEach(function (x) { if (x.type !== 'egreso' || !done(x) || mkOf(x.date) !== mk) return; m[x.cat] = (m[x.cat] || 0) + x.amount; });
+      return Object.keys(m).map(function (k) { var c = catById(k); return { id: k, k: c ? c.name : 'Sin categoría', ic: c ? c.ic : '🧩', v: m[k] }; }).sort(function (a, b) { return b.v - a.v; });
+    }
+    function pctCls(p) { return p >= 100 ? 'bad' : p >= 80 ? 'warn' : 'good'; }
+
+    /* ----- componentes visuales ----- */
+    function tile(ic, size) { return '<span class="fx-ic" style="--s:' + (size || 40) + 'px">' + esc(ic) + '</span>'; }
+    function lead(a, size) {
+      if (a && a.ent) { var h = I.logoHtml(a.ent, size || 40); if (h) return h; }
+      return tile(a ? a.ic : '🏦', size);
+    }
+    function kpi(label, val, icon, d, sub, cls) {
+      return '<div class="card sg s3 rev fx-k ' + (cls || '') + '" style="--d:' + d + ';padding:16px"><div class="flex sb"><span class="lbl">' + label + '</span><span style="color:var(--fg2)">' + ico(icon) + '</span></div><div class="mid">' + val + '</div>' + (sub ? '<div class="fx-sub">' + sub + '</div>' : '') + '</div>';
+    }
+    function bar(p, cls) { return '<div class="fx-bar ' + (cls || pctCls(p)) + '"><i style="width:' + Math.max(2, Math.min(100, p)) + '%"></i></div>'; }
+    function empty(t, s, btn) { return '<div class="empty"><b>' + t + '</b>' + (s || '') + (btn ? '<br>' + btn : '') + '</div>'; }
+    function bars(ms) {
+      if (!ms.some(function (m) { return m.inc || m.exp; })) return empty('Sin datos todavía', 'Cuando registres ingresos y gastos verás cómo se mueven mes a mes.');
+      var W = 380, H = 200, pl = 40, pr = 6, pt = 10, pb = 24, mx = I.kfmt ? 0 : 0, i;
+      var top = Math.max(1, Math.max.apply(null, ms.map(function (m) { return Math.max(m.inc, m.exp); })));
+      var p10 = Math.pow(10, Math.floor(Math.log10(top))), f = top / p10; mx = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p10;
+      var gw = (W - pl - pr) / ms.length, bw = Math.min(15, gw * .3), y = function (v) { return pt + (H - pt - pb) * (1 - v / mx); };
+      var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Ingresos y gastos por mes"><defs><linearGradient id="fxgi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--g-in1)"/><stop offset="1" stop-color="var(--g-in2)"/></linearGradient><linearGradient id="fxge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--g-ex1)"/><stop offset="1" stop-color="var(--g-ex2)"/></linearGradient></defs>';
+      for (i = 0; i <= 4; i++) { var v = mx / 4 * i, yy = y(v); s += '<line class="gridl" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + yy + '" y2="' + yy + '"/><text class="mv" x="' + (pl - 8) + '" y="' + (yy + 3) + '" text-anchor="end">' + I.kfmt(v) + '</text>'; }
+      ms.forEach(function (m, i) {
+        var cx = pl + gw * i + gw / 2, hi = (H - pt - pb) * m.inc / mx, he = (H - pt - pb) * m.exp / mx;
+        s += '<g class="bar-g" tabindex="0" data-tip="' + esc(I.mlong(m.key) + '\nIngresos ' + copRaw(m.inc) + '\nGastos ' + copRaw(m.exp) + '\nBalance ' + copRaw(m.inc - m.exp)) + '"><rect class="hit" x="' + (cx - gw / 2) + '" y="' + pt + '" width="' + gw + '" height="' + (H - pt - pb) + '"/>'
+          + '<rect class="b" style="--i:' + i + '" x="' + (cx - bw - 1.5) + '" y="' + (H - pb - hi) + '" width="' + bw + '" height="' + Math.max(hi, 1) + '" rx="5" fill="url(#fxgi)"/>'
+          + '<rect class="b" style="--i:' + (i + .5) + '" x="' + (cx + 1.5) + '" y="' + (H - pb - he) + '" width="' + bw + '" height="' + Math.max(he, 1) + '" rx="5" fill="url(#fxge)"/>'
+          + '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle">' + I.mlabel(m.key) + '</text></g>';
+      });
+      return s + '</svg>';
+    }
+    function catLine(c) { return c ? '<span class="fx-cat">' + esc(c.ic) + ' ' + esc(c.name) + '</span>' : '<span class="fx-cat">🧩 Sin categoría</span>'; }
+
+    /* ----- lista unificada de movimientos ----- */
+    function rowsAll(scopeSel) {
+      var out = [];
+      if (scopeSel !== 'personal') S.transactions.forEach(function (x) {
+        var c = catByName(x.category, 'negocio'), a = x.account && accById(x.account) || defNeg();
+        out.push({ k: 'n', id: x.id, date: x.date, type: x.type, amount: x.amount, title: x.concept || x.category, cat: c, catName: x.category, acc: a, code: x.code, status: x.status, scope: 'negocio', act: 'editTx' });
+      });
+      if (scopeSel !== 'negocio') {
+        F().ptx.forEach(function (x) { var c = catById(x.cat); out.push({ k: 'p', id: x.id, date: x.date, type: x.type, amount: x.amount, title: x.concept || (c ? c.name : 'Movimiento'), cat: c, catName: c ? c.name : 'Sin categoría', acc: accById(x.acc), code: x.code, status: x.status, scope: 'personal', act: 'editPTx' }); });
+        F().xf.forEach(function (x) { var a = accById(x.from), b = accById(x.to); out.push({ k: 'x', id: x.id, date: x.date, type: 'transf', amount: x.amount, title: (x.kind === 'sueldo' ? 'Sueldo · ' : 'Transferencia · ') + (a ? a.name : '?') + ' → ' + (b ? b.name : '?'), cat: null, catName: x.kind === 'sueldo' ? 'Sueldo del negocio' : 'Transferencia interna', acc: b, code: x.code, status: 'Completado', scope: x.kind === 'sueldo' ? 'ambos' : (a && b && a.scope === b.scope ? a.scope : 'ambos'), act: 'editXfer', note: x.note }); });
+      }
+      return out.sort(function (a, b) { return b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)); });
+    }
+    function rowHtml(r, showScope) {
+      var cls = r.type === 'ingreso' ? 'in' : r.type === 'egreso' ? 'out' : 'tf';
+      var sign = r.type === 'ingreso' ? '+' : r.type === 'egreso' ? '-' : '';
+      var lead = r.k === 'x' ? '<span class="fx-ic tf" style="--s:38px">' + ico('transfer') + '</span>' : tile(r.cat ? r.cat.ic : (r.type === 'ingreso' ? '💰' : '🧾'), 38);
+      var pay = r.k === 'p' && r.status === 'Pendiente' ? '<button class="iconbtn sm" data-act="payPTx" data-id="' + esc(r.id) + '" aria-label="Marcar como pagado" data-tip="Marcar como pagado">' + ico('tick') + '</button>' : '';
+      var tagS = showScope ? '<span class="fx-tag ' + r.scope + '">' + (r.scope === 'negocio' ? 'Negocio' : r.scope === 'personal' ? 'Personal' : 'Entre bolsillos') + '</span>' : '';
+      return '<div class="li fx-row" data-act="' + r.act + '" data-id="' + esc(r.id) + '" tabindex="0" role="button">' + lead
+        + '<div class="grow"><b>' + esc(r.title) + '</b><small>' + esc(r.catName || '') + (r.acc ? ' · ' + esc(r.acc.name) : '') + ' · ' + fdate(r.date) + (r.code ? ' · <span class="tcode">' + esc(r.code) + '</span>' : '') + '</small></div>'
+        + tagS + (r.status === 'Pendiente' ? '<span class="pill warn">Pendiente</span>' : '')
+        + '<div class="fx-amt ' + cls + '">' + sign + cop(r.amount) + '</div>' + pay + '</div>';
+    }
+
+    /* ----- formularios: categorías nuevas con logo y código ----- */
+    function emojiGrid(except) {
+      var used = {}; F().cats.forEach(function (c) { if (c.id !== except) used[c.ic] = 1; });
+      return '<div class="emogrid">' + EMO.map(function (e) { var u = used[e]; return '<label class="emo' + (u ? ' used' : '') + '" title="' + (u ? 'Ya está en uso' : '') + '"><input type="radio" name="nc_ic" value="' + e + '"' + (u ? ' disabled' : '') + '><span>' + e + '</span></label>'; }).join('') + '</div>';
+    }
+    function ncBlock(scope) {
+      return '<div class="full fx-nc"><button type="button" class="btn sm ghost" data-act="ncToggle">' + ico('plus') + 'Nueva categoría con logo y código</button>'
+        + '<div class="ncbox" hidden><div class="fg"><label class="fl">Nombre<input name="nc_name" maxlength="30" placeholder="Ej. Mascotas"></label>'
+        + '<label class="fl">Código (editable)<input name="nc_code" maxlength="8" placeholder="Auto" autocapitalize="characters"></label>'
+        + '<div class="full"><div class="elbl">Logo único para esta categoría</div>' + emojiGrid('') + '</div></div></div></div>';
+    }
+    ACT.ncToggle = function (el) { var box = el.parentNode.querySelector('.ncbox'); if (!box) return; box.hidden = !box.hidden; if (!box.hidden) { var i = box.querySelector('[name=nc_name]'); if (i) i.focus({ preventScroll: true }); } I.get.setDirty(); };
+    function readNewCat(v, scope, kind) {
+      var name = String(v.nc_name || '').trim().slice(0, 30);
+      if (!name) return null;
+      if (catByName(name, scope)) return { error: 'Ya existe una categoría llamada «' + name + '»' };
+      var ic = String(v.nc_ic || ''); if (!ic) return { error: 'Elige un logo para la nueva categoría' };
+      if (F().cats.some(function (c) { return c.ic === ic; })) return { error: 'Ese logo ya está en uso. Elige otro.' };
+      var code = normCode(v.nc_code, 8);
+      if (code && F().cats.some(function (c) { return c.code === code; })) return { error: 'El código ' + code + ' ya existe en otra categoría' };
+      if (!code) { var b = normCode(name.replace(/[^A-Za-z]/g, ''), 3) || 'CAT', n = 0; code = b; while (F().cats.some(function (c) { return c.code === code; })) { n++; code = b + n; } }
+      var c = { id: 'c-' + I.uid(), name: name, code: code, ic: ic, scope: scope, kind: kind || 'ambos' };
+      return { cat: c };
+    }
+    function catTiles(type, selId) {
+      var list = F().cats.filter(function (c) { return (c.scope === 'personal' || c.scope === 'ambos'); });
+      return '<div class="ctiles" id="ctiles">' + list.map(function (c) {
+        var show = c.kind === 'ambos' || c.kind === type;
+        return '<button type="button" class="ctile' + (c.id === selId ? ' on' : '') + '" data-act="catPick" data-id="' + esc(c.id) + '" data-kind="' + c.kind + '"' + (show ? '' : ' hidden') + '><span class="ce">' + esc(c.ic) + '</span><b>' + esc(c.name) + '</b></button>';
+      }).join('') + '</div>';
+    }
+    ACT.catPick = function (el) {
+      var f = el.closest('form'); if (!f) return; f.elements.cat.value = el.dataset.id;
+      f.querySelectorAll('.ctile').forEach(function (b) { b.classList.toggle('on', b === el); }); I.get.setDirty();
+    };
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-act="txType"]'); if (!b) return;
+      var f = b.closest('form[data-form="ptx"]'); if (!f) return;
+      var t = b.dataset.v, cur = f.elements.cat.value;
+      f.querySelectorAll('.ctile').forEach(function (c) { var ok = c.dataset.kind === 'ambos' || c.dataset.kind === t; c.hidden = !ok; if (!ok && c.classList.contains('on')) { c.classList.remove('on'); f.elements.cat.value = ''; } });
+    });
+    E.catNames = function (scope) { return F().cats.filter(function (c) { return c.scope === scope || c.scope === 'ambos'; }).map(function (c) { return c.name; }); };
+
+    /* ----- extras del formulario de movimientos del NEGOCIO (código y bolsillo) ----- */
+    E.txExtra = function (x) {
+      var accs = F().acc.filter(function (a) { return a.scope === 'negocio'; }), sel = x.account || (accs[0] ? accs[0].id : '');
+      var code = x.code || '';
+      return '<label class="fl">Código del movimiento<input name="code" maxlength="24" value="' + esc(code) + '" placeholder="Auto (' + (x.id ? 'sin código' : 'NEG-…') + ')" autocapitalize="characters"></label>'
+        + '<label class="fl">Bolsillo / cuenta del negocio<select name="account">' + accs.map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === sel ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + (accs.length ? '' : '<option value="">Sin bolsillos</option>') + '</select></label>'
+        + ncBlock('negocio');
+    };
+    E.txSave = function (v, old, tid) {
+      var code = normCode(v.code), used = usedCodes(tid);
+      if (code && used[code]) return { error: 'El código ' + code + ' ya está en otro apunte. Usa otro.' };
+      if (!code) code = old.code || genCode('NEG', used);
+      var res = readNewCat(v, 'negocio', v.type === 'egreso' ? 'egreso' : 'ingreso');
+      if (res && res.error) return { error: res.error };
+      if (res && res.cat) { F().cats.push(res.cat); v.category = res.cat.name; }
+      return { fields: { code: code, account: String(v.account || '').slice(0, 40) } };
+    };
+
+    /* ----- formularios personales ----- */
+    function ptxForm(x, type) {
+      var isNew = !x.id; type = x.type || type || 'egreso';
+      var accs = F().acc.filter(function (a) { return a.scope === 'personal'; }), selAcc = x.acc || (accs[0] ? accs[0].id : '');
+      var code = x.code || '';
+      return '<div class="mh"><h2>' + (isNew ? 'Nuevo movimiento personal' : 'Editar movimiento personal') + '</h2>' + I.xbtn + '</div>'
+        + '<form data-form="ptx" data-id="' + esc(x.id || '') + '" autocomplete="off"><input type="hidden" name="type" value="' + type + '"><input type="hidden" name="cat" value="' + esc(x.cat || '') + '"><div class="fg">'
+        + '<div class="full seg2" role="group" aria-label="Tipo"><button type="button" class="' + (type === 'ingreso' ? 'on in' : '') + '" data-act="txType" data-v="ingreso">Ingreso</button><button type="button" class="' + (type === 'egreso' ? 'on out' : '') + '" data-act="txType" data-v="egreso">Gasto</button></div>'
+        + '<label class="fl">Monto (COP)<input name="amount" data-money required inputmode="numeric" value="' + (x.amount ? I.group(x.amount) : '') + '" placeholder="25.000"></label>'
+        + '<label class="fl">Fecha<input name="date" type="date" required value="' + (x.date || today()) + '"></label>'
+        + '<label class="fl full">Concepto<input name="concept" maxlength="120" value="' + esc(x.concept || '') + '" placeholder="Ej. Almuerzo, gasolina, Netflix…"></label>'
+        + '<div class="full"><div class="elbl">Categoría</div>' + catTiles(type, x.cat) + '</div>'
+        + ncBlock('personal')
+        + '<label class="fl">Bolsillo<select name="acc">' + accs.map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === selAcc ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + (accs.length ? '' : '<option value="">Crea un bolsillo primero</option>') + '</select></label>'
+        + '<label class="fl">Estado<select name="status">' + ['Completado', 'Pendiente'].map(function (s) { return '<option' + ((x.status || 'Completado') === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label>'
+        + '<label class="fl full">Código del apunte (editable)<input name="code" maxlength="24" value="' + esc(code) + '" placeholder="Auto: PER-0001" autocapitalize="characters"></label>'
+        + '</div><div class="mf">' + (isNew ? '<span></span>' : '<button type="button" class="btn ghost danger" data-act="delPTx" data-id="' + esc(x.id) + '">' + ico('trash') + 'Eliminar</button>') + '<div class="flex"><button class="btn pri" type="submit">Guardar</button></div></div></form>';
+    }
+    function xferForm(x) {
+      var isNew = !x.id, accs = F().acc;
+      function opts(sel, scopeFirst) {
+        return ['negocio', 'personal'].map(function (sc) { return '<optgroup label="' + (sc === 'negocio' ? 'Negocio' : 'Personal') + '">' + accs.filter(function (a) { return a.scope === sc; }).map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === sel ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + '</optgroup>'; }).join('');
+      }
+      var from = x.from || (defNeg() ? defNeg().id : (accs[0] ? accs[0].id : '')), to = x.to || (accs.filter(function (a) { return a.scope === 'personal'; })[0] || accs[0] || {}).id;
+      return '<div class="mh"><h2>' + (isNew ? 'Transferencia interna' : 'Editar transferencia') + '</h2>' + I.xbtn + '</div>'
+        + '<form data-form="xfer" data-id="' + esc(x.id || '') + '" autocomplete="off"><div class="fg">'
+        + '<p class="full pn-line" style="margin:0">Mueve dinero entre tus bolsillos sin contarlo como ingreso ni gasto. Si es tu sueldo, marca «Sueldo / retiro del negocio».</p>'
+        + '<label class="fl">Desde<select name="from">' + opts(from) + '</select></label><label class="fl">Hacia<select name="to">' + opts(to) + '</select></label>'
+        + '<label class="fl">Monto (COP)<input name="amount" data-money required inputmode="numeric" value="' + (x.amount ? I.group(x.amount) : '') + '" placeholder="1.500.000"></label>'
+        + '<label class="fl">Fecha<input name="date" type="date" required value="' + (x.date || today()) + '"></label>'
+        + '<label class="fl full">Tipo<select name="kind"><option value=""' + (x.kind ? '' : ' selected') + '>Transferencia entre bolsillos</option><option value="sueldo"' + (x.kind === 'sueldo' ? ' selected' : '') + '>Sueldo / retiro del negocio</option></select></label>'
+        + '<label class="fl full">Nota<input name="note" maxlength="120" value="' + esc(x.note || '') + '" placeholder="Ej. Sueldo de noviembre"></label>'
+        + '<label class="fl full">Código del apunte (editable)<input name="code" maxlength="24" value="' + esc(x.code || '') + '" placeholder="Auto: TRF-0001" autocapitalize="characters"></label>'
+        + '</div><div class="mf">' + (isNew ? '<span></span>' : '<button type="button" class="btn ghost danger" data-act="delXfer" data-id="' + esc(x.id) + '">' + ico('trash') + 'Eliminar</button>') + '<div class="flex"><button class="btn pri" type="submit">Guardar</button></div></div></form>';
+    }
+    function accForm(a) {
+      var isNew = !a.id;
+      return '<div class="mh"><h2>' + (isNew ? 'Nuevo bolsillo' : 'Editar bolsillo') + '</h2>' + I.xbtn + '</div>'
+        + '<form data-form="acc" data-id="' + esc(a.id || '') + '" autocomplete="off"><div class="fg">'
+        + '<label class="fl full">Nombre<input name="name" required maxlength="40" value="' + esc(a.name || '') + '" placeholder="Ej. Nequi, Ahorros, Caja menor"></label>'
+        + '<label class="fl">Pertenece a<select name="scope"><option value="personal"' + (a.scope !== 'negocio' ? ' selected' : '') + '>Personal</option><option value="negocio"' + (a.scope === 'negocio' ? ' selected' : '') + '>Negocio</option></select></label>'
+        + '<label class="fl">Saldo inicial (COP)<input name="open" data-money inputmode="numeric" value="' + (a.open ? I.group(Math.abs(a.open)) : '') + '" placeholder="0"></label>'
+        + '<label class="fl">Código (editable)<input name="code" maxlength="8" value="' + esc(a.code || '') + '" placeholder="Auto" autocapitalize="characters"></label>'
+        + '<div class="full">' + I.entPicker('ent', a.ent || '', { label: 'Banco o billetera (logo opcional)' }) + '</div>'
+        + '<div class="full"><div class="elbl">Ícono (si no usas el logo de un banco)</div>' + accEmoji(a.ic) + '</div>'
+        + '</div><div class="mf">' + (isNew ? '<span></span>' : '<button type="button" class="btn ghost danger" data-act="delAcc" data-id="' + esc(a.id) + '">' + ico('trash') + 'Eliminar</button>') + '<div class="flex"><button class="btn pri" type="submit">Guardar</button></div></div></form>';
+    }
+    function accEmoji(sel) {
+      return '<div class="emogrid">' + EMO.map(function (e) { return '<label class="emo"><input type="radio" name="ic" value="' + e + '"' + (e === sel ? ' checked' : '') + '><span>' + e + '</span></label>'; }).join('') + '</div>';
+    }
+    function catForm(c) {
+      var isNew = !c.id;
+      return '<div class="mh"><h2>' + (isNew ? 'Nueva categoría' : 'Editar categoría') + '</h2>' + I.xbtn + '</div>'
+        + '<form data-form="cat" data-id="' + esc(c.id || '') + '" autocomplete="off"><div class="fg">'
+        + '<label class="fl full">Nombre<input name="name" required maxlength="30" value="' + esc(c.name || '') + '" placeholder="Ej. Mascotas"></label>'
+        + '<label class="fl">Se usa en<select name="scope">' + [['personal', 'Personal'], ['negocio', 'Negocio'], ['ambos', 'Ambos']].map(function (s) { return '<option value="' + s[0] + '"' + ((c.scope || 'personal') === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></label>'
+        + '<label class="fl">Tipo<select name="kind">' + [['egreso', 'Gastos'], ['ingreso', 'Ingresos'], ['ambos', 'Ambos']].map(function (s) { return '<option value="' + s[0] + '"' + ((c.kind || 'egreso') === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></label>'
+        + '<label class="fl full">Código único (editable)<input name="code" maxlength="8" value="' + esc(c.code || '') + '" placeholder="Auto" autocapitalize="characters"></label>'
+        + '<div class="full"><div class="elbl">Logo único</div>' + (function () { var u = {}; F().cats.forEach(function (x) { if (x.id !== c.id) u[x.ic] = 1; }); return '<div class="emogrid">' + EMO.map(function (e) { var us = u[e]; return '<label class="emo' + (us ? ' used' : '') + '"><input type="radio" name="ic" value="' + e + '"' + (e === c.ic ? ' checked' : '') + (us ? ' disabled' : '') + '><span>' + e + '</span></label>'; }).join('') + '</div>'; })() + '</div>'
+        + '</div><div class="mf">' + (isNew ? '<span></span>' : '<button type="button" class="btn ghost danger" data-act="delCat" data-id="' + esc(c.id) + '">' + ico('trash') + 'Eliminar</button>') + '<div class="flex"><button class="btn pri" type="submit">Guardar</button></div></div></form>';
+    }
+    function budForm(c) {
+      var cur = F().bud[c.id] || 0;
+      return '<div class="mh"><h2>Tope mensual · ' + esc(c.ic) + ' ' + esc(c.name) + '</h2>' + I.xbtn + '</div>'
+        + '<form data-form="pbud" data-id="' + esc(c.id) + '" autocomplete="off"><div class="fg"><label class="fl full">Máximo a gastar al mes (COP)<input name="amount" data-money inputmode="numeric" value="' + (cur ? I.group(cur) : '') + '" placeholder="400.000"></label>'
+        + '<p class="full pn-line" style="margin:0">La barra cambia de verde a amarillo (80%) y a rojo (100%) a medida que registras gastos. Déjalo vacío para quitar el tope.</p></div>'
+        + '<div class="mf"><span></span><div class="flex"><button class="btn pri" type="submit">Guardar tope</button></div></div></form>';
+    }
+    ACT.addPTx = function (el) { I.closeQuick(); I.openOverlay(ptxForm({}, el && el.dataset.type)); };
+    ACT.editPTx = function (el) { var x = F().ptx.filter(function (t) { return t.id === el.dataset.id; })[0]; if (x) I.openOverlay(ptxForm(x)); };
+    ACT.delPTx = function (el) {
+      if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = 'Toca de nuevo para confirmar'; return; }
+      I.snap(); F().ptx = F().ptx.filter(function (x) { return x.id !== el.dataset.id; }); I.closeOverlay(true); I.commit('Movimiento eliminado', true);
+    };
+    ACT.payPTx = function (el) { var x = F().ptx.filter(function (t) { return t.id === el.dataset.id; })[0]; if (!x) return; I.snap(); x.status = 'Completado'; x.paidAt = today(); I.commit(x.type === 'ingreso' ? 'Marcado como cobrado' : 'Marcado como pagado', true); };
+    ACT.addXfer = function () { I.closeQuick(); I.openOverlay(xferForm({})); };
+    ACT.editXfer = function (el) { var x = F().xf.filter(function (t) { return t.id === el.dataset.id; })[0]; if (x) I.openOverlay(xferForm(x)); };
+    ACT.delXfer = function (el) {
+      if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = 'Toca de nuevo para confirmar'; return; }
+      I.snap(); F().xf = F().xf.filter(function (x) { return x.id !== el.dataset.id; }); I.closeOverlay(true); I.commit('Transferencia eliminada', true);
+    };
+    ACT.addAcc = function () { I.openOverlay(accForm({ scope: mode === 'negocio' ? 'negocio' : 'personal', ic: '🏦' })); };
+    ACT.editAcc = function (el) { var a = accById(el.dataset.id); if (a) I.openOverlay(accForm(a)); };
+    ACT.delAcc = function (el) {
+      var id = el.dataset.id, n = F().ptx.filter(function (x) { return x.acc === id; }).length + F().xf.filter(function (x) { return x.from === id || x.to === id; }).length + S.transactions.filter(function (x) { return x.account === id; }).length;
+      if (n) { I.toast('Este bolsillo tiene ' + n + ' movimientos. Edita o cambia esos movimientos antes de eliminarlo.'); return; }
+      if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = 'Toca de nuevo para confirmar'; return; }
+      I.snap(); F().acc = F().acc.filter(function (a) { return a.id !== id; }); I.closeOverlay(true); I.commit('Bolsillo eliminado', true);
+    };
+    ACT.addCat = function () { I.openOverlay(catForm({ scope: mode === 'negocio' ? 'negocio' : 'personal', kind: 'egreso' }), true); };
+    ACT.editCat = function (el) { var c = catById(el.dataset.id); if (c) I.openOverlay(catForm(c), true); };
+    ACT.delCat = function (el) {
+      var c = catById(el.dataset.id); if (!c) return;
+      var n = F().ptx.filter(function (x) { return x.cat === c.id; }).length + S.transactions.filter(function (x) { return String(x.category).toLowerCase() === c.name.toLowerCase(); }).length;
+      if (n) { I.toast('La categoría tiene ' + n + ' movimientos. Cámbialos de categoría antes de eliminarla.'); return; }
+      if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = 'Toca de nuevo para confirmar'; return; }
+      I.snap(); F().cats = F().cats.filter(function (x) { return x.id !== c.id; }); delete F().bud[c.id]; I.closeOverlay(true); I.commit('Categoría eliminada', true); setTimeout(function () { I.openPanel('categorias'); }, 50);
+    };
+    ACT.setBud = function (el) { var c = catById(el.dataset.id); if (c) I.openOverlay(budForm(c)); };
+
+    E.forms = {
+      ptx: async function (v, f) {
+        var amt = I.numOnly(v.amount); if (!amt) { I.toast('Escribe un monto mayor a cero'); return; }
+        if (!isD(v.date)) { I.toast('Escribe una fecha válida'); return; }
+        var type = v.type === 'ingreso' ? 'ingreso' : 'egreso', id = f.dataset.id || I.uid(), old = F().ptx.filter(function (x) { return x.id === id; })[0] || {};
+        if (!accById(v.acc)) { I.toast('Elige o crea un bolsillo'); return; }
+        var code = normCode(v.code), used = usedCodes(id);
+        if (code && used[code]) { I.toast('El código ' + code + ' ya está en otro apunte. Usa otro.'); return; }
+        if (!code) code = old.code || genCode('PER', used);
+        var res = readNewCat(v, 'personal', type); if (res && res.error) { I.toast(res.error); return; }
+        var cat = v.cat; if (res && res.cat) cat = res.cat.id;
+        if (!cat) cat = 'c-otr';
+        I.snap(); if (res && res.cat) { F().cats.push(res.cat); }
+        var o = { id: id, type: type, date: v.date, amount: amt, cat: cat, concept: String(v.concept || '').trim().slice(0, 120), acc: v.acc, code: code, status: v.status === 'Pendiente' ? 'Pendiente' : 'Completado', paidAt: old.paidAt || '' };
+        if (o.status === 'Completado' && old.status === 'Pendiente') o.paidAt = today();
+        var i = F().ptx.findIndex(function (x) { return x.id === id; }); if (i >= 0) F().ptx[i] = o; else F().ptx.push(o);
+        I.closeOverlay(true); I.commit(f.dataset.id ? 'Movimiento actualizado' : (type === 'egreso' ? 'Gasto registrado' : 'Ingreso registrado'), true);
+      },
+      xfer: async function (v, f) {
+        var amt = I.numOnly(v.amount); if (!amt) { I.toast('Escribe un monto mayor a cero'); return; }
+        if (!isD(v.date)) { I.toast('Escribe una fecha válida'); return; }
+        if (!accById(v.from) || !accById(v.to)) { I.toast('Elige los dos bolsillos'); return; }
+        if (v.from === v.to) { I.toast('Elige bolsillos distintos'); return; }
+        var id = f.dataset.id || I.uid(), old = F().xf.filter(function (x) { return x.id === id; })[0] || {}, code = normCode(v.code), used = usedCodes(id);
+        if (code && used[code]) { I.toast('El código ' + code + ' ya está en otro apunte. Usa otro.'); return; }
+        if (!code) code = old.code || genCode('TRF', used);
+        var kind = v.kind === 'sueldo' ? 'sueldo' : '';
+        var o = { id: id, date: v.date, amount: amt, from: v.from, to: v.to, note: String(v.note || '').trim().slice(0, 120), code: code, kind: kind };
+        I.snap(); var i = F().xf.findIndex(function (x) { return x.id === id; }); if (i >= 0) F().xf[i] = o; else F().xf.push(o);
+        I.closeOverlay(true); I.commit(f.dataset.id ? 'Transferencia actualizada' : 'Transferencia registrada', true);
+      },
+      acc: async function (v, f) {
+        var name = String(v.name || '').trim().slice(0, 40); if (!name) { I.toast('Escribe un nombre'); return; }
+        var id = f.dataset.id || 'a-' + I.uid(), scope = v.scope === 'negocio' ? 'negocio' : 'personal';
+        if (F().acc.some(function (a) { return a.id !== id && a.name.toLowerCase() === name.toLowerCase() && a.scope === scope; })) { I.toast('Ya tienes un bolsillo con ese nombre'); return; }
+        var code = normCode(v.code, 8);
+        if (code && F().acc.some(function (a) { return a.id !== id && a.code === code; })) { I.toast('El código ' + code + ' ya existe en otro bolsillo'); return; }
+        if (!code) { var b = normCode(name.replace(/[^A-Za-z]/g, ''), 3) || 'BOL', n = 0; code = b; while (F().acc.some(function (a) { return a.id !== id && a.code === code; })) { n++; code = b + n; } }
+        var ent = I.resolveEnt(v.ent || '').slice(0, 40);
+        var o = { id: id, name: name, scope: scope, ent: ent, code: code, open: I.numOnly(v.open), ic: String(v.ic || '🏦').slice(0, 4) };
+        I.snap(); var i = F().acc.findIndex(function (a) { return a.id === id; }); if (i >= 0) F().acc[i] = o; else F().acc.push(o);
+        I.closeOverlay(true); I.commit(f.dataset.id ? 'Bolsillo actualizado' : 'Bolsillo creado', true);
+      },
+      cat: async function (v, f) {
+        var name = String(v.name || '').trim().slice(0, 30); if (!name) { I.toast('Escribe un nombre'); return; }
+        var id = f.dataset.id || 'c-' + I.uid(), old = catById(id), scope = ['negocio', 'personal', 'ambos'].indexOf(v.scope) >= 0 ? v.scope : 'personal', kind = ['ingreso', 'egreso', 'ambos'].indexOf(v.kind) >= 0 ? v.kind : 'ambos';
+        if (F().cats.some(function (c) { return c.id !== id && c.name.toLowerCase() === name.toLowerCase() && (c.scope === scope || c.scope === 'ambos' || scope === 'ambos'); })) { I.toast('Ya existe una categoría con ese nombre'); return; }
+        var ic = String(v.ic || ''); if (!ic) { I.toast('Elige un logo'); return; }
+        if (F().cats.some(function (c) { return c.id !== id && c.ic === ic; })) { I.toast('Ese logo ya está en uso'); return; }
+        var code = normCode(v.code, 8);
+        if (code && F().cats.some(function (c) { return c.id !== id && c.code === code; })) { I.toast('El código ' + code + ' ya existe'); return; }
+        if (!code) { var b = normCode(name.replace(/[^A-Za-z]/g, ''), 3) || 'CAT', n = 0; code = b; while (F().cats.some(function (c) { return c.id !== id && c.code === code; })) { n++; code = b + n; } }
+        I.snap();
+        if (old && old.name !== name) S.transactions.forEach(function (x) { if (String(x.category).toLowerCase() === old.name.toLowerCase()) x.category = name; });
+        var o = { id: id, name: name, code: code, ic: ic, scope: scope, kind: kind }; var i = F().cats.findIndex(function (c) { return c.id === id; }); if (i >= 0) F().cats[i] = o; else F().cats.push(o);
+        I.closeOverlay(true); I.commit(f.dataset.id ? 'Categoría actualizada' : 'Categoría creada', true); setTimeout(function () { I.openPanel('categorias'); }, 50);
+      },
+      pbud: async function (v, f) {
+        var amt = I.numOnly(v.amount), id = f.dataset.id; I.snap(); if (amt) F().bud[id] = amt; else delete F().bud[id];
+        I.closeOverlay(true); I.commit(amt ? 'Tope guardado' : 'Tope quitado', true);
+      }
+    };
+    E.merge = function (fin) {
+      if (!fin) return;
+      ['acc', 'cats', 'ptx', 'xf'].forEach(function (k) { var have = {}; F()[k].forEach(function (x) { have[x.id] = 1; }); (fin[k] || []).forEach(function (x) { if (!have[x.id]) F()[k].push(x); }); });
+      Object.keys(fin.bud || {}).forEach(function (k) { if (!F().bud[k]) F().bud[k] = fin.bud[k]; });
+    };
+
+    /* ----- vistas: Resumen personal ----- */
+    function head(t, sub, acts) { return I.head(t, sub, acts); }
+    function persActs() {
+      return '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button><button class="btn ghost" data-act="addPTx" data-type="egreso">' + ico('out') + 'Gasto</button><button class="btn pri" data-act="addPTx" data-type="ingreso">' + ico('in') + 'Ingreso</button>';
+    }
+    function accRow(o, big) {
+      var a = o.acc;
+      return '<div class="li fx-acc" data-act="editAcc" data-id="' + esc(a.id) + '" tabindex="0" role="button">' + lead(a, big ? 44 : 38) + '<div class="grow"><b>' + esc(a.name) + '</b><small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><div class="fx-amt ' + (o.bal < 0 ? 'out' : '') + '">' + cop(o.bal) + '</div></div>';
+    }
+    I.V['p-resumen'] = function () {
+      var ck = curMK(), pm = persMonth(ck), prev = persMonth(monthsBack(2)[0]), sv = pm.inc - pm.exp, rate = pm.inc ? Math.round(sv / pm.inc * 100) : 0;
+      var bal = balances(), accs = Object.keys(bal).map(function (k) { return bal[k]; }).filter(function (o) { return o.acc.scope === 'personal'; });
+      var cats = spendByCat(ck), total = sum(cats, function (c) { return c.v; });
+      var ms = monthsBack(6).map(function (k) { var p = persMonth(k); return { key: k, inc: p.inc, exp: p.exp }; });
+      var bud = F().cats.filter(function (c) { return F().bud[c.id]; }).map(function (c) { var sp = (cats.filter(function (x) { return x.id === c.id; })[0] || { v: 0 }).v, lim = F().bud[c.id]; return { c: c, sp: sp, lim: lim, p: Math.round(sp / lim * 100) }; }).sort(function (a, b) { return b.p - a.p; });
+      var recent = rowsAll('personal').slice(0, 6);
+      return head('Resumen personal', 'Tus finanzas de ' + I.mlong(ck) + ', separadas del negocio.', persActs())
+        + '<div class="grid">'
+        + kpi('Saldo personal', I.count(scopeBal('personal')), 'wallet', 1, accs.length + (accs.length === 1 ? ' bolsillo' : ' bolsillos'))
+        + kpi('Ingresos del mes', I.count(pm.inc), 'in', 2, pm.sueldo ? 'Incluye ' + copRaw(pm.sueldo) + ' del negocio' : '')
+        + kpi('Gastos del mes', I.count(pm.exp), 'out', 3, prev.exp ? (pm.exp <= prev.exp ? 'Menos' : 'Más') + ' que el mes pasado (' + copRaw(prev.exp) + ')' : '')
+        + kpi('Ahorro del mes', I.count(sv), 'target', 4, pm.inc ? rate + '% de tus ingresos' : 'Aún sin ingresos', sv < 0 ? 'neg' : '')
+        + '<article class="card sg s8 rev" style="--d:5"><div class="flex sb wrap"><div><h2 class="ct">Ingresos vs gastos</h2><p class="sub">Últimos 6 meses · sin contar transferencias entre bolsillos</p></div><div class="legend"><span><i style="background:var(--c1)"></i>Ingresos</span><span><i style="background:var(--c5)"></i>Gastos</span></div></div><div class="chartbox">' + bars(ms) + '</div></article>'
+        + '<article class="card sg s4 rev" style="--d:6"><h2 class="ct">Gastos por categoría</h2><div class="donutwrap">'
+        + (cats.length ? I.donut(cats.slice(0, 6), total) + '<div class="lg">' + cats.slice(0, 6).map(function (c, i) { return '<div class="fx-lg"><i style="background:' + I.COLORS[i % 6] + '"></i><span>' + esc(c.ic) + ' ' + esc(c.k) + '</span><b class="num">' + Math.round(c.v / total * 100) + '%</b></div>'; }).join('') + '</div>' : empty('Sin gastos este mes', 'Registra tu primer gasto para ver la distribución.', '<button class="btn pri" data-act="addPTx" data-type="egreso">' + ico('plus') + 'Registrar gasto</button>')) + '</div></article>'
+        + '<article class="card sg s6 rev" style="--d:7"><div class="flex sb"><h2 class="ct">Presupuesto del mes</h2><button class="btn sm ghost" data-act="nav" data-v="p-presup">Ver todo</button></div>'
+        + (bud.length ? bud.slice(0, 5).map(function (b) { return '<div class="fx-bud"><div class="flex sb"><span>' + esc(b.c.ic) + ' <b>' + esc(b.c.name) + '</b></span><small class="num">' + copRaw(b.sp) + ' / ' + copRaw(b.lim) + '</small></div>' + bar(b.p) + '</div>'; }).join('') : empty('Aún no defines topes', 'Ponle un máximo mensual a Comida, Ocio o lo que quieras controlar.', '<button class="btn ghost" data-act="nav" data-v="p-presup">Definir presupuesto</button>')) + '</article>'
+        + '<article class="card sg s6 rev" style="--d:8"><div class="flex sb"><h2 class="ct">Bolsillos personales</h2><button class="btn sm ghost" data-act="nav" data-v="p-cuentas">Gestionar</button></div><div class="ul">' + (accs.length ? accs.map(function (o) { return accRow(o); }).join('') : empty('Sin bolsillos', '', '<button class="btn pri" data-act="addAcc">Crear bolsillo</button>')) + '</div></article>'
+        + '<article class="card sg s12 rev" style="--d:9"><div class="flex sb"><h2 class="ct">Últimos movimientos</h2><button class="btn sm ghost" data-act="nav" data-v="p-mov">Ver todos</button></div><div class="ul">' + (recent.length ? recent.map(function (r) { return rowHtml(r); }).join('') : empty('Todavía no hay movimientos personales', 'Registra un gasto o un ingreso. No se mezcla con tus clientes.', '<button class="btn pri" data-act="addPTx" data-type="egreso">' + ico('plus') + 'Registrar gasto</button>')) + '</div></article>'
+        + '</div>';
+    };
+
+    /* ----- Movimientos personales y globales ----- */
+    var pf = { type: 'todos', month: 'todos', cat: 'todos', acc: 'todos', scope: 'todos', q: '', lim: 40 };
+    function filtRows(all) {
+      var q = pf.q.trim().toLowerCase();
+      return rowsAll(all ? (pf.scope === 'negocio' ? 'negocio' : pf.scope === 'personal' ? 'personal' : 'all') : 'personal').filter(function (r) {
+        if (all && pf.scope === 'personal' && r.scope === 'negocio') return false;
+        if (pf.type !== 'todos' && r.type !== pf.type) return false;
+        if (pf.month !== 'todos' && mkOf(r.date) !== pf.month) return false;
+        if (pf.cat !== 'todos' && r.catName !== pf.cat) return false;
+        if (pf.acc !== 'todos' && (!r.acc || r.acc.id !== pf.acc)) return false;
+        if (q && (r.title + ' ' + r.catName + ' ' + (r.code || '') + ' ' + (r.acc ? r.acc.name : '')).toLowerCase().indexOf(q) < 0) return false;
+        return true;
+      });
+    }
+    function plist(all) {
+      var l = filtRows(all), rows = l.slice(0, pf.lim);
+      var inc = sum(l.filter(function (r) { return r.type === 'ingreso' && r.status !== 'Pendiente'; }), function (r) { return r.amount; }), exp = sum(l.filter(function (r) { return r.type === 'egreso' && r.status !== 'Pendiente'; }), function (r) { return r.amount; });
+      return '<div class="fx-sum"><span>Ingresos <b class="in">' + cop(inc) + '</b></span><span>Gastos <b class="out">' + cop(exp) + '</b></span><span>Balance <b>' + cop(inc - exp) + '</b></span><span>' + l.length + ' apuntes</span></div>'
+        + '<div class="ul">' + (rows.length ? rows.map(function (r) { return rowHtml(r, all); }).join('') : empty('Sin resultados', 'Cambia los filtros o registra un movimiento.')) + '</div>'
+        + (l.length > rows.length ? '<div class="more"><button class="btn ghost" data-act="pfMore">Ver más (' + (l.length - rows.length) + ')</button></div>' : '');
+    }
+    function pbar(all) {
+      var base = rowsAll(all ? 'all' : 'personal');
+      var months = Array.from(new Set(base.map(function (r) { return mkOf(r.date); }))).sort().reverse();
+      var cats = Array.from(new Set(base.map(function (r) { return r.catName; }).filter(Boolean))).sort();
+      var accs = F().acc.filter(function (a) { return all || a.scope === 'personal'; });
+      return '<div class="tools"><label class="field" aria-label="Buscar">' + ico('search') + '<input data-fx="q" type="search" value="' + esc(pf.q) + '" placeholder="Buscar por concepto, categoría o código" autocomplete="off"></label>'
+        + '<div class="chips">' + [['todos', 'Todo'], ['ingreso', 'Ingresos'], ['egreso', 'Gastos'], ['transf', 'Transferencias']].map(function (t) { return '<button class="chip' + (pf.type === t[0] ? ' on' : '') + '" data-act="pfSet" data-k="type" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>'
+        + (all ? '<div class="chips">' + [['todos', 'Negocio + personal'], ['negocio', 'Negocio'], ['personal', 'Personal']].map(function (t) { return '<button class="chip' + (pf.scope === t[0] ? ' on' : '') + '" data-act="pfSet" data-k="scope" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' : '')
+        + '<select class="sel" data-fx="month" aria-label="Mes"><option value="todos">Todos los meses</option>' + months.map(function (m) { return '<option value="' + m + '"' + (pf.month === m ? ' selected' : '') + '>' + I.mlong(m) + '</option>'; }).join('') + '</select>'
+        + '<select class="sel" data-fx="cat" aria-label="Categoría"><option value="todos">Todas las categorías</option>' + cats.map(function (c) { return '<option value="' + esc(c) + '"' + (pf.cat === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>'
+        + '<select class="sel" data-fx="acc" aria-label="Bolsillo"><option value="todos">Todos los bolsillos</option>' + accs.map(function (a) { return '<option value="' + esc(a.id) + '"' + (pf.acc === a.id ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + '</select></div>';
+    }
+    I.V['p-mov'] = function () {
+      return head('Gastos e ingresos', 'Tu contabilidad personal con código único en cada apunte', '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button><button class="btn ghost" data-act="addPTx" data-type="egreso">' + ico('out') + 'Gasto</button><button class="btn pri" data-act="addPTx" data-type="ingreso">' + ico('in') + 'Ingreso</button>')
+        + '<article class="card sg rev" style="--d:1">' + pbar(false) + '<div id="pflist">' + plist(false) + '</div></article>';
+    };
+    I.V['g-mov'] = function () {
+      return head('Todos los movimientos', 'Negocio y personal juntos, cada uno con su etiqueta', '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button>')
+        + '<article class="card sg rev" style="--d:1">' + pbar(true) + '<div id="pflist">' + plist(true) + '</div></article>';
+    };
+    ACT.pfSet = function (el) { pf[el.dataset.k] = el.dataset.v; pf.lim = 40; I.render(false); };
+    ACT.pfMore = function () { pf.lim += 40; var l = $('#pflist'); if (l) l.innerHTML = plist(I.ui.view === 'g-mov'); };
+    function pfUpdate() { var l = $('#pflist'); if (l) l.innerHTML = plist(I.ui.view === 'g-mov'); }
+    document.addEventListener('input', function (e) { var t = e.target; if (t && t.dataset && t.dataset.fx === 'q') { pf.q = t.value; pf.lim = 40; pfUpdate(); } });
+    document.addEventListener('change', function (e) {
+      var t = e.target; if (!t || !t.dataset || !t.dataset.fx) return; var k = t.dataset.fx;
+      if (k === 'month' || k === 'cat' || k === 'acc') { pf[k] = t.value; pf.lim = 40; pfUpdate(); }
+      else if (k === 'inbDay') { inb.day = t.value; inb.range = t.value ? 'day' : '7'; try { t.blur(); } catch (x) {} I.refreshPanel(); }
+      else if (k === 'outDay') { out.day = t.value; try { t.blur(); } catch (x) {} I.refreshPanel(); }
+    });
+
+    /* ----- Bolsillos ----- */
+    I.V['p-cuentas'] = function () {
+      var bal = balances(), all = Object.keys(bal).map(function (k) { return bal[k]; });
+      var neg = all.filter(function (o) { return o.acc.scope === 'negocio'; }), per = all.filter(function (o) { return o.acc.scope === 'personal'; });
+      var tn = sum(neg, function (o) { return o.bal; }), tp = sum(per, function (o) { return o.bal; });
+      var xs = F().xf.slice().sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 8);
+      var xr = xs.map(function (x) { var r = rowsAll('personal').filter(function (q) { return q.k === 'x' && q.id === x.id; })[0]; return r ? rowHtml(r, true) : ''; }).join('');
+      var showNeg = mode === 'global';
+      return head('Bolsillos', 'Dónde está tu dinero: negocio y personal, cada uno por separado', '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button><button class="btn pri" data-act="addAcc">' + ico('plus') + 'Nuevo bolsillo</button>')
+        + '<div class="grid">'
+        + kpi('Total en bolsillos', I.count(tn + tp), 'wallet', 1, '')
+        + kpi('Negocio', I.count(tn), 'briefcase', 2, neg.length + ' bolsillo' + (neg.length === 1 ? '' : 's'))
+        + kpi('Personal', I.count(tp), 'person', 3, per.length + ' bolsillo' + (per.length === 1 ? '' : 's'))
+        + kpi('Retirado este mes', I.count(draws(curMK())), 'transfer', 4, 'Sueldo / retiros del negocio')
+        + (showNeg ? '<article class="card sg s6 rev" style="--d:5"><h2 class="ct">Negocio</h2><div class="ul">' + (neg.length ? neg.map(function (o) { return accRow(o, true); }).join('') : empty('Sin bolsillos del negocio', '', '<button class="btn pri" data-act="addAcc">Crear bolsillo</button>')) + '</div></article>' : '')
+        + '<article class="card sg ' + (showNeg ? 's6' : 's12') + ' rev" style="--d:6"><h2 class="ct">Personal</h2><div class="ul">' + (per.length ? per.map(function (o) { return accRow(o, true); }).join('') : empty('Sin bolsillos personales', 'Crea Efectivo, Nequi, Bancolombia o el que uses.', '<button class="btn pri" data-act="addAcc">Crear bolsillo</button>')) + '</div></article>'
+        + (!showNeg ? '<article class="card sg s12 rev" style="--d:7"><div class="flex sb"><div><h2 class="ct">Dinero del negocio</h2><p class="sub">Solo lectura. Para recibir tu sueldo, usa «Transferir».</p></div><b class="num">' + cop(tn) + '</b></div></article>' : '')
+        + '<article class="card sg s12 rev" style="--d:8"><div class="flex sb"><div><h2 class="ct">Transferencias internas</h2><p class="sub">Mover dinero entre bolsillos no cuenta como ingreso ni gasto</p></div><button class="btn sm ghost" data-act="addXfer">Nueva</button></div><div class="ul">' + (xr || empty('Aún no hay transferencias', 'Cuando te pagues el sueldo desde el negocio, regístralo aquí.', '<button class="btn pri" data-act="addXfer">' + ico('transfer') + 'Registrar transferencia</button>')) + '</div></article>'
+        + '</div>';
+    };
+
+    /* ----- Presupuesto personal ----- */
+    I.V['p-presup'] = function () {
+      var ck = curMK(), sp = spendByCat(ck), spm = {}; sp.forEach(function (x) { spm[x.id] = x.v; });
+      var cats = F().cats.filter(function (c) { return (c.scope === 'personal' || c.scope === 'ambos') && c.kind !== 'ingreso'; });
+      var rows = cats.map(function (c) { var s = spm[c.id] || 0, lim = F().bud[c.id] || 0; return { c: c, s: s, lim: lim, p: lim ? Math.round(s / lim * 100) : 0 }; }).sort(function (a, b) { return (b.lim ? 1 : 0) - (a.lim ? 1 : 0) || b.p - a.p || b.s - a.s; });
+      var tl = sum(rows, function (r) { return r.lim; }), ts = sum(rows.filter(function (r) { return r.lim; }), function (r) { return r.s; }), tp = tl ? Math.round(ts / tl * 100) : 0;
+      return head('Presupuesto personal', 'Topes mensuales por categoría en ' + I.mlong(ck), '<button class="btn ghost" data-act="panel" data-p="categorias">' + ico('tag') + 'Categorías</button>')
+        + '<div class="grid"><article class="card sg s12 rev" style="--d:1"><div class="flex sb wrap"><div><h2 class="ct">Total presupuestado</h2><p class="sub">' + (tl ? copRaw(ts) + ' gastados de ' + copRaw(tl) : 'Aún no defines topes') + '</p></div><b class="num fx-big ' + (tl ? pctCls(tp) : '') + '">' + (tl ? tp + '%' : '—') + '</b></div>' + (tl ? bar(tp) : '') + '</article>'
+        + rows.map(function (r, i) {
+          return '<article class="card sg s4 rev fx-bcard" style="--d:' + (2 + i % 6) + '"><div class="flex sb"><div class="fx-bh">' + tile(r.c.ic, 38) + '<div><b>' + esc(r.c.name) + '</b><small>' + esc(r.c.code) + '</small></div></div><button class="iconbtn sm" data-act="setBud" data-id="' + esc(r.c.id) + '" aria-label="Definir tope de ' + esc(r.c.name) + '" data-tip="' + (r.lim ? 'Cambiar tope' : 'Definir tope') + '">' + ico(r.lim ? 'edit' : 'plus') + '</button></div>'
+            + '<div class="fx-bn"><b class="num">' + cop(r.s) + '</b><small>' + (r.lim ? 'de ' + copRaw(r.lim) : 'sin tope') + '</small></div>'
+            + (r.lim ? bar(r.p) + '<small class="fx-rem ' + pctCls(r.p) + '">' + (r.s > r.lim ? 'Te pasaste por ' + copRaw(r.s - r.lim) : 'Te quedan ' + copRaw(r.lim - r.s) + ' · ' + r.p + '%') + '</small>' : '<small class="fx-rem">Toca el lápiz para definir un máximo mensual</small>') + '</article>';
+        }).join('') + '</div>';
+    };
+
+    /* ----- Vista global ----- */
+    I.V['g-resumen'] = function () {
+      var ck = curMK(), b = bizMonth(ck), p = persMonth(ck), dr = draws(ck), util = b.inc - b.exp, patr = scopeBal('negocio') + scopeBal('personal');
+      var ms = monthsBack(6).map(function (k) { var bb = bizMonth(k), pp = persMonth(k); return { key: k, inc: bb.inc + pp.extra, exp: bb.exp + pp.exp }; });
+      var bal = balances(), all = Object.keys(bal).map(function (k) { return bal[k]; });
+      var it = inboxItems('all').open.filter(function (x) { return x.date <= addD(today(), 7); }).slice(0, 5);
+      var flow = [['Ingresos del negocio', b.inc, 'in'], ['Egresos del negocio', -b.exp, 'out'], ['Utilidad del negocio', util, util < 0 ? 'out' : 'in'], ['Retirado como sueldo', -dr, 'tf'], ['Otros ingresos personales', p.extra, 'in'], ['Gastos personales', -p.exp, 'out']];
+      var net = util - dr + p.extra - p.exp + dr; /* el sueldo no se resta dos veces: sale del negocio y entra a personal */
+      return head('Vista global', 'Negocio y finanzas personales juntos en ' + I.mlong(ck), '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button>')
+        + '<div class="grid">'
+        + kpi('Patrimonio en bolsillos', I.count(patr), 'wallet', 1, 'Negocio ' + copRaw(scopeBal('negocio')) + ' · Personal ' + copRaw(scopeBal('personal')))
+        + kpi('Utilidad del negocio', I.count(util), 'briefcase', 2, 'Este mes', util < 0 ? 'neg' : '')
+        + kpi('Gastos personales', I.count(p.exp), 'person', 3, 'Este mes')
+        + kpi('Sueldo retirado', I.count(dr), 'transfer', 4, util > 0 ? Math.round(dr / util * 100) + '% de la utilidad' : 'Este mes')
+        + '<article class="card sg s8 rev" style="--d:5"><div class="flex sb wrap"><div><h2 class="ct">Flujo consolidado</h2><p class="sub">Ingresos y gastos de todo, sin contar transferencias entre bolsillos</p></div><div class="legend"><span><i style="background:var(--c1)"></i>Ingresos</span><span><i style="background:var(--c5)"></i>Gastos</span></div></div><div class="chartbox">' + bars(ms) + '</div></article>'
+        + '<article class="card sg s4 rev" style="--d:6"><h2 class="ct">Cómo se movió el mes</h2><div class="fx-flow">' + flow.map(function (f) { return '<div class="fx-fl"><span>' + f[0] + '</span><b class="num ' + f[2] + '">' + cop(f[1]) + '</b></div>'; }).join('') + '<div class="fx-fl tot"><span>Resultado del mes</span><b class="num ' + (net < 0 ? 'out' : 'in') + '">' + cop(net) + '</b></div></div></article>'
+        + '<article class="card sg s6 rev" style="--d:7"><div class="flex sb"><h2 class="ct">Bolsillos</h2><button class="btn sm ghost" data-act="nav" data-v="p-cuentas">Gestionar</button></div><div class="ul">' + all.map(function (o) { return accRow(o); }).join('') + '</div></article>'
+        + '<article class="card sg s6 rev" style="--d:8"><div class="flex sb"><h2 class="ct">Pendientes próximos</h2><button class="btn sm ghost" data-act="panel" data-p="inbox">Abrir buzón</button></div><div class="ul">' + (it.length ? it.map(inboxRow).join('') : empty('Nada pendiente en los próximos días', 'Cuando tengas cobros, pagos o tareas aparecerán aquí.')) + '</div></article>'
+        + '</div>';
+    };
+
+    /* ----- Extra en el Resumen del negocio ----- */
+    var r0 = I.V.resumen;
+    I.V.resumen = function () {
+      var h = r0(); if (mode !== 'negocio' || !F().acc.length) return h;
+      var neg = scopeBal('negocio'), dr = draws(curMK()), b = bizMonth(curMK()), util = b.inc - b.exp;
+      var ex = '<article class="card sg s12 rev fx-bizx" style="--d:9"><div class="flex sb wrap"><div><h2 class="ct">Bolsillos del negocio y retiros</h2><p class="sub">Lo que tienes en el negocio y lo que te has pagado este mes</p></div><button class="btn sm ghost" data-act="addXfer">' + ico('transfer') + 'Pagarme sueldo</button></div>'
+        + '<div class="pn-kpis">' + I.pnK('Disponible en negocio', cop(neg), neg < 0 ? 'bad' : '') + I.pnK('Utilidad del mes', cop(util), util < 0 ? 'bad' : '') + I.pnK('Retirado a personal', cop(dr), '') + '</div></article>';
+      var i = h.lastIndexOf('</div>'); return i < 0 ? h : h.slice(0, i) + ex + h.slice(i);
+    };
+    E.quickTop = function () {
+      if (mode === 'personal') return '<button data-act="addPTx" data-type="egreso" role="menuitem">' + ico('out') + 'Registrar gasto</button><button data-act="addPTx" data-type="ingreso" role="menuitem">' + ico('in') + 'Registrar ingreso</button><button data-act="addXfer" role="menuitem">' + ico('transfer') + 'Transferir entre bolsillos</button><button data-act="addCat" role="menuitem">' + ico('tag') + 'Nueva categoría</button>';
+      if (mode === 'global') return '<button data-act="addTx" data-type="ingreso" role="menuitem">' + ico('in') + 'Ingreso del negocio</button><button data-act="addTx" data-type="egreso" role="menuitem">' + ico('out') + 'Egreso del negocio</button><button data-act="addPTx" data-type="egreso" role="menuitem">' + ico('out') + 'Gasto personal</button><button data-act="addXfer" role="menuitem">' + ico('transfer') + 'Transferir entre bolsillos</button>';
+      return '<button data-act="addClient" role="menuitem">' + ico('users') + 'Nuevo cliente</button><button data-act="addTx" data-type="ingreso" role="menuitem">' + ico('in') + 'Registrar ingreso</button><button data-act="addTx" data-type="egreso" role="menuitem">' + ico('out') + 'Registrar egreso</button><button data-act="addXfer" role="menuitem">' + ico('transfer') + 'Pagarme sueldo</button><button data-act="quickTask" role="menuitem">' + ico('check') + 'Tarea de hoy</button>';
+    };
+
+    /* ----- categorías (panel) ----- */
+    function addD(d, n) { return I.addDays(d, n); }
+    function catUse(c) { return F().ptx.filter(function (x) { return x.cat === c.id; }).length + S.transactions.filter(function (x) { return String(x.category).toLowerCase() === c.name.toLowerCase(); }).length; }
+    function categoriasHtml() {
+      function sec(t, list) { return I.pnSec(t, list.length, list.length ? '<div class="ul">' + list.map(function (c) { return '<div class="li" data-act="editCat" data-id="' + esc(c.id) + '" tabindex="0" role="button">' + tile(c.ic, 38) + '<div class="grow"><b>' + esc(c.name) + '</b><small>Código ' + esc(c.code) + ' · ' + (c.kind === 'ambos' ? 'ingresos y gastos' : c.kind === 'ingreso' ? 'ingresos' : 'gastos') + ' · ' + catUse(c) + ' usos</small></div>' + ico('chevR') + '</div>'; }).join('') + '</div>' : I.pnEmpty('Sin categorías.')); }
+      return '<div class="flex sb" style="margin-bottom:10px"><p class="pn-line" style="margin:0">Cada categoría tiene un código y un logo únicos.</p><button class="btn sm pri" data-act="addCat">' + ico('plus') + 'Nueva</button></div>'
+        + sec('Personales', F().cats.filter(function (c) { return c.scope === 'personal'; })) + sec('Del negocio', F().cats.filter(function (c) { return c.scope === 'negocio'; })) + sec('Compartidas', F().cats.filter(function (c) { return c.scope === 'ambos'; }));
+    }
+
+    /* ----- Diagnóstico ----- */
+    function diagnose(m) {
+      var f = [], ck = curMK(), ms = monthsBack(3), i;
+      function add(lvl, title, text, tip) { f.push({ lvl: lvl, title: title, text: text, tip: tip || '' }); }
+      var hasBiz = S.transactions.length || S.clients.length, hasPers = F().ptx.length || F().xf.length;
+      if (m !== 'personal') {
+        var b = bizMonth(ck), inc3 = sum(ms, function (k) { return bizMonth(k).inc; }), exp3 = sum(ms, function (k) { return bizMonth(k).exp; });
+        if (!hasBiz) add('info', 'Negocio sin datos', 'Registra clientes e ingresos para evaluar el negocio.');
+        else {
+          if (b.inc > 0) { var mg = Math.round((b.inc - b.exp) / b.inc * 100); add(mg >= 30 ? 'ok' : mg >= 10 ? 'warn' : 'bad', 'Margen del negocio: ' + mg + '%', 'Este mes entraron ' + copRaw(b.inc) + ' y salieron ' + copRaw(b.exp) + '.', mg < 30 ? 'Revisa tus mayores egresos o sube tus tarifas. Un negocio sano deja 30% o más.' : ''); }
+          else if (b.exp > 0) add('bad', 'Egresos sin ingresos este mes', 'Llevas ' + copRaw(b.exp) + ' en egresos y ningún ingreso registrado.', 'Registra los cobros recibidos o revisa tus gastos.');
+          var pv = bizMonth(ms[1]).inc; if (pv > 0 && b.inc > 0 && new Date().getDate() > 15) { var ch = Math.round((b.inc - pv) / pv * 100); if (ch <= -20) add('warn', 'Ingresos ' + Math.abs(ch) + '% por debajo del mes pasado', 'Pasaste de ' + copRaw(pv) + ' a ' + copRaw(b.inc) + '.', 'Contacta a clientes que no han renovado.'); else if (ch >= 10) add('ok', 'Ingresos +' + ch + '% vs mes pasado', 'Vas de ' + copRaw(pv) + ' a ' + copRaw(b.inc) + '.'); }
+          var act = S.clients.filter(function (c) { return c.status !== 'Inactivo'; }), mrr = sum(act, function (c) { return +c.fee || 0; }), over = act.filter(function (c) { var d = I.dueInfo(c); return d && d.d < 0; }), os = sum(over, function (c) { return +c.fee || 0; });
+          if (mrr > 0) { var sh = Math.round(os / mrr * 100); add(sh > 25 ? 'bad' : sh > 10 ? 'warn' : 'ok', over.length ? 'Cartera vencida: ' + over.length + ' cliente' + (over.length === 1 ? '' : 's') + ' (' + sh + '%)' : 'Cartera al día', over.length ? 'Tienes ' + copRaw(os) + ' vencidos de ' + copRaw(mrr) + ' mensuales.' : 'Ningún cliente activo tiene el pago vencido.', over.length ? 'Cobra primero a los más antiguos desde el panel «Cobros y cartera».' : ''); }
+          var byC = {}; S.transactions.forEach(function (x) { if (x.type === 'ingreso' && done(x) && x.clientId && ms.indexOf(mkOf(x.date)) >= 0) byC[x.clientId] = (byC[x.clientId] || 0) + x.amount; });
+          var top = Object.keys(byC).map(function (k) { return byC[k]; }).sort(function (a, c) { return c - a; })[0] || 0;
+          if (inc3 > 0 && top) { var cs = Math.round(top / inc3 * 100); if (cs >= 50) add('bad', 'Dependes de un solo cliente (' + cs + '%)', 'Un cliente aporta más de la mitad de tus ingresos de 3 meses.', 'Diversifica: busca nuevos clientes para no depender de uno.'); else if (cs >= 35) add('warn', 'Concentración de ingresos (' + cs + '%)', 'Tu cliente principal aporta ' + cs + '% de los ingresos.', 'Intenta que ningún cliente pase del 35%.'); }
+          var goal = S.settings.goal || 0; if (goal > 0) { var gp = Math.round(b.inc / goal * 100), el = new Date().getDate() / new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() * 100; add(gp >= el ? 'ok' : gp >= el * .6 ? 'warn' : 'bad', 'Meta mensual: ' + gp + '%', 'Llevas ' + copRaw(b.inc) + ' de ' + copRaw(goal) + ' y va ' + Math.round(el) + '% del mes.', gp < el ? 'Aún puedes cerrar la brecha con cobros pendientes.' : ''); }
+          var pend = sum(S.transactions.filter(function (x) { return x.type === 'ingreso' && !done(x); }), function (x) { return x.amount; }); if (pend > 0) add('warn', 'Por cobrar: ' + copRaw(pend), 'Hay ingresos registrados que aún no se han cobrado.', 'Abre el buzón de entrada para ver cuáles.');
+          var ec = {}; S.transactions.forEach(function (x) { if (x.type === 'egreso' && done(x) && ms.indexOf(mkOf(x.date)) >= 0) ec[x.category] = (ec[x.category] || 0) + x.amount; });
+          var tk = Object.keys(ec).sort(function (a, c) { return ec[c] - ec[a]; })[0]; if (tk && exp3 > 0 && ec[tk] / exp3 > .4) add('warn', 'Un solo egreso pesa ' + Math.round(ec[tk] / exp3 * 100) + '%', '«' + tk + '» concentra tus egresos de 3 meses.', 'Evalúa si puedes reducirlo o renegociarlo.');
+          var dr = draws(ck); if (dr > 0 && b.inc - b.exp > 0 && dr > (b.inc - b.exp)) add('warn', 'Te pagaste más de lo que ganó el negocio', 'Retiraste ' + copRaw(dr) + ' y la utilidad fue ' + copRaw(b.inc - b.exp) + '.', 'Ajusta tu sueldo a la utilidad real para no descapitalizar el negocio.');
+        }
+      }
+      if (m !== 'negocio') {
+        var p = persMonth(ck), pi3 = sum(ms, function (k) { return persMonth(k).inc; }), pe3 = sum(ms, function (k) { return persMonth(k).exp; });
+        if (!hasPers) add('info', 'Finanzas personales sin datos', 'Registra tus gastos e ingresos personales para evaluarlos.');
+        else {
+          if (p.inc > 0) { var rate = Math.round((p.inc - p.exp) / p.inc * 100); add(rate >= 20 ? 'ok' : rate >= 5 ? 'warn' : 'bad', 'Ahorro personal: ' + rate + '%', 'Este mes ingresaron ' + copRaw(p.inc) + ' y gastaste ' + copRaw(p.exp) + '.', rate < 20 ? 'Intenta ahorrar al menos 20% de lo que ingresa.' : ''); }
+          else if (p.exp > 0) add('bad', 'Gastas sin ingresos registrados', 'Este mes llevas ' + copRaw(p.exp) + ' en gastos personales y ningún ingreso.', 'Registra tu sueldo o ingresos para ver el balance real.');
+          var sp = spendByCat(ck), tsp = sum(sp, function (c) { return c.v; });
+          if (sp.length && tsp > 0 && sp[0].v / tsp > .4 && sp.length > 1) add('warn', sp[0].ic + ' ' + sp[0].k + ' es el ' + Math.round(sp[0].v / tsp * 100) + '% de tus gastos', 'Es la categoría que más pesa este mes.', 'Ponle un tope en el presupuesto para controlarla.');
+          var over2 = 0, near = 0; sp.forEach(function (c) { var l = F().bud[c.id]; if (l) { if (c.v >= l) over2++; else if (c.v >= l * .8) near++; } });
+          var nb = Object.keys(F().bud).length;
+          if (!nb) add('warn', 'Sin presupuesto definido', 'No tienes topes por categoría.', 'Define un tope en Comida, Ocio y Transporte.');
+          else if (over2) add('bad', over2 + ' categoría' + (over2 === 1 ? '' : 's') + ' por encima del tope', 'Ya superaste el máximo que definiste.', 'Frena esos gastos lo que queda del mes.');
+          else if (near) add('warn', near + ' categoría' + (near === 1 ? '' : 's') + ' cerca del tope', 'Estás al 80% o más del máximo.');
+          else add('ok', 'Presupuesto bajo control', 'Todas las categorías con tope van por debajo del 80%.');
+          var debt = sum(F().ptx.filter(function (x) { return x.type === 'egreso' && done(x) && x.cat === 'c-deu' && mkOf(x.date) === ck; }), function (x) { return x.amount; });
+          if (p.inc > 0 && debt > 0) { var dp = Math.round(debt / p.inc * 100); if (dp >= 30) add('bad', 'Deudas: ' + dp + '% de tus ingresos', 'Pagas ' + copRaw(debt) + ' este mes en deudas y créditos.', 'Prioriza pagar la deuda más cara. Lo sano es menos del 30%.'); else if (dp >= 15) add('warn', 'Deudas: ' + dp + '% de tus ingresos', 'Pagas ' + copRaw(debt) + ' este mes.'); }
+          var avg = pe3 / 3, cash = scopeBal('personal');
+          if (avg > 0) { var mo = cash / avg; add(mo >= 3 ? 'ok' : mo >= 1 ? 'warn' : 'bad', 'Colchón: ' + (mo < 0 ? '0' : mo.toFixed(1).replace('.', ',')) + ' meses de gastos', 'Tienes ' + copRaw(cash) + ' en bolsillos personales y gastas ~' + copRaw(avg) + ' al mes.', mo < 3 ? 'Apunta a tener 3 meses de gastos guardados como fondo de emergencia.' : ''); }
+          var pp = F().ptx.filter(function (x) { return x.type === 'egreso' && !done(x) && x.date < today(); }); if (pp.length) add('warn', pp.length + ' pago' + (pp.length === 1 ? '' : 's') + ' personal' + (pp.length === 1 ? '' : 'es') + ' vencido' + (pp.length === 1 ? '' : 's'), copRaw(sum(pp, function (x) { return x.amount; })) + ' sin pagar.', 'Revísalos en el buzón de entrada.');
+        }
+      }
+      var score = null, real = f.filter(function (x) { return x.lvl !== 'info'; });
+      if (real.length) { score = 100; real.forEach(function (x) { score -= x.lvl === 'bad' ? 16 : x.lvl === 'warn' ? 7 : 0; }); score = Math.max(5, Math.min(100, score)); }
+      return { f: f, score: score, label: score == null ? '' : score >= 80 ? 'Saludable' : score >= 60 ? 'Estable' : score >= 40 ? 'En riesgo' : 'Crítico' };
+    }
+    function diagHtml() {
+      var m = mode === 'negocio' ? 'negocio' : mode === 'personal' ? 'personal' : 'global', d = diagnose(m), R = 44, C = 2 * Math.PI * R;
+      var cls = d.score == null ? '' : d.score >= 80 ? 'good' : d.score >= 60 ? 'ok' : d.score >= 40 ? 'warn' : 'bad';
+      var tips = d.f.filter(function (x) { return x.tip && x.lvl !== 'ok'; }).sort(function (a, b) { return (b.lvl === 'bad') - (a.lvl === 'bad'); }).slice(0, 3);
+      return '<div class="fx-diag"><div class="fx-score ' + cls + '"><svg viewBox="0 0 100 100" width="132" height="132" role="img" aria-label="Puntaje ' + (d.score == null ? 'sin datos' : d.score + ' de 100') + '"><circle cx="50" cy="50" r="' + R + '" fill="none" stroke="var(--field)" stroke-width="9"/><circle class="seg" style="--i:0" cx="50" cy="50" r="' + R + '" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (d.score == null ? 0 : C * d.score / 100) + ' ' + C + '" transform="rotate(-90 50 50)"/></svg><div class="fx-sc"><b class="num">' + (d.score == null ? '—' : d.score) + '</b><small>' + (d.label || 'Sin datos') + '</small></div></div>'
+        + '<div class="fx-sd"><b>' + (m === 'negocio' ? 'Salud del negocio' : m === 'personal' ? 'Salud de tus finanzas personales' : 'Salud financiera global') + '</b><p>Calculado con tus datos reales de este mes y los 3 últimos. Es una guía orientativa, no una asesoría financiera.</p></div></div>'
+        + (tips.length ? '<div class="fx-todo"><h3>Qué hacer primero</h3>' + tips.map(function (t) { return '<div class="fx-t ' + t.lvl + '">' + ico(t.lvl === 'bad' ? 'warn' : 'target') + '<span>' + esc(t.tip) + '</span></div>'; }).join('') + '</div>' : '')
+        + '<div class="fx-finds">' + (d.f.length ? d.f.map(function (x) { return '<div class="fx-f ' + x.lvl + '"><i></i><div><b>' + esc(x.title) + '</b><small>' + esc(x.text) + '</small></div></div>'; }).join('') : empty('Aún no hay datos para diagnosticar', 'Registra movimientos y vuelve.')) + '</div>';
+    }
+    I.V['p-diag'] = function () { return head('Diagnóstico financiero', 'Cómo van tus finanzas, con recomendaciones claras', '') + '<article class="card sg rev" style="--d:1">' + diagHtml() + '</article>'; };
+
+    /* ----- buzón de entrada ----- */
+    var inb = { scope: '', tab: 'open', range: '7', day: '' };
+    function inboxItems(scope) {
+      var t = today(), open = [], hist = [];
+      function push(o) { (o.done ? hist : open).push(o); }
+      if (scope !== 'personal') {
+        S.clients.forEach(function (c) { if (c.status === 'Inactivo' || !c.nextPay) return; push({ key: 'c' + c.id, date: c.nextPay, dir: 'cobrar', scope: 'negocio', title: 'Cobro: ' + c.name, sub: (c.plan || 'Sin plan') + ' · membresía', amt: +c.fee || 0, ic: 'users', act: 'openClient', id: c.id, btn: ['payClient', 'Cobrar'] }); });
+        S.transactions.forEach(function (x) {
+          if (x.status === 'Pendiente') push({ key: 't' + x.id, date: x.date, dir: x.type === 'ingreso' ? 'cobrar' : 'pagar', scope: 'negocio', title: (x.type === 'ingreso' ? 'Por cobrar: ' : 'Por pagar: ') + (x.concept || x.category), sub: 'Negocio · ' + x.category + (x.code ? ' · ' + x.code : ''), amt: x.amount, ic: x.type === 'ingreso' ? 'in' : 'out', act: 'editTx', id: x.id, btn: x.type === 'ingreso' ? ['markPaid', 'Cobrado'] : null });
+          else if (x.type === 'ingreso' && x.clientId) push({ key: 'h' + x.id, date: x.date, dir: 'cobrar', scope: 'negocio', done: true, title: 'Cobro recibido: ' + (x.concept || x.category), sub: 'Negocio · ' + x.category, amt: x.amount, ic: 'tick', act: 'editTx', id: x.id });
+        });
+        S.tasks.forEach(function (k) { push({ key: 'k' + k.id, date: k.date, dir: 'tarea', scope: 'negocio', done: !!k.done, title: k.text, sub: 'Tarea' + (k.clientId ? ' · ' + (I.cname(k.clientId) || '') : ''), amt: 0, ic: 'check', act: 'editTask', id: k.id, btn: k.done ? null : ['toggleTask', 'Hecha'] }); });
+      }
+      if (scope !== 'negocio') {
+        F().ptx.forEach(function (x) {
+          var c = catById(x.cat);
+          if (x.status === 'Pendiente') push({ key: 'p' + x.id, date: x.date, dir: x.type === 'ingreso' ? 'cobrar' : 'pagar', scope: 'personal', title: (x.type === 'ingreso' ? 'Me deben: ' : 'Por pagar: ') + (x.concept || (c ? c.name : 'Movimiento')), sub: 'Personal · ' + (c ? c.name : 'Sin categoría') + (x.code ? ' · ' + x.code : ''), amt: x.amount, ic: x.type === 'ingreso' ? 'in' : 'out', act: 'editPTx', id: x.id, btn: ['payPTx', x.type === 'ingreso' ? 'Cobrado' : 'Pagado'] });
+          else if (x.paidAt) push({ key: 'ph' + x.id, date: x.paidAt, dir: x.type === 'ingreso' ? 'cobrar' : 'pagar', scope: 'personal', done: true, title: (x.type === 'ingreso' ? 'Cobrado: ' : 'Pagado: ') + (x.concept || (c ? c.name : '')), sub: 'Personal', amt: x.amount, ic: 'tick', act: 'editPTx', id: x.id });
+        });
+        var ck = curMK(), sp = spendByCat(ck);
+        sp.forEach(function (s) { var l = F().bud[s.id]; if (l && s.v >= l * .8) push({ key: 'b' + s.id + ck, date: t, dir: 'alerta', scope: 'personal', title: s.v >= l ? 'Te pasaste del tope en ' + s.k : 'Cerca del tope en ' + s.k, sub: copRaw(s.v) + ' de ' + copRaw(l) + ' este mes', amt: 0, ic: 'warn', act: 'nav', id: 'p-presup', nav: 'p-presup' }); });
+      }
+      var bal = balances(); Object.keys(bal).forEach(function (k) { var o = bal[k]; if (o.bal < 0 && (scope === 'all' || scope === o.acc.scope)) push({ key: 'n' + k, date: t, dir: 'alerta', scope: o.acc.scope, title: 'Saldo negativo en ' + o.acc.name, sub: copRaw(o.bal), amt: 0, ic: 'warn', act: 'nav', id: 'p-cuentas', nav: 'p-cuentas' }); });
+      open.sort(function (a, b) { return a.date.localeCompare(b.date); }); hist.sort(function (a, b) { return b.date.localeCompare(a.date); });
+      return { open: open, hist: hist };
+    }
+    function inboxRow(x) {
+      var inn = x.dir === 'cobrar', isAlert = x.dir === 'alerta';
+      var dl = x.date < today() && !x.done ? '<span class="due bad">Vencido</span>' : '';
+      return '<div class="li fx-in ' + x.dir + (x.done ? ' dn' : '') + '"><span class="fx-di ' + x.dir + '">' + ico(x.ic) + '</span><div class="grow" data-act="' + x.act + '" data-id="' + esc(x.id) + '"' + (x.nav ? ' data-v="' + x.nav + '"' : '') + ' tabindex="0" role="button"><b>' + esc(x.title) + '</b><small>' + esc(x.sub) + ' · ' + fdate(x.date) + ' ' + dl + '</small></div>'
+        + (x.amt ? '<span class="fx-amt ' + (inn ? 'in' : 'out') + '">' + cop(x.amt) + '</span>' : '')
+        + (x.btn ? '<button class="btn sm pri" data-act="' + x.btn[0] + '" data-id="' + esc(x.id) + '">' + x.btn[1] + '</button>' : '') + '</div>';
+    }
+    function inRangeD(d) {
+      var t = today();
+      if (inb.range === 'day') return d === inb.day;
+      if (inb.range === 'today') return d <= t;
+      if (inb.range === '7') return d <= addD(t, 7);
+      if (inb.range === '30') return d <= addD(t, 30);
+      return true;
+    }
+    function countOpen(scope) { var t = today(); return inboxItems(scope).open.filter(function (x) { return x.date <= t; }).length; }
+    function scopeNow() { return inb.scope || (mode === 'personal' ? 'personal' : mode === 'global' ? 'all' : 'negocio'); }
+    function inboxHtml() {
+      var sc = scopeNow(), it = inboxItems(sc), list = inb.tab === 'hist' ? it.hist.filter(function (x) { return inb.range === 'day' ? x.date === inb.day : true; }) : it.open.filter(function (x) { return x.dir === 'alerta' || inRangeD(x.date); });
+      var t = today(), tm = addD(t, 1), groups = [];
+      if (inb.tab === 'hist') {
+        var by = {}; list.forEach(function (x) { (by[x.date] = by[x.date] || []).push(x); });
+        Object.keys(by).sort().reverse().slice(0, 40).forEach(function (d) { groups.push([d === t ? 'Hoy' : fdate(d), by[d]]); });
+      } else {
+        var g = { v: [], h: [], m: [], s: [], l: [] };
+        list.forEach(function (x) { (x.date < t ? g.v : x.date === t ? g.h : x.date === tm ? g.m : x.date <= addD(t, 7) ? g.s : g.l).push(x); });
+        [['Vencidos', g.v, 'bad'], ['Hoy', g.h, 'warn'], ['Mañana', g.m, ''], ['Esta semana', g.s, ''], ['Más adelante', g.l, '']].forEach(function (a) { if (a[1].length) groups.push([a[0], a[1], a[2]]); });
+      }
+      var chips = function (k, arr2) { return '<div class="chips">' + arr2.map(function (a) { return '<button class="chip' + (inb[k] === a[0] || (k === 'scope' && sc === a[0]) ? ' on' : '') + '" data-act="inb" data-k="' + k + '" data-v="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>'; };
+      var perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+      var cnt = it.open.filter(function (x) { return x.date <= t; }).length;
+      return '<div class="pn-kpis">' + I.pnK('Para hoy o vencidos', String(cnt), cnt ? 'bad' : '') + I.pnK('Por cobrar', cop(sum(it.open.filter(function (x) { return x.dir === 'cobrar'; }), function (x) { return x.amt; })), '') + I.pnK('Por pagar', cop(sum(it.open.filter(function (x) { return x.dir === 'pagar'; }), function (x) { return x.amt; })), '') + '</div>'
+        + chips('scope', [['negocio', 'Negocio'], ['personal', 'Personal'], ['all', 'Todo']])
+        + chips('tab', [['open', 'Pendientes'], ['hist', 'Historial']])
+        + (inb.tab === 'open' ? chips('range', [['today', 'Hoy'], ['7', '7 días'], ['30', '30 días'], ['all', 'Todo']]) : '')
+        + '<div class="fx-dayrow"><label class="btn sm ghost datepick">' + ico('calendar') + (inb.range === 'day' && inb.day ? fdate(inb.day) : 'Elegir un día') + '<input type="date" data-fx="inbDay" value="' + esc(inb.day) + '"></label>' + (inb.range === 'day' ? '<button class="btn sm ghost" data-act="inb" data-k="range" data-v="7">Quitar día</button>' : '') + '</div>'
+        + (groups.length ? groups.map(function (g2) { return '<div class="fx-grp ' + (g2[2] || '') + '"><h3>' + g2[0] + ' <span class="sub">(' + g2[1].length + ')</span></h3><div class="ul">' + g2[1].map(inboxRow).join('') + '</div></div>'; }).join('') : '<p class="pn-empty">' + (inb.tab === 'hist' ? 'Sin historial para este filtro.' : 'Todo al día. No tienes pendientes en este rango.') + '</p>')
+        + (perm === 'default' ? '<div class="setrow" style="margin-top:12px"><button class="btn ghost" data-act="notifOn">' + ico('bell') + 'Activar avisos del navegador</button></div><p class="pn-line">Te avisamos de cobros, pagos y tareas del día mientras el panel esté abierto.</p>' : perm === 'denied' ? '<p class="pn-line">Los avisos del navegador están bloqueados. Puedes activarlos en los permisos del sitio.</p>' : '');
+    }
+    ACT.inb = function (el) { inb[el.dataset.k] = el.dataset.v; if (el.dataset.k === 'range' && el.dataset.v !== 'day') inb.day = ''; I.refreshPanel(); };
+    ACT.openInbox = function () { I.openPanel('inbox'); };
+    ACT.openOutbox = function () { I.openPanel('outbox'); };
+    ACT.notifOn = function () {
+      if (!('Notification' in window)) { I.toast('Este navegador no permite avisos'); return; }
+      Notification.requestPermission().then(function (p) { I.toast(p === 'granted' ? 'Avisos activados' : 'No se activaron los avisos'); I.refreshPanel(); notifyCheck(true); });
+    };
+    var oB = ACT.panel;
+
+    /* ----- buzón de salida (historial de lo que hiciste) ----- */
+    var out = { kind: 'todos', day: '' };
+    var KINDS = [['todos', 'Todo'], ['cliente', 'Clientes'], ['movimiento', 'Dinero'], ['tarea', 'Tareas'], ['personal', 'Personal'], ['transferencia', 'Transferencias'], ['otro', 'Otros']];
+    var KICO = { cliente: 'users', movimiento: 'swap', tarea: 'check', soporte: 'clip', personal: 'wallet', transferencia: 'transfer', bolsillo: 'bank', categoria: 'tag', meta: 'target' };
+    function outboxHtml() {
+      var l = F().log.slice().reverse().filter(function (x) {
+        if (out.day && String(x.t).slice(0, 10) !== out.day && localDay(x.t) !== out.day) return false;
+        if (out.kind === 'todos') return true; if (out.kind === 'otro') return ['soporte', 'bolsillo', 'categoria', 'meta'].indexOf(x.k) >= 0; return x.k === out.kind;
+      });
+      var by = {}, order = []; l.forEach(function (x) { var d = localDay(x.t); if (!by[d]) { by[d] = []; order.push(d); } by[d].push(x); });
+      var t = today(), y = addD(t, -1), todayN = (by[t] || []).length;
+      return '<div class="pn-kpis">' + I.pnK('Acciones hoy', String(todayN), '') + I.pnK('Registradas', String(F().log.length), '') + I.pnK('Último', F().log.length ? hhmm(F().log[F().log.length - 1].t) : '—', '') + '</div>'
+        + '<div class="chips">' + KINDS.map(function (k) { return '<button class="chip' + (out.kind === k[0] ? ' on' : '') + '" data-act="outf" data-v="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>'
+        + '<div class="fx-dayrow"><label class="btn sm ghost datepick">' + ico('calendar') + (out.day ? fdate(out.day) : 'Elegir un día') + '<input type="date" data-fx="outDay" value="' + esc(out.day) + '"></label>' + (out.day ? '<button class="btn sm ghost" data-act="outf" data-v="__day">Quitar día</button>' : '') + '</div>'
+        + (order.length ? order.slice(0, 60).map(function (d) { return '<div class="fx-grp"><h3>' + (d === t ? 'Hoy' : d === y ? 'Ayer' : fdate(d)) + ' <span class="sub">(' + by[d].length + ')</span></h3><div class="ul">' + by[d].map(function (x) { return '<div class="li fx-out"><span class="fx-di ' + x.a + '">' + ico(KICO[x.k] || 'check') + '</span><div class="grow"><b>' + esc(x.x) + '</b><small>' + hhmm(x.t) + ' · ' + ({ add: 'Agregado', edit: 'Editado', del: 'Eliminado', done: 'Completado' }[x.a] || '') + '</small></div></div>'; }).join('') + '</div></div>'; }).join('') : '<p class="pn-empty">Aún no hay acciones registradas' + (out.kind !== 'todos' || out.day ? ' con este filtro' : '') + '. Todo lo que hagas (clientes, movimientos, tareas…) aparecerá aquí con su día y hora.</p>');
+    }
+    ACT.outf = function (el) { if (el.dataset.v === '__day') out.day = ''; else out.kind = el.dataset.v; I.refreshPanel(); };
+    function localDay(iso) { var d = new Date(iso); if (isNaN(d.getTime())) return String(iso).slice(0, 10); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+    function hhmm(iso) { var d = new Date(iso); return isNaN(d.getTime()) ? '' : pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+    E.panels = { inbox: inboxHtml, outbox: outboxHtml, diagnostico: diagHtml, categorias: categoriasHtml };
+
+    /* ----- registro automático de acciones (buzón de salida) ----- */
+    function log(k, a, x, ref) { F().log.push({ id: I.uid(), t: new Date().toISOString(), k: k, a: a, x: x, ref: ref || '' }); if (F().log.length > 600) F().log.splice(0, F().log.length - 600); }
+    function byId(a) { var m = {}; (a || []).forEach(function (x) { if (x && x.id != null) m[x.id] = x; }); return m; }
+    function diffColl(prev, cur, spec, evts) {
+      var p = byId(prev), c = byId(cur);
+      Object.keys(c).forEach(function (id) {
+        if (!p[id]) evts.push([spec.k, 'add', spec.add(c[id]), id]);
+        else if (!(spec.eq ? spec.eq(p[id], c[id]) : JSON.stringify(p[id]) === JSON.stringify(c[id]))) { var r = spec.edit ? spec.edit(p[id], c[id]) : null; if (r) evts.push([spec.k, r[0], r[1], id]); }
+      });
+      Object.keys(p).forEach(function (id) { if (!c[id]) evts.push([spec.k, 'del', spec.del(p[id]), id]); });
+    }
+    var tyn = function (x) { return x.type === 'ingreso' ? 'ingreso' : 'egreso'; };
+    var SPECS = {
+      clients: { k: 'cliente', add: function (c) { return 'Agregaste al cliente ' + c.name; }, edit: function (a, b) { return ['edit', 'Editaste al cliente ' + b.name]; }, del: function (c) { return 'Eliminaste al cliente ' + c.name; } },
+      transactions: { k: 'movimiento', eq: function (a, b) { if (!a.code) { a = Object.assign({}, a); b = Object.assign({}, b); delete a.code; delete b.code; delete a.account; delete b.account; } return JSON.stringify(a) === JSON.stringify(b); }, add: function (x) { return 'Registraste un ' + tyn(x) + ' de ' + copRaw(x.amount) + ' · ' + (x.concept || x.category) + (x.code ? ' (' + x.code + ')' : ''); },
+        edit: function (a, b) { if (a.status === 'Pendiente' && b.status !== 'Pendiente') return ['done', (b.type === 'ingreso' ? 'Cobraste ' : 'Pagaste ') + copRaw(b.amount) + ' · ' + (b.concept || b.category)]; return ['edit', 'Editaste el ' + tyn(b) + ' ' + (b.concept || b.category) + ' (' + copRaw(b.amount) + ')']; }, del: function (x) { return 'Eliminaste el ' + tyn(x) + ' ' + (x.concept || x.category) + ' (' + copRaw(x.amount) + ')'; } },
+      tasks: { k: 'tarea', add: function (t) { return 'Agregaste la tarea «' + t.text + '»'; }, edit: function (a, b) { return !a.done && b.done ? ['done', 'Completaste la tarea «' + b.text + '»'] : ['edit', 'Editaste la tarea «' + b.text + '»']; }, del: function (t) { return 'Eliminaste la tarea «' + t.text + '»'; } },
+      files: { k: 'soporte', add: function (f) { return 'Adjuntaste un soporte (' + f.name + ')'; }, edit: null, del: function (f) { return 'Quitaste el soporte ' + f.name; } }
+    };
+    var FSPECS = {
+      ptx: { k: 'personal', add: function (x) { return 'Registraste ' + (x.type === 'ingreso' ? 'un ingreso' : 'un gasto') + ' personal de ' + copRaw(x.amount) + ' · ' + (x.concept || '') + (x.code ? ' (' + x.code + ')' : ''); }, edit: function (a, b) { if (a.status === 'Pendiente' && b.status !== 'Pendiente') return ['done', (b.type === 'ingreso' ? 'Cobraste' : 'Pagaste') + ' ' + copRaw(b.amount) + ' · ' + (b.concept || '')]; return ['edit', 'Editaste un movimiento personal de ' + copRaw(b.amount)]; }, del: function (x) { return 'Eliminaste un movimiento personal de ' + copRaw(x.amount); } },
+      xf: { k: 'transferencia', add: function (x) { return (x.kind === 'sueldo' ? 'Te pagaste sueldo: ' : 'Transferiste ') + copRaw(x.amount) + (x.code ? ' (' + x.code + ')' : ''); }, edit: function (a, b) { return ['edit', 'Editaste la transferencia de ' + copRaw(b.amount)]; }, del: function (x) { return 'Eliminaste la transferencia de ' + copRaw(x.amount); } },
+      acc: { k: 'bolsillo', add: function (a) { return 'Creaste el bolsillo ' + a.name; }, edit: function (a, b) { return ['edit', 'Editaste el bolsillo ' + b.name]; }, del: function (a) { return 'Eliminaste el bolsillo ' + a.name; } },
+      cats: { k: 'categoria', add: function (c) { return 'Creaste la categoría ' + c.ic + ' ' + c.name; }, edit: function (a, b) { return ['edit', 'Editaste la categoría ' + b.ic + ' ' + b.name]; }, del: function (c) { return 'Eliminaste la categoría ' + c.name; } }
+    };
+    E.onSave = function (prevStr) {
+      if (!prevStr) return; var p; try { p = JSON.parse(prevStr); } catch (e) { return; }
+      var evts = [], f = F();
+      Object.keys(SPECS).forEach(function (k) { diffColl(p[k], S[k], SPECS[k], evts); });
+      var pf0 = p.fin || {}; if (p.fin) Object.keys(FSPECS).forEach(function (k) { diffColl(pf0[k], f[k], FSPECS[k], evts); });
+      if (p.settings && S.settings && p.settings.goal !== S.settings.goal) evts.push(['meta', 'edit', 'Actualizaste la meta mensual a ' + copRaw(S.settings.goal), '']);
+      if (p.settings && JSON.stringify(p.settings.budgets || {}) !== JSON.stringify(S.settings.budgets || {})) evts.push(['meta', 'edit', 'Actualizaste los presupuestos del negocio', '']);
+      if (p.fin && JSON.stringify(pf0.bud || {}) !== JSON.stringify(f.bud || {})) evts.push(['meta', 'edit', 'Actualizaste los topes del presupuesto personal', '']);
+      /* no perder historial: unir el registro previo con el actual (aunque se deshaga algo) */
+      var have = {}; f.log.forEach(function (l) { have[l.id] = 1; });
+      var prevLog = (pf0.log || []).filter(function (l) { return l && !have[l.id]; });
+      if (prevLog.length) { f.log = prevLog.concat(f.log).sort(function (a, b) { return String(a.t).localeCompare(String(b.t)); }); }
+      if (evts.length > 30) { log('otro', 'edit', 'Se actualizaron ' + evts.length + ' registros a la vez (importación, restauración o limpieza)', ''); }
+      else evts.forEach(function (e) { if (!f.log.some(function (l) { return l.ref === e[3] && l.x === e[2] && Date.now() - new Date(l.t).getTime() < 1500; })) log(e[0], e[1], e[2], e[3]); });
+      if (f.log.length > 600) f.log.splice(0, f.log.length - 600);
+    };
+
+    /* ----- avisos y distintivos ----- */
+    function badges() {
+      var sc = mode === 'personal' ? 'personal' : mode === 'global' ? 'all' : 'negocio', n = countOpen(sc), s = n > 9 ? '9+' : String(n);
+      var ib = $('#inboxbtn'); if (ib) { if (n) ib.setAttribute('data-badge', s); else ib.removeAttribute('data-badge'); ib.classList.toggle('alert', n > 0); }
+      document.querySelectorAll('#rail .rbtn[data-p="inbox"]').forEach(function (b) { if (n) b.setAttribute('data-badge', s); else b.removeAttribute('data-badge'); });
+    }
+    E.afterRender = function () { badges(); };
+    var NK = 'euko-notified';
+    function notifyCheck(manual) {
+      try {
+        var sc = mode === 'personal' ? 'personal' : mode === 'global' ? 'all' : 'negocio', t = today();
+        var due = inboxItems('all').open.filter(function (x) { return x.dir !== 'alerta' && x.date <= t; });
+        var st = {}; try { st = JSON.parse(localStorage.getItem(NK) || '{}') || {}; } catch (e) {} if (st.d !== t) st = { d: t, ids: [] };
+        var fresh = due.filter(function (x) { return st.ids.indexOf(x.key) < 0; });
+        if (!fresh.length) { if (manual && due.length) I.toast('Tienes ' + due.length + ' pendientes. Abre el buzón.', 'Abrir', 'openInbox'); return; }
+        fresh.forEach(function (x) { st.ids.push(x.key); }); try { localStorage.setItem(NK, JSON.stringify(st)); } catch (e) {}
+        var msg = fresh.length === 1 ? fresh[0].title : fresh.length + ' pendientes para hoy o vencidos';
+        if (document.hidden && 'Notification' in window && Notification.permission === 'granted') { try { new Notification('EUKO · Buzón de entrada', { body: msg, tag: 'euko-' + t }); } catch (e) {} }
+        else I.toast('🔔 ' + msg, 'Abrir', 'openInbox');
+      } catch (e) {}
+    }
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { badges(); setTimeout(function () { notifyCheck(false); }, 600); } });
+    setInterval(function () { badges(); notifyCheck(false); }, 5 * 60 * 1000);
+    setTimeout(function () { renderModeBar(); badges(); notifyCheck(false); }, 900);
+    var ib = $('#inboxbtn'), ob = $('#outboxbtn');
+    if (ib) { ib.innerHTML = ico('inbox'); }
+    if (ob) { ob.innerHTML = ico('outbox'); }
+    renderModeBar();
+  });
+})();
