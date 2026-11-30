@@ -1087,3 +1087,95 @@ svg.chart{touch-action:pan-y}
   .top.glass,.rail.glass,.modesw.glass{-webkit-backdrop-filter:blur(4px) saturate(170%);backdrop-filter:blur(4px) saturate(170%)}
 }
 @media print{.modebar{display:none!important}}
+
+/* ---------- 26. ajustes: menú +, bandeja, anillo de salud, línea doble en móvil, reportes ---------- */
+/* menú "+": los botones no se encogen (antes se aplastaban al haber muchas herramientas) */
+.quick button,.qtools>button{flex:none}
+.quick{padding:8px 8px 10px;gap:3px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.qtools{flex:none}
+.qsep{margin:8px 6px 4px;padding:10px 8px 4px}
+@media (max-width:900px){.quick{min-width:min(260px,calc(100vw - 28px))}.quick button{height:48px;font-size:14.5px}}
+/* bandeja: el número se funde dentro del botón con un resplandor rojo difuminado */
+#inboxbtn,.rbtn[data-p="inbox"]{overflow:hidden;isolation:isolate}
+#inboxbtn svg,.rbtn[data-p="inbox"] svg{position:relative;z-index:2}
+#inboxbtn[data-badge],.rbtn[data-p="inbox"][data-badge]{
+  background:radial-gradient(circle at 50% 55%,rgba(255,69,58,.46) 0%,rgba(255,69,58,.2) 52%,rgba(255,69,58,.06) 100%);
+  box-shadow:inset 0 0 0 1px rgba(255,90,80,.34),inset 0 1px 1px rgba(255,255,255,.35),0 0 16px -3px rgba(255,69,58,.55);color:var(--fg)}
+#inboxbtn[data-badge]::after,.rbtn[data-p="inbox"][data-badge]::after{
+  content:attr(data-badge);position:absolute;inset:0;top:0;right:0;min-width:0;height:auto;padding:0;border-radius:inherit;background:none;box-shadow:none;
+  display:grid;place-items:center;font-family:var(--f-d);font-size:25px;font-weight:800;line-height:1;letter-spacing:-.04em;color:rgba(255,59,48,.42);z-index:1;
+  -webkit-filter:blur(.6px);filter:blur(.6px);pointer-events:none}
+#inboxbtn[data-badge]::after{transform:translateY(1px)}
+#inboxbtn[data-badge="9+"]::after,.rbtn[data-p="inbox"][data-badge="9+"]::after{font-size:19px}
+@media (max-width:480px){#inboxbtn[data-badge]::after{font-size:22px}#inboxbtn[data-badge="9+"]::after{font-size:17px}}
+:root[data-theme="light"] #inboxbtn[data-badge]::after,:root[data-theme="light"] .rbtn[data-p="inbox"][data-badge]::after{color:rgba(225,35,25,.4)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) #inboxbtn[data-badge]::after{color:rgba(225,35,25,.4)}}
+/* anillo de salud: sin filtros que recortan el trazo (eso pintaba las esquinas) */
+.fx-score svg{overflow:visible;display:block}
+.fx-score svg .seg{filter:none!important}
+.fx-score svg .seg{stroke-linecap:round}
+/* móvil: la caja grande ya no dibuja un borde pegado al de las tarjetas (se veía una línea doble) */
+@media (max-width:900px){
+  .stage.glass,.stage{background:none!important;box-shadow:none!important;border-color:transparent!important;padding:4px 0 0}
+  .stage.glass::before,.stage.glass::after{display:none}
+  .pn-k>span{white-space:normal;line-height:1.2}
+  .fx-bizx .btn+.pn-kpis,.fx-bizx .flex+.pn-kpis{margin-top:12px}
+}
+.fx-bizx .pn-kpis{margin-top:12px}
+/* cuentas: lista plegable de las demás entidades */
+.fx-more{margin-top:10px;border-radius:16px;background:var(--field);border:1px solid var(--line);overflow:hidden}
+.fx-more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:13px 14px;font-weight:700;font-size:13.5px;color:var(--fg2)}
+.fx-more>summary::-webkit-details-marker{display:none}
+.fx-more>summary::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .2s;margin-right:4px}
+.fx-more[open]>summary::after{transform:rotate(-135deg)}
+.fx-more .ul{padding:0 6px 8px}
+/* reportes */
+.rp-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rp-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+@media (max-width:900px){.rp-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.rp-k{padding:14px 16px;border-radius:22px}
+.rp-k .l{font-size:12px;font-weight:700;color:var(--fg2);display:flex;align-items:center;justify-content:space-between;gap:6px}
+.rp-k .v{font-family:var(--f-d);font-size:24px;font-weight:600;margin-top:6px;letter-spacing:-.02em}
+.rp-k .s{font-size:11.5px;color:var(--fg3);margin-top:2px}
+.rp-k .v.good{color:var(--good)}.rp-k .v.bad{color:var(--bad)}
+.rp-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px}
+.rp-grid>.rp-c{grid-column:span 12}
+@media (min-width:901px){.rp-grid>.rp-c.h{grid-column:span 6}.rp-grid>.rp-c.t{grid-column:span 4}.rp-grid>.rp-c.w{grid-column:span 8}}
+.rp-c{padding:18px;border-radius:26px;position:relative;min-width:0}
+.rp-c h2{font-size:16px;font-family:var(--f-d);font-weight:600;margin:0}
+.rp-c .sub{font-size:12.5px;color:var(--fg2);margin:2px 0 8px}
+.xch{width:100%;height:auto;display:block;touch-action:pan-y;overflow:visible}
+.xch text{font-size:10.5px;fill:var(--fg3);font-family:var(--f-b)}
+.xch .gl{stroke:var(--line);stroke-width:1}
+.xch .hov{opacity:0;transition:opacity .12s}
+.xch .col:hover .hov,.xch .col.on .hov{opacity:1}
+.xch .hit{fill:transparent;cursor:pointer}
+.xtip{position:fixed;z-index:200;pointer-events:none;padding:9px 12px;border-radius:14px;background:var(--tip,#111);color:#f4fffb;font-size:12px;font-weight:600;line-height:1.5;white-space:pre;box-shadow:0 12px 30px -10px rgba(0,0,0,.6);opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;max-width:240px}
+.xtip.on{opacity:1;transform:none}
+.xleg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--fg2);font-weight:600;margin-top:6px}
+.xleg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:baseline}
+.rp-bars{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.rp-bar{display:grid;grid-template-columns:minmax(70px,.9fr) 2fr auto;gap:10px;align-items:center;font-size:13px;width:100%;text-align:left}
+.rp-bar .t{height:10px;border-radius:99px;background:var(--field);overflow:hidden}
+.rp-bar .t i{display:block;height:100%;border-radius:99px;background:var(--c);width:var(--w)}
+.rp-bar b{font-family:var(--f-d);font-weight:600;font-size:13px;white-space:nowrap}
+.rp-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-note{font-size:12px;color:var(--fg3);margin-top:10px;line-height:1.5}
+.rp-tab{overflow-x:auto}
+.rp-tab table{width:100%;border-collapse:collapse;font-size:13px}
+.rp-tab th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--fg3);text-align:right;padding:8px 10px;white-space:nowrap}
+.rp-tab th:first-child,.rp-tab td:first-child{text-align:left}
+.rp-tab td{padding:10px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
+.rp-tab td.good{color:var(--good);font-weight:700}.rp-tab td.bad{color:var(--bad);font-weight:700}
+.iconbtn.exp{width:34px;height:34px;flex:none}
+.fx-row .iconbtn.exp,.tr .iconbtn.exp{margin-left:4px}
+@media print{.rp-head,.xtip{display:none!important}}
+@media (min-width:901px){.tr.tx{grid-template-columns:minmax(200px,2.4fr) 1.2fr 1.1fr 1fr 1fr 124px}}
+/* bandeja v2: número grande y nítido de fondo, icono encima */
+#inboxbtn[data-badge],.rbtn[data-p="inbox"][data-badge]{background:radial-gradient(circle at 50% 50%,rgba(255,69,58,.30) 0%,rgba(255,69,58,.16) 60%,rgba(255,69,58,.06) 100%)}
+#inboxbtn[data-badge]::after,.rbtn[data-p="inbox"][data-badge]::after{font-size:31px;font-weight:900;color:rgba(255,52,40,.55);-webkit-filter:blur(.35px);filter:blur(.35px)}
+#inboxbtn[data-badge="9+"]::after,.rbtn[data-p="inbox"][data-badge="9+"]::after{font-size:22px}
+@media (max-width:480px){#inboxbtn[data-badge]::after{font-size:27px}#inboxbtn[data-badge="9+"]::after{font-size:19px}}
+#inboxbtn[data-badge] svg,.rbtn[data-p="inbox"][data-badge] svg{opacity:.88;transform:scale(.92)}
+:root[data-theme="light"] #inboxbtn[data-badge]::after{color:rgba(225,30,20,.5)}
+@media (max-width:900px){.quick button{height:45px;font-size:14.5px}.quick{gap:2px}}
