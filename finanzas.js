@@ -48,7 +48,8 @@
   function genCode(prefix, used) { var n = 1; while (used[prefix + '-' + pad4(n)]) n++; var c = prefix + '-' + pad4(n); used[c] = 1; return c; }
 
   E.san = function (r, ctx) {
-    var o = { acc: [], ptx: [], xf: [], cats: [], bud: {}, log: [] };
+    var o = { acc: [], ptx: [], xf: [], cats: [], bud: {}, log: [], seed: 0 };
+    if (r && typeof r === 'object') o.seed = Math.max(0, Math.min(9, Math.round(Number(r.seed)) || 0));
     var has = r && typeof r === 'object';
     var ids = {};
     function uniq(id) { id = str(id).slice(0, 40); if (!id || ids[id]) id = 'x' + Math.random().toString(36).slice(2, 9); ids[id] = 1; return id; }
@@ -135,7 +136,8 @@
       { id: 'g-resumen', label: 'Vista global', short: 'Global', icon: 'globe' },
       { id: 'g-mov', label: 'Todos los movimientos', short: 'Dinero', icon: 'swap' },
       { id: 'p-cuentas', label: 'Bolsillos', short: 'Cuentas', icon: 'wallet' },
-      { id: 'p-diag', label: 'Diagnóstico', short: 'Salud', icon: 'pulse' }
+      { id: 'p-diag', label: 'Diagnóstico', short: 'Salud', icon: 'pulse' },
+      { id: 'g-reporte', label: 'Reportes', short: 'Reportes', icon: 'chart' }
     ];
     E.views = function () { return mode === 'personal' ? VPERS : mode === 'global' ? VGLOB : I.VIEWS; };
     E.homeView = function () { return mode === 'personal' ? 'p-resumen' : mode === 'global' ? 'g-resumen' : 'resumen'; };
@@ -165,7 +167,29 @@
     ACT.setMode = function (el) { setMode(el.dataset.v); };
 
     /* ----- utilidades de datos ----- */
-    function F() { return S.fin; }
+    function F() { if (S.fin && S.fin.seed !== 2) seedEnts(); return S.fin; }
+    /* todas las entidades que existen en el negocio (bancos, billeteras, casas de apuestas…) quedan disponibles como cuentas personales */
+    function seedEnts() {
+      var f = S.fin; if (!f || !Array.isArray(f.acc)) return; f.seed = 2;
+      var have = {}, codes = {};
+      f.acc.forEach(function (a) { if (a.ent) have[a.ent] = 1; have['n:' + String(a.name).toLowerCase()] = 1; codes[a.code] = 1; });
+      (I.ENT || []).forEach(function (e) {
+        if (have[e.id] || have['n:' + e.n.toLowerCase()]) return;
+        var b = (e.id.replace(/[^a-z]/g, '').slice(0, 3) || 'ENT').toUpperCase(), t = b, n = 0; while (codes[t]) { n++; t = b + n; } codes[t] = 1;
+        f.acc.push({ id: 'a-e-' + e.id, name: e.n, scope: 'personal', ent: e.id, code: t, open: 0, ic: '🏦' });
+      });
+    }
+    function moreAcc(list) {
+      if (!list.length) return '';
+      return '<details class="fx-more"><summary>Otras cuentas disponibles (' + list.length + ')</summary><div class="ul">' + list.map(function (o) { return accRow(o, false); }).join('') + '</div></details>';
+    }
+    function isAct(o) { var a = o.acc; return !/^a-e-/.test(a.id) || !!a.open || !!o.inn || !!o.out || !!o.bal; }
+    function accOptGroups(accs, sel, label) {
+      var bal = balances(), act = [], oth = [];
+      accs.forEach(function (a) { (bal[a.id] && !isAct(bal[a.id]) && a.id !== sel ? oth : act).push(a); });
+      function op(a) { return '<option value="' + esc(a.id) + '"' + (a.id === sel ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }
+      return (act.length ? '<optgroup label="' + label + '">' + act.map(op).join('') + '</optgroup>' : '') + (oth.length ? '<optgroup label="' + label + ' · otras cuentas">' + oth.map(op).join('') + '</optgroup>' : '');
+    }
     var MES = I.MES;
     function mkOf(d) { return String(d).slice(0, 7); }
     function curMK() { return mkOf(today()); }
@@ -259,9 +283,9 @@
       var pay = r.k === 'p' && r.status === 'Pendiente' ? '<button class="iconbtn sm" data-act="payPTx" data-id="' + esc(r.id) + '" aria-label="Marcar como pagado" data-tip="Marcar como pagado">' + ico('tick') + '</button>' : '';
       var tagS = showScope ? '<span class="fx-tag ' + r.scope + '">' + (r.scope === 'negocio' ? 'Negocio' : r.scope === 'personal' ? 'Personal' : 'Entre bolsillos') + '</span>' : '';
       return '<div class="li fx-row" data-act="' + r.act + '" data-id="' + esc(r.id) + '" tabindex="0" role="button">' + lead
-        + '<div class="grow"><b>' + esc(r.title) + '</b><small>' + esc(r.catName || '') + (r.acc ? ' · ' + esc(r.acc.name) : '') + ' · ' + fdate(r.date) + (r.code ? ' · <span class="tcode">' + esc(r.code) + '</span>' : '') + '</small></div>'
+        + '<div class="grow"><b>' + esc(r.title) + '</b><small>' + esc(r.catName || '') + (r.acc ? ' · ' + esc(r.acc.name) : '') + ' · ' + fdate(r.date) + (r.code ? ' · <span class="tcode">' + esc(r.code) + '</span>' : '') + ' ' + (r.k === 'p' || r.k === 'n' ? I.clipHtml((r.k === 'p' ? 'ptx:' : 'tx:') + r.id) : '') + '</small></div>'
         + tagS + (r.status === 'Pendiente' ? '<span class="pill warn">Pendiente</span>' : '')
-        + '<div class="fx-amt ' + cls + '">' + sign + cop(r.amount) + '</div>' + pay + '</div>';
+        + '<div class="fx-amt ' + cls + '">' + sign + cop(r.amount) + '</div>' + pay + '<button class="iconbtn sm exp" data-act="expRow" data-k="' + r.k + '" data-id="' + esc(r.id) + '" aria-label="Exportar comprobante" data-tip="Exportar comprobante (PDF)">' + ico('download') + '</button></div>';
     }
 
     /* ----- formularios: categorías nuevas con logo y código ----- */
@@ -329,7 +353,7 @@
     function ptxForm(x, type) {
       var isNew = !x.id; type = x.type || type || 'egreso';
       var accs = F().acc.filter(function (a) { return a.scope === 'personal'; }), selAcc = x.acc || (accs[0] ? accs[0].id : '');
-      var code = x.code || '';
+      var code = x.code || ''; I.setOwner(x.id ? 'ptx:' + x.id : '');
       return '<div class="mh"><h2>' + (isNew ? 'Nuevo movimiento personal' : 'Editar movimiento personal') + '</h2>' + I.xbtn + '</div>'
         + '<form data-form="ptx" data-id="' + esc(x.id || '') + '" autocomplete="off"><input type="hidden" name="type" value="' + type + '"><input type="hidden" name="cat" value="' + esc(x.cat || '') + '"><div class="fg">'
         + '<div class="full seg2" role="group" aria-label="Tipo"><button type="button" class="' + (type === 'ingreso' ? 'on in' : '') + '" data-act="txType" data-v="ingreso">Ingreso</button><button type="button" class="' + (type === 'egreso' ? 'on out' : '') + '" data-act="txType" data-v="egreso">Gasto</button></div>'
@@ -338,15 +362,16 @@
         + '<label class="fl full">Concepto<input name="concept" maxlength="120" value="' + esc(x.concept || '') + '" placeholder="Ej. Almuerzo, gasolina, Netflix…"></label>'
         + '<div class="full"><div class="elbl">Categoría</div>' + catTiles(type, x.cat) + '</div>'
         + ncBlock('personal')
-        + '<label class="fl">Bolsillo<select name="acc">' + accs.map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === selAcc ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + (accs.length ? '' : '<option value="">Crea un bolsillo primero</option>') + '</select></label>'
+        + '<label class="fl">Cuenta / bolsillo<select name="acc">' + accOptGroups(accs, selAcc, 'Mis cuentas') + (accs.length ? '' : '<option value="">Crea un bolsillo primero</option>') + '</select></label>'
         + '<label class="fl">Estado<select name="status">' + ['Completado', 'Pendiente'].map(function (s) { return '<option' + ((x.status || 'Completado') === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label>'
         + '<label class="fl full">Código del apunte (editable)<input name="code" maxlength="24" value="' + esc(code) + '" placeholder="Auto: PER-0001" autocapitalize="characters"></label>'
-        + '</div><div class="mf">' + (isNew ? '<span></span>' : '<button type="button" class="btn ghost danger" data-act="delPTx" data-id="' + esc(x.id) + '">' + ico('trash') + 'Eliminar</button>') + '<div class="flex"><button class="btn pri" type="submit">Guardar</button></div></div></form>';
+        + '<div class="full">' + I.filesBox(x.status === 'Pendiente' ? 'Pendiente por cobrar' : 'Comprobante de pago') + '</div>'
+        + '</div><div class="mf">' + (isNew ? '<span></span>' : '<button type="button" class="btn ghost danger" data-act="delPTx" data-id="' + esc(x.id) + '">' + ico('trash') + 'Eliminar</button>') + '<div class="flex">' + (isNew ? '' : '<button type="button" class="btn ghost" data-act="expRow" data-k="p" data-id="' + esc(x.id) + '">' + ico('download') + 'Comprobante</button>') + '<button class="btn pri" type="submit">Guardar</button></div></div></form>';
     }
     function xferForm(x) {
       var isNew = !x.id, accs = F().acc;
       function opts(sel, scopeFirst) {
-        return ['negocio', 'personal'].map(function (sc) { return '<optgroup label="' + (sc === 'negocio' ? 'Negocio' : 'Personal') + '">' + accs.filter(function (a) { return a.scope === sc; }).map(function (a) { return '<option value="' + esc(a.id) + '"' + (a.id === sel ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + '</optgroup>'; }).join('');
+        return ['negocio', 'personal'].map(function (sc) { return accOptGroups(accs.filter(function (a) { return a.scope === sc; }), sel, sc === 'negocio' ? 'Negocio' : 'Personal'); }).join('');
       }
       var from = x.from || (defNeg() ? defNeg().id : (accs[0] ? accs[0].id : '')), to = x.to || (accs.filter(function (a) { return a.scope === 'personal'; })[0] || accs[0] || {}).id;
       return '<div class="mh"><h2>' + (isNew ? 'Transferencia interna' : 'Editar transferencia') + '</h2>' + I.xbtn + '</div>'
@@ -397,7 +422,7 @@
     ACT.editPTx = function (el) { var x = F().ptx.filter(function (t) { return t.id === el.dataset.id; })[0]; if (x) I.openOverlay(ptxForm(x)); };
     ACT.delPTx = function (el) {
       if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = 'Toca de nuevo para confirmar'; return; }
-      I.snap(); F().ptx = F().ptx.filter(function (x) { return x.id !== el.dataset.id; }); I.closeOverlay(true); I.commit('Movimiento eliminado', true);
+      I.snap(); F().ptx = F().ptx.filter(function (x) { return x.id !== el.dataset.id; }); I.dropFilesOf('ptx:' + el.dataset.id); I.closeOverlay(true); I.commit('Movimiento eliminado', true);
     };
     ACT.payPTx = function (el) { var x = F().ptx.filter(function (t) { return t.id === el.dataset.id; })[0]; if (!x) return; I.snap(); x.status = 'Completado'; x.paidAt = today(); I.commit(x.type === 'ingreso' ? 'Marcado como cobrado' : 'Marcado como pagado', true); };
     ACT.addXfer = function () { I.closeQuick(); I.openOverlay(xferForm({})); };
@@ -437,7 +462,8 @@
         var res = readNewCat(v, 'personal', type); if (res && res.error) { I.toast(res.error); return; }
         var cat = v.cat; if (res && res.cat) cat = res.cat.id;
         if (!cat) cat = 'c-otr';
-        I.snap(); if (res && res.cat) { F().cats.push(res.cat); }
+        var metas = await I.flushDraft('ptx:' + id);
+        I.snap(); if (res && res.cat) { F().cats.push(res.cat); } S.files.push.apply(S.files, metas);
         var o = { id: id, type: type, date: v.date, amount: amt, cat: cat, concept: String(v.concept || '').trim().slice(0, 120), acc: v.acc, code: code, status: v.status === 'Pendiente' ? 'Pendiente' : 'Completado', paidAt: old.paidAt || '' };
         if (o.status === 'Completado' && old.status === 'Pendiente') o.paidAt = today();
         var i = F().ptx.findIndex(function (x) { return x.id === id; }); if (i >= 0) F().ptx[i] = o; else F().ptx.push(o);
@@ -504,7 +530,7 @@
     }
     I.V['p-resumen'] = function () {
       var ck = curMK(), pm = persMonth(ck), prev = persMonth(monthsBack(2)[0]), sv = pm.inc - pm.exp, rate = pm.inc ? Math.round(sv / pm.inc * 100) : 0;
-      var bal = balances(), accs = Object.keys(bal).map(function (k) { return bal[k]; }).filter(function (o) { return o.acc.scope === 'personal'; });
+      var bal = balances(), accs = Object.keys(bal).map(function (k) { return bal[k]; }).filter(function (o) { return o.acc.scope === 'personal' && isAct(o); });
       var cats = spendByCat(ck), total = sum(cats, function (c) { return c.v; });
       var ms = monthsBack(6).map(function (k) { var p = persMonth(k); return { key: k, inc: p.inc, exp: p.exp }; });
       var bud = F().cats.filter(function (c) { return F().bud[c.id]; }).map(function (c) { var sp = (cats.filter(function (x) { return x.id === c.id; })[0] || { v: 0 }).v, lim = F().bud[c.id]; return { c: c, sp: sp, lim: lim, p: Math.round(sp / lim * 100) }; }).sort(function (a, b) { return b.p - a.p; });
@@ -515,7 +541,7 @@
         + kpi('Ingresos del mes', I.count(pm.inc), 'in', 2, pm.sueldo ? 'Incluye ' + copRaw(pm.sueldo) + ' del negocio' : '')
         + kpi('Gastos del mes', I.count(pm.exp), 'out', 3, prev.exp ? (pm.exp <= prev.exp ? 'Menos' : 'Más') + ' que el mes pasado (' + copRaw(prev.exp) + ')' : '')
         + kpi('Ahorro del mes', I.count(sv), 'target', 4, pm.inc ? rate + '% de tus ingresos' : 'Aún sin ingresos', sv < 0 ? 'neg' : '')
-        + '<article class="card sg s8 rev" style="--d:5"><div class="flex sb wrap"><div><h2 class="ct">Ingresos vs gastos</h2><p class="sub">Últimos 6 meses · sin contar transferencias entre bolsillos</p></div><div class="legend"><span><i style="background:var(--c1)"></i>Ingresos</span><span><i style="background:var(--c5)"></i>Gastos</span></div></div><div class="chartbox">' + bars(ms) + '</div></article>'
+        + '<article class="card sg s8 rev" style="--d:5"><div class="flex sb wrap"><div><h2 class="ct">Ingresos vs gastos</h2><p class="sub">Últimos 6 meses · sin contar transferencias entre bolsillos</p></div><button class="btn sm ghost" data-act="nav" data-v="p-reporte">'+ico('chart')+'Reporte completo</button><div class="legend"><span><i style="background:var(--c1)"></i>Ingresos</span><span><i style="background:var(--c5)"></i>Gastos</span></div></div><div class="chartbox">' + bars(ms) + '</div></article>'
         + '<article class="card sg s4 rev" style="--d:6"><h2 class="ct">Gastos por categoría</h2><div class="donutwrap">'
         + (cats.length ? I.donut(cats.slice(0, 6), total) + '<div class="lg">' + cats.slice(0, 6).map(function (c, i) { return '<div class="fx-lg"><i style="background:' + I.COLORS[i % 6] + '"></i><span>' + esc(c.ic) + ' ' + esc(c.k) + '</span><b class="num">' + Math.round(c.v / total * 100) + '%</b></div>'; }).join('') + '</div>' : empty('Sin gastos este mes', 'Registra tu primer gasto para ver la distribución.', '<button class="btn pri" data-act="addPTx" data-type="egreso">' + ico('plus') + 'Registrar gasto</button>')) + '</div></article>'
         + '<article class="card sg s6 rev" style="--d:7"><div class="flex sb"><h2 class="ct">Presupuesto del mes</h2><button class="btn sm ghost" data-act="nav" data-v="p-presup">Ver todo</button></div>'
@@ -556,7 +582,7 @@
         + (all ? '<div class="chips">' + [['todos', 'Negocio + personal'], ['negocio', 'Negocio'], ['personal', 'Personal']].map(function (t) { return '<button class="chip' + (pf.scope === t[0] ? ' on' : '') + '" data-act="pfSet" data-k="scope" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' : '')
         + '<select class="sel" data-fx="month" aria-label="Mes"><option value="todos">Todos los meses</option>' + months.map(function (m) { return '<option value="' + m + '"' + (pf.month === m ? ' selected' : '') + '>' + I.mlong(m) + '</option>'; }).join('') + '</select>'
         + '<select class="sel" data-fx="cat" aria-label="Categoría"><option value="todos">Todas las categorías</option>' + cats.map(function (c) { return '<option value="' + esc(c) + '"' + (pf.cat === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>'
-        + '<select class="sel" data-fx="acc" aria-label="Bolsillo"><option value="todos">Todos los bolsillos</option>' + accs.map(function (a) { return '<option value="' + esc(a.id) + '"' + (pf.acc === a.id ? ' selected' : '') + '>' + esc(a.name) + '</option>'; }).join('') + '</select></div>';
+        + '<select class="sel" data-fx="acc" aria-label="Bolsillo"><option value="todos">Todos los bolsillos</option>' + accOptGroups(accs, pf.acc, 'Cuentas') + '</select></div>';
     }
     I.V['p-mov'] = function () {
       return head('Gastos e ingresos', 'Tu contabilidad personal con código único en cada apunte', '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button><button class="btn ghost" data-act="addPTx" data-type="egreso">' + ico('out') + 'Gasto</button><button class="btn pri" data-act="addPTx" data-type="ingreso">' + ico('in') + 'Ingreso</button>')
@@ -566,6 +592,7 @@
       return head('Todos los movimientos', 'Negocio y personal juntos, cada uno con su etiqueta', '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button>')
         + '<article class="card sg rev" style="--d:1">' + pbar(true) + '<div id="pflist">' + plist(true) + '</div></article>';
     };
+    ACT.fxDrill = function (el) { pf.type = 'todos'; pf.cat = 'todos'; pf.acc = 'todos'; pf.q = ''; pf.scope = 'todos'; pf.month = el.dataset.m || 'todos'; pf.lim = 40; I.get.navigate(el.dataset.v || 'p-mov'); };
     ACT.pfSet = function (el) { pf[el.dataset.k] = el.dataset.v; pf.lim = 40; I.render(false); };
     ACT.pfMore = function () { pf.lim += 40; var l = $('#pflist'); if (l) l.innerHTML = plist(I.ui.view === 'g-mov'); };
     function pfUpdate() { var l = $('#pflist'); if (l) l.innerHTML = plist(I.ui.view === 'g-mov'); }
@@ -580,7 +607,7 @@
     /* ----- Bolsillos ----- */
     I.V['p-cuentas'] = function () {
       var bal = balances(), all = Object.keys(bal).map(function (k) { return bal[k]; });
-      var neg = all.filter(function (o) { return o.acc.scope === 'negocio'; }), per = all.filter(function (o) { return o.acc.scope === 'personal'; });
+      var neg = all.filter(function (o) { return o.acc.scope === 'negocio'; }), per = all.filter(function (o) { return o.acc.scope === 'personal' && isAct(o); }), perOther = all.filter(function (o) { return o.acc.scope === 'personal' && !isAct(o); });
       var tn = sum(neg, function (o) { return o.bal; }), tp = sum(per, function (o) { return o.bal; });
       var xs = F().xf.slice().sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 8);
       var xr = xs.map(function (x) { var r = rowsAll('personal').filter(function (q) { return q.k === 'x' && q.id === x.id; })[0]; return r ? rowHtml(r, true) : ''; }).join('');
@@ -592,7 +619,7 @@
         + kpi('Personal', I.count(tp), 'person', 3, per.length + ' bolsillo' + (per.length === 1 ? '' : 's'))
         + kpi('Retirado este mes', I.count(draws(curMK())), 'transfer', 4, 'Sueldo / retiros del negocio')
         + (showNeg ? '<article class="card sg s6 rev" style="--d:5"><h2 class="ct">Negocio</h2><div class="ul">' + (neg.length ? neg.map(function (o) { return accRow(o, true); }).join('') : empty('Sin bolsillos del negocio', '', '<button class="btn pri" data-act="addAcc">Crear bolsillo</button>')) + '</div></article>' : '')
-        + '<article class="card sg ' + (showNeg ? 's6' : 's12') + ' rev" style="--d:6"><h2 class="ct">Personal</h2><div class="ul">' + (per.length ? per.map(function (o) { return accRow(o, true); }).join('') : empty('Sin bolsillos personales', 'Crea Efectivo, Nequi, Bancolombia o el que uses.', '<button class="btn pri" data-act="addAcc">Crear bolsillo</button>')) + '</div></article>'
+        + '<article class="card sg ' + (showNeg ? 's6' : 's12') + ' rev" style="--d:6"><h2 class="ct">Personal</h2><div class="ul">' + (per.length ? per.map(function (o) { return accRow(o, true); }).join('') : empty('Sin bolsillos personales', 'Crea Efectivo, Nequi, Bancolombia o el que uses.', '<button class="btn pri" data-act="addAcc">Crear bolsillo</button>')) + '</div>' + moreAcc(perOther) + '</article>'
         + (!showNeg ? '<article class="card sg s12 rev" style="--d:7"><div class="flex sb"><div><h2 class="ct">Dinero del negocio</h2><p class="sub">Solo lectura. Para recibir tu sueldo, usa «Transferir».</p></div><b class="num">' + cop(tn) + '</b></div></article>' : '')
         + '<article class="card sg s12 rev" style="--d:8"><div class="flex sb"><div><h2 class="ct">Transferencias internas</h2><p class="sub">Mover dinero entre bolsillos no cuenta como ingreso ni gasto</p></div><button class="btn sm ghost" data-act="addXfer">Nueva</button></div><div class="ul">' + (xr || empty('Aún no hay transferencias', 'Cuando te pagues el sueldo desde el negocio, regístralo aquí.', '<button class="btn pri" data-act="addXfer">' + ico('transfer') + 'Registrar transferencia</button>')) + '</div></article>'
         + '</div>';
@@ -644,7 +671,7 @@
       var i = h.lastIndexOf('</div>'); return i < 0 ? h : h.slice(0, i) + ex + h.slice(i);
     };
     E.quickTop = function () {
-      if (mode === 'personal') return '<button data-act="addPTx" data-type="egreso" role="menuitem">' + ico('out') + 'Registrar gasto</button><button data-act="addPTx" data-type="ingreso" role="menuitem">' + ico('in') + 'Registrar ingreso</button><button data-act="addXfer" role="menuitem">' + ico('transfer') + 'Transferir entre bolsillos</button><button data-act="addCat" role="menuitem">' + ico('tag') + 'Nueva categoría</button>';
+      if (mode === 'personal') return '<button data-act="addPTx" data-type="egreso" role="menuitem">' + ico('out') + 'Registrar gasto</button><button data-act="addPTx" data-type="ingreso" role="menuitem">' + ico('in') + 'Registrar ingreso</button><button data-act="addXfer" role="menuitem">' + ico('transfer') + 'Transferir entre bolsillos</button><button data-act="addCat" role="menuitem">' + ico('tag') + 'Nueva categoría</button><button data-act="nav" data-v="p-reporte" role="menuitem">' + ico('chart') + 'Reportes y PDF</button>';
       if (mode === 'global') return '<button data-act="addTx" data-type="ingreso" role="menuitem">' + ico('in') + 'Ingreso del negocio</button><button data-act="addTx" data-type="egreso" role="menuitem">' + ico('out') + 'Egreso del negocio</button><button data-act="addPTx" data-type="egreso" role="menuitem">' + ico('out') + 'Gasto personal</button><button data-act="addXfer" role="menuitem">' + ico('transfer') + 'Transferir entre bolsillos</button>';
       return '<button data-act="addClient" role="menuitem">' + ico('users') + 'Nuevo cliente</button><button data-act="addTx" data-type="ingreso" role="menuitem">' + ico('in') + 'Registrar ingreso</button><button data-act="addTx" data-type="egreso" role="menuitem">' + ico('out') + 'Registrar egreso</button><button data-act="addXfer" role="menuitem">' + ico('transfer') + 'Pagarme sueldo</button><button data-act="quickTask" role="menuitem">' + ico('check') + 'Tarea de hoy</button>';
     };
@@ -711,7 +738,7 @@
       var m = mode === 'negocio' ? 'negocio' : mode === 'personal' ? 'personal' : 'global', d = diagnose(m), R = 44, C = 2 * Math.PI * R;
       var cls = d.score == null ? '' : d.score >= 80 ? 'good' : d.score >= 60 ? 'ok' : d.score >= 40 ? 'warn' : 'bad';
       var tips = d.f.filter(function (x) { return x.tip && x.lvl !== 'ok'; }).sort(function (a, b) { return (b.lvl === 'bad') - (a.lvl === 'bad'); }).slice(0, 3);
-      return '<div class="fx-diag"><div class="fx-score ' + cls + '"><svg viewBox="0 0 100 100" width="132" height="132" role="img" aria-label="Puntaje ' + (d.score == null ? 'sin datos' : d.score + ' de 100') + '"><circle cx="50" cy="50" r="' + R + '" fill="none" stroke="var(--field)" stroke-width="9"/><circle class="seg" style="--i:0" cx="50" cy="50" r="' + R + '" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (d.score == null ? 0 : C * d.score / 100) + ' ' + C + '" transform="rotate(-90 50 50)"/></svg><div class="fx-sc"><b class="num">' + (d.score == null ? '—' : d.score) + '</b><small>' + (d.label || 'Sin datos') + '</small></div></div>'
+      return '<div class="fx-diag"><div class="fx-score ' + cls + '"><svg viewBox="0 0 100 100" width="132" height="132" role="img" aria-label="Puntaje ' + (d.score == null ? 'sin datos' : d.score + ' de 100') + '"><circle cx="50" cy="50" r="' + R + '" fill="none" stroke="var(--line)" stroke-width="6"/>' + (d.score == null ? '' : '<circle class="seg" style="--i:0" cx="50" cy="50" r="' + R + '" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + C * d.score / 100 + ' ' + C + '" transform="rotate(-90 50 50)"/>') + '</svg><div class="fx-sc"><b class="num">' + (d.score == null ? '—' : d.score) + '</b><small>' + (d.label || 'Sin datos') + '</small></div></div>'
         + '<div class="fx-sd"><b>' + (m === 'negocio' ? 'Salud del negocio' : m === 'personal' ? 'Salud de tus finanzas personales' : 'Salud financiera global') + '</b><p>Calculado con tus datos reales de este mes y los 3 últimos. Es una guía orientativa, no una asesoría financiera.</p></div></div>'
         + (tips.length ? '<div class="fx-todo"><h3>Qué hacer primero</h3>' + tips.map(function (t) { return '<div class="fx-t ' + t.lvl + '">' + ico(t.lvl === 'bad' ? 'warn' : 'target') + '<span>' + esc(t.tip) + '</span></div>'; }).join('') + '</div>' : '')
         + '<div class="fx-finds">' + (d.f.length ? d.f.map(function (x) { return '<div class="fx-f ' + x.lvl + '"><i></i><div><b>' + esc(x.title) + '</b><small>' + esc(x.text) + '</small></div></div>'; }).join('') : empty('Aún no hay datos para diagnosticar', 'Registra movimientos y vuelve.')) + '</div>';
