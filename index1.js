@@ -185,13 +185,13 @@ function sanitize(r){
     o.transactions.push({id:it(x.id),type:x.type,date:dt(x.date)||today(),amount,category:str(x.category).trim()||'Otros',concept:str(x.concept),clientId:str(x.clientId),status:x.status==='Pendiente'?'Pendiente':'Completado',method:METHODS.indexOf(x.method)>=0?x.method:'',entity:str(x.entity).slice(0,40),installments:Math.min(60,num(x.installments)),code:str(x.code).slice(0,24),account:str(x.account).slice(0,40)})});
   arr(r.tasks).forEach(t=>{if(!t||typeof t!=='object')return;const text=str(t.text).trim();if(!text)return;
     o.tasks.push({id:ik(t.id),date:dt(t.date)||today(),text,done:!!t.done,clientId:str(t.clientId),createdAt:str(t.createdAt)})});
-  const owners=new Set(o.clients.map(c=>'client:'+c.id).concat(o.transactions.map(x=>'tx:'+x.id))),ifl=mk();
+  if(window.EUKOX&&EUKOX.san)o.fin=EUKOX.san(r.fin,o);
+  const owners=new Set(o.clients.map(c=>'client:'+c.id).concat(o.transactions.map(x=>'tx:'+x.id)).concat((o.fin&&o.fin.ptx||[]).map(x=>'ptx:'+x.id))),ifl=mk();
   arr(r.files).forEach(f=>{if(!f||typeof f!=='object')return;const owner=str(f.owner),mime=str(f.mime);if(!owners.has(owner))return;if(!/^image\/(jpeg|png|webp|gif)$/.test(mime)&&mime!=='application/pdf')return;
     o.files.push({id:ifl(f.id),owner,name:str(f.name).slice(0,80)||'soporte',mime,size:num(f.size),kind:FKINDS.indexOf(f.kind)>=0?f.kind:'Otro',date:dt(f.date)||today()})});
   const st=r.settings&&typeof r.settings==='object'?r.settings:{};
   o.settings={goal:isFinite(Number(st.goal))&&Number(st.goal)>=0?Math.round(Number(st.goal)):8000000,hideDemo:!!st.hideDemo,budgets:{}};
   if(st.budgets&&typeof st.budgets==='object'&&!Array.isArray(st.budgets)){let n=0;Object.keys(st.budgets).forEach(k=>{const v=num(st.budgets[k]),key=str(k).trim().slice(0,40);if(key&&v&&n<40&&!(key in o.settings.budgets)){o.settings.budgets[key]=v;n++}})}
-  if(window.EUKOX&&EUKOX.san)o.fin=EUKOX.san(r.fin,o);
   return o;
 }
 const snapshotJSON=()=>JSON.stringify({clients:S.clients,transactions:S.transactions,tasks:S.tasks,files:S.files,settings:S.settings,fin:S.fin});
@@ -442,7 +442,7 @@ function donut(items,total,fFor){
 
 function txRow(x,mode){
   const inn=x.type==='ingreso',c=cname(x.clientId),full=mode==='full';
-  const act=full?'<div class="c-act">'+(inn&&x.status==='Pendiente'?'<button class="iconbtn sm" data-act="markPaid" data-id="'+x.id+'" aria-label="Marcar como cobrado" data-tip="Marcar como cobrado">'+ico('tick')+'</button>':'<span class="mut">'+ico('chevR')+'</span>')+'</div>':'';
+  const act=full?'<div class="c-act">'+(inn&&x.status==='Pendiente'?'<button class="iconbtn sm" data-act="markPaid" data-id="'+x.id+'" aria-label="Marcar como cobrado" data-tip="Marcar como cobrado">'+ico('tick')+'</button>':'')+'<button class="iconbtn sm exp" data-act="expRow" data-k="n" data-id="'+x.id+'" aria-label="Exportar comprobante" data-tip="Exportar comprobante (PDF)">'+ico('download')+'</button><span class="mut">'+ico('chevR')+'</span></div>':'';
   const lead=x.entity?logoHtml(x.entity,38):'<div class="tico '+(inn?'in':'out')+'">'+ico(inn?'in':'out')+'</div>';
   const sub=esc(c||'Sin cliente')+(x.method==='Crédito'?' · Crédito'+(x.installments?' · '+x.installments+' cuotas':''):x.entity?' · '+esc(entName(x.entity)):'')+(x.code?' · <span class="tcode">'+esc(x.code)+'</span>':'');
   return '<div class="tr '+(full?'tx':'rc')+'" data-act="editTx" data-id="'+x.id+'" tabindex="0"><div class="who">'+lead+'<div><b>'+esc(x.concept||x.category)+'</b><small>'+sub+' '+clipHtml('tx:'+x.id)+'</small></div></div>'
@@ -980,7 +980,7 @@ function txForm(x,type){
     +entPicker('credEntity',isCred?x.entity:'',{credit:true,label:'Entidad del crédito',ph:'Escribe: Addi, Sistecrédito, Falabella…'})
     +'<label class="fl">Número de cuotas<input name="installments" inputmode="numeric" maxlength="2" value="'+(x.installments||'')+'" placeholder="Ej. 6"></label></div>'
   +filesBox(kindDef)+'</div>'
-  +'<div class="mf">'+(isNew?'<span></span>':'<button type="button" class="btn ghost danger" data-act="delTx" data-id="'+esc(x.id)+'">'+ico('trash')+'Eliminar</button>')+'<div class="flex">'+(!isNew&&x.type==='ingreso'&&x.status==='Pendiente'?'<button type="button" class="btn dark" data-act="markPaid" data-id="'+esc(x.id)+'">'+ico('tick')+'Marcar cobrado</button>':'')+'<button class="btn pri" type="submit">Guardar</button></div></div></form>';
+  +'<div class="mf">'+(isNew?'<span></span>':'<button type="button" class="btn ghost danger" data-act="delTx" data-id="'+esc(x.id)+'">'+ico('trash')+'Eliminar</button>')+'<div class="flex">'+(isNew?'':'<button type="button" class="btn ghost" data-act="expRow" data-k="n" data-id="'+esc(x.id)+'">'+ico('download')+'Comprobante</button>')+(!isNew&&x.type==='ingreso'&&x.status==='Pendiente'?'<button type="button" class="btn dark" data-act="markPaid" data-id="'+esc(x.id)+'">'+ico('tick')+'Marcar cobrado</button>':'')+'<button class="btn pri" type="submit">Guardar</button></div></div></form>';
 }
 function goalForm(){
   return '<div class="mh"><h2>Meta de ingresos</h2>'+xbtn+'</div><form data-form="goal" autocomplete="off"><label class="fl">Meta mensual (COP)<input name="goal" data-money inputmode="numeric" required value="'+(S.settings.goal?group(S.settings.goal):'')+'" placeholder="8.000.000"></label><div class="mf"><span></span><button class="btn pri" type="submit">Guardar meta</button></div></form>';
@@ -1128,9 +1128,9 @@ const ACT={
     snap();save(true);S.clients=[];S.transactions=[];S.tasks=[];S.files=[];S.settings.hideDemo=true;if(window.EUKOX&&EUKOX.san)S.fin=EUKOX.san(null);closeOverlay(true);commit('Todos los datos fueron borrados',true)},
   importMerge:async()=>{if(!pendingImport)return;const p=pendingImport;snap();
     ['clients','transactions','tasks'].forEach(k=>{const have=new Set(S[k].map(x=>x.id));p[k].forEach(x=>{if(!have.has(x.id))S[k].push(x)})});
-    const have=new Set(S.files.map(f=>f.id)),owners=new Set(S.clients.map(c=>'client:'+c.id).concat(S.transactions.map(x=>'tx:'+x.id)));
-    for(const f of p.files){if(have.has(f.id)||!owners.has(f.owner))continue;if(await putImportBlob(f.id))S.files.push(f)}
     if(window.EUKOX&&EUKOX.merge)EUKOX.merge(p.fin);
+    const have=new Set(S.files.map(f=>f.id)),owners=new Set(S.clients.map(c=>'client:'+c.id).concat(S.transactions.map(x=>'tx:'+x.id)).concat((S.fin&&S.fin.ptx||[]).map(x=>'ptx:'+x.id)));
+    for(const f of p.files){if(have.has(f.id)||!owners.has(f.owner))continue;if(await putImportBlob(f.id))S.files.push(f)}
     pendingImport=null;closeOverlay(true);commit('Datos combinados',true)},
   importReplace:async()=>{if(!pendingImport)return;const p=pendingImport;snap();save(true);const ok=[];
     for(const f of p.files){if(await putImportBlob(f.id))ok.push(f)}
@@ -1315,7 +1315,8 @@ setTheme(document.documentElement.getAttribute('data-theme'));
 const mq=matchMedia('(prefers-color-scheme: light)');mq.addEventListener&&mq.addEventListener('change',()=>setTheme(document.documentElement.getAttribute('data-theme')));
 try{HIDE=localStorage.getItem('euko-hide')==='1'}catch(e){}
 try{localStorage.setItem('euko-probe','1');localStorage.removeItem('euko-probe')}catch(e){meta.noStorage=true}
-if(window.EUKOX_MODS){const I={S,V,ACT,PANELS,VIEWS,ui,IC,ico,cop,copRaw,esc,uid,today,fdate,parse,addDays,addMonths,diffDays,pad,monthKey,mlong,mlabel,MESL,MES,DIASL,head,count,statusPill,donut,barChart,openOverlay,closeOverlay,toast,haptic,save,render,commit,snap,numOnly,group,kfmt,entPicker,logoHtml,ENT,entName,entById,dueInfo,pending,D,demoOn,navUI,buildNav,openPanel,refreshPanel,cname,drillA,xbtn,pnSec,pnK,pnEmpty,COLORS,hashColor,initials,resolveEnt,guardDemo,applyHide,closeQuick,get:{ov:()=>ov,curPanel:()=>curPanel,setDirty:()=>{ovDirty=true},navigate:v=>navigate(v)}};
+if(window.EUKOX_MODS){async function fileBlob(id){let b=null;try{b=await fget(id)}catch(e){}if(!b&&window.EUKOCloud&&cloudSession()){try{if(await EUKOCloud.fetchFile(id))b=await fget(id)}catch(e){}}return b}
+const I={filesBox,setOwner:o=>{fOwner=o||'';draft=[]},flushDraft,dropFilesOf,clipHtml,fileBlob,viewFile,S,V,ACT,PANELS,VIEWS,ui,IC,ico,cop,copRaw,esc,uid,today,fdate,parse,addDays,addMonths,diffDays,pad,monthKey,mlong,mlabel,MESL,MES,DIASL,head,count,statusPill,donut,barChart,openOverlay,closeOverlay,toast,haptic,save,render,commit,snap,numOnly,group,kfmt,entPicker,logoHtml,ENT,entName,entById,dueInfo,pending,D,demoOn,navUI,buildNav,openPanel,refreshPanel,cname,drillA,xbtn,pnSec,pnK,pnEmpty,COLORS,hashColor,initials,resolveEnt,guardDemo,applyHide,closeQuick,get:{ov:()=>ov,curPanel:()=>curPanel,setDirty:()=>{ovDirty=true},navigate:v=>navigate(v)}};
   window.EUKOX_MODS.forEach(f=>{try{f(I)}catch(e){console.error('mod',e)}})}
 load();
 buildNav();applyHide();
