@@ -1179,3 +1179,54 @@ svg.chart{touch-action:pan-y}
 #inboxbtn[data-badge] svg,.rbtn[data-p="inbox"][data-badge] svg{opacity:.88;transform:scale(.92)}
 :root[data-theme="light"] #inboxbtn[data-badge]::after{color:rgba(225,30,20,.5)}
 @media (max-width:900px){.quick button{height:45px;font-size:14.5px}.quick{gap:2px}}
+
+/* ---------- 27. sub-cajones: cristal líquido sin líneas, más transparente, refleja el fondo ---------- */
+:root{--sg-a:rgba(255,255,255,.085);--sg-b:rgba(255,255,255,.022);--sg-hi:rgba(255,255,255,.2);--sg-soft:0 22px 46px -28px rgba(0,0,0,.55)}
+:root[data-theme="light"]{--sg-a:rgba(255,255,255,.50);--sg-b:rgba(255,255,255,.16);--sg-hi:rgba(255,255,255,.9);--sg-soft:0 22px 46px -28px rgba(40,50,90,.38)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--sg-a:rgba(255,255,255,.50);--sg-b:rgba(255,255,255,.16);--sg-hi:rgba(255,255,255,.9);--sg-soft:0 22px 46px -28px rgba(40,50,90,.38)}}
+.sg::before,.stage::before,.stage.glass::before{display:none!important}
+.sg:not(.hero),.card.sg{
+  border:0!important;
+  background:
+    radial-gradient(130% 80% at 8% -12%,var(--sg-hi),transparent 52%),
+    radial-gradient(90% 70% at 105% 118%,var(--lq-disp-b),transparent 62%),
+    linear-gradient(158deg,var(--sg-a),var(--sg-b));
+  box-shadow:inset 0 14px 22px -16px var(--sg-hi),inset 0 -16px 26px -22px var(--lq-disp-b),inset 10px 0 22px -18px var(--lq-disp-a),inset -10px 0 22px -18px var(--lq-disp-b),var(--sg-soft)}
+@media (hover:hover) and (min-width:901px){.sg:not(.hero),.card.sg{-webkit-backdrop-filter:blur(5px) saturate(190%)!important;backdrop-filter:blur(5px) saturate(190%)!important}}
+/* la caja grande ya no dibuja marco: solo las tarjetas flotan sobre el fondo */
+.stage.glass,.stage{background:none!important;box-shadow:none!important;border:0!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* contenido de las tarjetas: las listas internas no llevan líneas duras */
+.sg .li+.li,.sg .tr+.tr,.sg .fx-row+.fx-row{border-top-color:transparent!important}
+.sg .li,.sg .fx-row{border-radius:14px}
+@media (hover:hover){.sg .li:hover,.sg .fx-row:hover{background:rgba(255,255,255,.07)}}
+/* barra inferior: etiquetas uniformes */
+@media (max-width:900px){
+  .dk{font-size:10.5px;font-weight:700;letter-spacing:0;gap:4px;padding:0 1px}
+  .dk .lb{overflow:visible;text-overflow:clip;white-space:nowrap;line-height:1;font-size:10.5px}
+  .dk svg.i{width:21px;height:21px}
+}
+@media (max-width:480px){.dk{font-size:10.5px}.dk svg.i{width:21px;height:21px}}
+/* ===== 28 · tarjetas de crédito y formularios de cuenta ===== */
+form:not(.cc-mode) .cc-on{display:none!important}
+form.cc-mode .cc-off{display:none!important}
+.cc-inst[hidden]{display:none!important}
+.fx-ccg{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:12px}
+.fx-ccg>.card{grid-column:auto}
+.fx-cc{display:flex;flex-direction:column;gap:12px;padding:18px;position:relative;overflow:hidden}
+.fx-cc::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 80% at 100% 0%,rgba(120,150,255,.16),transparent 60%),radial-gradient(90% 70% at 0% 100%,rgba(255,255,255,.06),transparent 60%)}
+.fx-cc>*{position:relative}
+.fx-cc-top{display:flex;align-items:center;gap:12px}
+.fx-cc-top small{display:block;color:var(--fg2);font-size:12px}
+.fx-cc-av{display:flex;flex-direction:column;gap:2px}
+.fx-cc-av b{font-size:28px;letter-spacing:-.02em}
+.fx-cc-av small{color:var(--fg2);font-size:12px}
+.fx-cc-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fx-cc-g>div{background:rgba(255,255,255,.05);border-radius:14px;padding:10px 11px;min-width:0}
+.fx-cc-g span{display:block;font-size:11px;color:var(--fg2);margin-bottom:3px}
+.fx-cc-g b{font-size:14px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-cc-dt{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--fg2)}
+.fx-cc-dt span{display:inline-flex;align-items:center;gap:5px}
+.fx-cc-dt svg{width:14px;height:14px}
+.fx-cc-n{margin:0;font-size:12.5px;line-height:1.45;color:var(--fg2)}
+.fx-cc-b{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:900px){.fx-ccg{grid-template-columns:1fr}}
