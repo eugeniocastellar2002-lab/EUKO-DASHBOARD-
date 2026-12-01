@@ -374,7 +374,7 @@ const saveUi=()=>{try{localStorage.setItem(UIK,JSON.stringify({period:ui.period,
 const DEF={clientQ:'',clientStatus:'todos',clientPlan:'todos',txType:'todos',txQ:'',txMonth:'todos',txStatus:'todos',txCat:'todos',txEnt:'todos'};
 function resetFilters(){Object.assign(ui,DEF);ui.lim={c:30,t:30};const g=$('#gsearch');if(g)g.value=''}
 const VIEWS=[
-  {id:'resumen',label:'Resumen',short:'Resumen',icon:'home'},
+  {id:'resumen',label:'Resumen',short:'Inicio',icon:'home'},
   {id:'clientes',label:'Clientes',short:'Clientes',icon:'users'},
   {id:'movimientos',label:'Movimientos',short:'Dinero',icon:'swap'},
   {id:'reportes',label:'Reportes',short:'Reportes',icon:'chart'},
@@ -1316,7 +1316,7 @@ const mq=matchMedia('(prefers-color-scheme: light)');mq.addEventListener&&mq.add
 try{HIDE=localStorage.getItem('euko-hide')==='1'}catch(e){}
 try{localStorage.setItem('euko-probe','1');localStorage.removeItem('euko-probe')}catch(e){meta.noStorage=true}
 if(window.EUKOX_MODS){async function fileBlob(id){let b=null;try{b=await fget(id)}catch(e){}if(!b&&window.EUKOCloud&&cloudSession()){try{if(await EUKOCloud.fetchFile(id))b=await fget(id)}catch(e){}}return b}
-const I={filesBox,setOwner:o=>{fOwner=o||'';draft=[]},flushDraft,dropFilesOf,clipHtml,fileBlob,viewFile,S,V,ACT,PANELS,VIEWS,ui,IC,ico,cop,copRaw,esc,uid,today,fdate,parse,addDays,addMonths,diffDays,pad,monthKey,mlong,mlabel,MESL,MES,DIASL,head,count,statusPill,donut,barChart,openOverlay,closeOverlay,toast,haptic,save,render,commit,snap,numOnly,group,kfmt,entPicker,logoHtml,ENT,entName,entById,dueInfo,pending,D,demoOn,navUI,buildNav,openPanel,refreshPanel,cname,drillA,xbtn,pnSec,pnK,pnEmpty,COLORS,hashColor,initials,resolveEnt,guardDemo,applyHide,closeQuick,get:{ov:()=>ov,curPanel:()=>curPanel,setDirty:()=>{ovDirty=true},navigate:v=>navigate(v)}};
+const I={delta,filesBox,setOwner:o=>{fOwner=o||'';draft=[]},flushDraft,dropFilesOf,clipHtml,fileBlob,viewFile,S,V,ACT,PANELS,VIEWS,ui,IC,ico,cop,copRaw,esc,uid,today,fdate,parse,addDays,addMonths,diffDays,pad,monthKey,mlong,mlabel,MESL,MES,DIASL,head,count,statusPill,donut,barChart,openOverlay,closeOverlay,toast,haptic,save,render,commit,snap,numOnly,group,kfmt,entPicker,logoHtml,ENT,entName,entById,dueInfo,pending,D,demoOn,navUI,buildNav,openPanel,refreshPanel,cname,drillA,xbtn,pnSec,pnK,pnEmpty,COLORS,hashColor,initials,resolveEnt,guardDemo,applyHide,closeQuick,get:{ov:()=>ov,curPanel:()=>curPanel,setDirty:()=>{ovDirty=true},navigate:v=>navigate(v)}};
   window.EUKOX_MODS.forEach(f=>{try{f(I)}catch(e){console.error('mod',e)}})}
 load();
 buildNav();applyHide();
