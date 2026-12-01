@@ -84,13 +84,33 @@
     var id = this.imgs.length + 1; this.imgs.push({ data: jpg, w: pw, h: ph }); this.cur.imgs['Im' + id] = id;
     this.op('q ' + f2(w) + ' 0 0 ' + f2(h) + ' ' + f2(x) + ' ' + f2(this.y(y + h)) + ' cm /Im' + id + ' Do Q');
   };
+  /* imagen RGBA (el logo con transparencia real); la misma imagen se reutiliza en todas las páginas */
+  PDF.prototype.imageRGBA = function (img, x, y, w, h, a) {
+    var id = img._pid; if (!id || img._pdf !== this) { id = this.imgs.length + 1; this.imgs.push({ raw: img, w: img.w, h: img.h }); img._pid = id; img._pdf = this; }
+    this.cur.imgs['Im' + id] = id;
+    this.op('q ' + this.alpha(a) + f2(w) + ' 0 0 ' + f2(h) + ' ' + f2(x) + ' ' + f2(this.y(y + h)) + ' cm /Im' + id + ' Do Q');
+  };
+  PDF.prototype.clip = function (x, y, w, h, r) { this.op('q ' + this.rrPath(x, y, w, h, r) + ' W n'); };
+  PDF.prototype.unclip = function () { this.op('Q'); };
+  PDF.prototype.vgrad = function (x, y, w, h, c1, c2, o) {
+    o = o || {}; var n = o.steps || 48, a = hex(c1), b = hex(c2), i, sh = h / n;
+    for (i = 0; i < n; i++) { var t = o.horiz ? i / (n - 1) : i / (n - 1), c = [0, 1, 2].map(function (k) { return Math.round((a[k] + (b[k] - a[k]) * t) * 255); });
+      var col = '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
+      if (o.horiz) this.rect(x + w / n * i, y, w / n + 0.6, h, { fill: col }); else this.rect(x, y + sh * i, w, sh + 0.6, { fill: col }); }
+  };
+  PDF.prototype.shadowBox = function (x, y, w, h, r, o) {
+    o = o || {}; var i; for (i = 4; i >= 1; i--) this.rect(x - i * 0.6, y + i * 1.1, w + i * 1.2, h + i * 0.8, { fill: '#1b2a41', a: 0.018 * (5 - i), r: (r || 0) + i });
+    this.rect(x, y, w, h, { fill: o.fill || '#ffffff', stroke: o.stroke || '#e7ebf0', lw: 0.6, r: r });
+  };
   function enc(s) { var a = new Uint8Array(s.length), i; for (i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255; return a; }
   PDF.prototype.build = function () {
     var chunks = [], offs = [], len = 0, self = this;
     function put(x) { var b = typeof x === 'string' ? enc(x) : x; chunks.push(b); len += b.length; }
     function obj(n, body) { offs[n] = len; put(n + ' 0 obj\n'); put(body); put('\nendobj\n'); }
     function stream(n, dict, data) { offs[n] = len; put(n + ' 0 obj\n<< ' + dict + ' /Length ' + (typeof data === 'string' ? data.length : data.length) + ' >>\nstream\n'); put(data); put('\nendstream\nendobj\n'); }
-    var np = this.pages.length, base = 5, imgBase = base + np * 2, gsKeys = Object.keys(this.gs), gsBase = imgBase + this.imgs.length, total = gsBase + gsKeys.length;
+    var np = this.pages.length, base = 5, imgBase = base + np * 2, gsKeys = Object.keys(this.gs), imgIds = [], nIm = 0;
+    this.imgs.forEach(function (im) { imgIds.push(imgBase + nIm); nIm += im.raw ? 2 : 1; });
+    var gsBase = imgBase + nIm, total = gsBase + gsKeys.length;
     put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
     obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
     var kids = [], i; for (i = 0; i < np; i++) kids.push((base + i * 2 + 1) + ' 0 R');
@@ -99,11 +119,15 @@
     obj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
     var gsRes = gsKeys.map(function (k, j) { return '/' + k + ' ' + (gsBase + j) + ' 0 R'; }).join(' ');
     this.pages.forEach(function (p, pi) {
-      var cn = base + pi * 2, pn = cn + 1, xo = Object.keys(p.imgs).map(function (k) { return '/' + k + ' ' + (imgBase + p.imgs[k] - 1) + ' 0 R'; }).join(' ');
+      var cn = base + pi * 2, pn = cn + 1, xo = Object.keys(p.imgs).map(function (k) { return '/' + k + ' ' + imgIds[p.imgs[k] - 1] + ' 0 R'; }).join(' ');
       stream(cn, '', p.ops.join('\n'));
       obj(pn, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + f2(self.W) + ' ' + f2(self.H) + '] /Contents ' + cn + ' 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >>' + (xo ? ' /XObject << ' + xo + ' >>' : '') + (gsRes ? ' /ExtGState << ' + gsRes + ' >>' : '') + ' >> >>');
     });
-    this.imgs.forEach(function (im, j) { stream(imgBase + j, '/Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode', im.data); });
+    this.imgs.forEach(function (im, j) {
+      var n = imgIds[j];
+      if (im.raw) { stream(n, '/Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask ' + (n + 1) + ' 0 R', im.raw.rgb); stream(n + 1, '/Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceGray /BitsPerComponent 8', im.raw.alpha); }
+      else stream(n, '/Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode', im.data);
+    });
     gsKeys.forEach(function (k, j) { obj(gsBase + j, '<< /Type /ExtGState /ca ' + self.gs[k] + ' /CA ' + self.gs[k] + ' >>'); });
     var xr = len; put('xref\n0 ' + (total + 1) + '\n0000000000 65535 f \n');
     for (i = 1; i <= total; i++) put(('0000000000' + offs[i]).slice(-10) + ' 00000 n \n');
@@ -239,9 +263,10 @@
     function legend(items) { return '<div class="xleg">' + items.map(function (x) { return '<span><i style="background:' + x.c + '"></i>' + x.l + '</span>'; }).join('') + '</div>'; }
     function delta(c, p, inv) {
       if (!p) return ''; var d = Math.round((c - p) / Math.abs(p) * 100); if (!d) return '<span class="delta flat">0%</span>';
-      var good = inv ? d < 0 : d > 0; return '<span class="delta ' + (good ? 'up' : 'down') + '">' + ico(d > 0 ? 'up' : 'down') + Math.abs(d) + '%</span>';
+      var good = inv ? d < 0 : d > 0; return '<span class="delta ' + (good ? 'up' : 'down') + '">' + ico(d > 0 ? 'up' : 'down') + mvs(Math.abs(d) + '%') + '</span>';
     }
-    function kpiBox(l, v, sub, ic, cls) { return '<div class="rp-k card sg"><div class="l"><span>' + l + '</span><span style="color:var(--fg3)">' + ico(ic) + '</span></div><div class="v num ' + (cls || '') + '">' + v + '</div><div class="s">' + (sub || '&nbsp;') + '</div></div>'; }
+    function mvs(t) { return '<span class="mv">' + t + '</span>'; }
+    function kpiBox(l, v, sub, ic, cls) { return '<div class="rp-k card sg"><div class="l"><span>' + l + '</span><span style="color:var(--fg3)">' + ico(ic) + '</span></div><div class="v num ' + (cls || '') + '">' + mvs(v) + '</div><div class="s">' + (sub || '&nbsp;') + '</div></div>'; }
 
     function labels(scope) {
       return scope === 'personal'
@@ -268,13 +293,13 @@
       c += '<article class="rp-c card sg h rev" style="--d:4"><h2>' + L.ut + ' acumulada</h2><p class="sub">Cómo va creciendo (o bajando) tu resultado mes a mes</p>' + linesChart(R, [{ k: 'cum', c: PAL[1], l: 'Acumulada', area: true }, { k: 'ut', c: PAL[0], l: L.ut + ' del mes' }], L.ut + ' acumulada') + legend([{ c: PAL[1], l: 'Acumulada' }, { c: PAL[0], l: L.ut + ' del mes' }]) + '</article>';
       c += '<article class="rp-c card sg h rev" style="--d:5"><h2>' + L.roi + ' y ' + L.yld + ' por mes</h2><p class="sub">' + (scope === 'personal' ? 'Tu eficiencia al ahorrar' : 'Rentabilidad mensual') + ' en %</p>' + linesChart(R, [{ k: 'roi', c: PAL[2], l: L.roi }, { k: 'yld', c: PAL[3], l: L.yld }], L.roi + ' y ' + L.yld, { pct: true, fmt: function (v) { return Math.round(v) + '%'; } }) + legend([{ c: PAL[2], l: L.roi }, { c: PAL[3], l: L.yld }]) + '<p class="rp-note"><b>' + L.roi + ':</b> ' + L.roiN + '<br><b>' + L.yld + ':</b> ' + L.yldN + '</p></article>';
       if (scope === 'global') c += '<article class="rp-c card sg h rev" style="--d:6"><h2>Negocio vs personal</h2><p class="sub">Resultado mensual de cada lado</p>' + barsChart({ scope: scope, months: R.split.map(function (m) { return { key: m.key, neg: Math.max(m.neg, 0), per: Math.max(m.per, 0), nr: m.neg, pr: m.per }; }) }, [{ k: 'neg', c: PAL[1], l: 'Negocio' }, { k: 'per', c: PAL[3], l: 'Personal' }], 'Resultado de negocio y personal') + legend([{ c: PAL[1], l: 'Negocio' }, { c: PAL[3], l: 'Personal' }]) + '<p class="rp-note">Solo se dibujan los meses con resultado positivo; los negativos aparecen en la tabla.</p></article>';
-      if (scope !== 'personal' && R.ents && R.ents.length) c += '<article class="rp-c card sg h rev" style="--d:6"><h2>ROI por cuenta o casa</h2><p class="sub">Utilidad ÷ egresos de cada entidad con la que operas</p>' + hbars(R.ents.filter(function (e) { return e.roi != null; }).map(function (e) { return { k: e.k, v: e.roi, tip: 'Ingresos ' + copRaw(e.inc) + '\nEgresos ' + copRaw(e.exp) + '\nUtilidad ' + copRaw(e.ut) }; }), pct) + '<p class="rp-note">Solo entidades con egresos registrados.</p></article>';
+      if (scope !== 'personal' && R.ents && R.ents.length) c += '<article class="rp-c card sg h rev" style="--d:6"><h2>ROI por cuenta o casa</h2><p class="sub">Utilidad ÷ egresos de cada entidad con la que operas</p>' + hbars(R.ents.filter(function (e) { return e.roi != null; }).map(function (e) { return { k: e.k, v: e.roi, tip: 'Ingresos ' + copRaw(e.inc) + '\nEgresos ' + copRaw(e.exp) + '\nUtilidad ' + copRaw(e.ut) }; }), function (v) { return mvs(pct(v)); }) + '<p class="rp-note">Solo entidades con egresos registrados.</p></article>';
       if (R.icats.length) c += '<article class="rp-c card sg h rev" style="--d:7"><h2>' + L.inc + ' por categoría</h2><p class="sub">De dónde viene el dinero</p>' + hbars(R.icats, null, 1) + '</article>';
       if (scope === 'negocio' && R.clients && R.clients.length) c += '<article class="rp-c card sg h rev" style="--d:8"><h2>Clientes que más aportan</h2><p class="sub">Toca un cliente para abrir su ficha</p><div class="rp-bars">' + R.clients.map(function (x, i) { var mx = R.clients[0].v || 1; return '<button class="rp-bar" data-act="openClient" data-id="' + esc(x.id) + '"><span>' + esc(x.k) + '</span><div class="t"><i style="--w:' + Math.max(2, Math.round(x.v / mx * 100)) + '%;--c:' + CSSC[(i + 1) % 6] + '"></i></div><b class="num">' + copRaw(x.v) + '</b></button>'; }).join('') + '</div></article>';
       c += '<article class="rp-c card sg h rev" style="--d:8"><h2>Por día de la semana</h2><p class="sub">En qué días se mueve más dinero</p>' + barsChart({ scope: scope, months: R.wd.map(function (w, i) { return { key: R.keys[0], inc: w.inc, exp: w.exp, lbl: w.k }; }) }, [{ k: 'inc', c: PAL[0], l: L.inc }, { k: 'exp', c: PAL[4], l: L.exp }], 'Movimiento por día de la semana')+ '</article>';
       c += '<article class="rp-c card sg rev" style="--d:9"><h2>Resultado mensual</h2><p class="sub">Toca un mes para ver sus movimientos</p><div class="rp-tab"><table><thead><tr><th>Mes</th><th>' + L.inc + '</th><th>' + L.exp + '</th><th>' + L.ut + '</th><th>' + L.roi + '</th><th>' + L.yld + '</th></tr></thead><tbody>'
-        + R.months.slice().reverse().map(function (m) { return '<tr' + drill(scope, m.key) + ' style="cursor:pointer"><td>' + I.mlong(m.key) + '</td><td>' + copRaw(m.inc) + '</td><td>' + copRaw(m.exp) + '</td><td class="' + (m.ut >= 0 ? 'good' : 'bad') + '">' + copRaw(m.ut) + '</td><td>' + pct(m.roi) + '</td><td>' + pct(m.yld) + '</td></tr>'; }).join('')
-        + '<tr><td><b>Total</b></td><td><b>' + copRaw(T.inc) + '</b></td><td><b>' + copRaw(T.exp) + '</b></td><td class="' + utCls + '"><b>' + copRaw(T.ut) + '</b></td><td><b>' + pct(T.roi) + '</b></td><td><b>' + pct(T.yld) + '</b></td></tr></tbody></table></div>'
+        + R.months.slice().reverse().map(function (m) { return '<tr' + drill(scope, m.key) + ' style="cursor:pointer"><td>' + I.mlong(m.key) + '</td><td>' + copRaw(m.inc) + '</td><td>' + copRaw(m.exp) + '</td><td class="' + (m.ut >= 0 ? 'good' : 'bad') + '">' + copRaw(m.ut) + '</td><td>' + mvs(pct(m.roi)) + '</td><td>' + mvs(pct(m.yld)) + '</td></tr>'; }).join('')
+        + '<tr><td><b>Total</b></td><td><b>' + copRaw(T.inc) + '</b></td><td><b>' + copRaw(T.exp) + '</b></td><td class="' + utCls + '"><b>' + copRaw(T.ut) + '</b></td><td><b>' + mvs(pct(T.roi)) + '</b></td><td><b>' + mvs(pct(T.yld)) + '</b></td></tr></tbody></table></div>'
         + (scope !== 'personal' && R.cartera ? '<p class="rp-note">Por cobrar pendiente (no incluido arriba): <b>' + copRaw(R.cartera) + '</b></p>' : '') + '</article>';
       return h + k + c + '</div>';
     }
@@ -282,17 +307,94 @@
     I.V['p-reporte'] = function () { return reportView('personal'); };
     I.V['g-reporte'] = function () { return reportView('global'); };
 
+    /* ---- ocultar valores: envuelve en .mv todo importe que aparezca en pantalla (cuentas, subtítulos, tablas, bandeja…) ---- */
+    var RXM = /-?\$\s?\d[\d.,]*/g, SKIP = 'script,style,textarea,option,select,input,.mv,[data-nomask],svg';
+    function maskIn(root) {
+      if (!root || root.nodeType !== 1 && root.nodeType !== 3) return;
+      var list = [];
+      if (root.nodeType === 3) list.push(root);
+      else { var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n; while ((n = tw.nextNode())) list.push(n); }
+      list.forEach(function (t) {
+        var v = t.nodeValue; if (!v || v.indexOf('$') < 0) return; var par = t.parentElement; if (!par || par.closest(SKIP)) return;
+        RXM.lastIndex = 0; if (!RXM.test(v)) return; RXM.lastIndex = 0;
+        var fr = document.createDocumentFragment(), last = 0, m;
+        while ((m = RXM.exec(v))) { if (m.index > last) fr.appendChild(document.createTextNode(v.slice(last, m.index))); var sp = document.createElement('span'); sp.className = 'mv'; sp.textContent = m[0]; fr.appendChild(sp); last = m.index + m[0].length; }
+        if (last < v.length) fr.appendChild(document.createTextNode(v.slice(last))); t.parentNode.replaceChild(fr, t);
+      });
+    }
+    var mq = [], mraf = 0;
+    function flushMask() { mraf = 0; var q = mq; mq = []; q.forEach(function (n) { if (n.isConnected) maskIn(n); }); }
+    try {
+      new MutationObserver(function (recs) {
+        recs.forEach(function (r) { r.addedNodes.forEach(function (n) { if (n.nodeType === 1 || n.nodeType === 3) mq.push(n); }); if (r.type === 'characterData') mq.push(r.target); });
+        if (mq.length && !mraf) mraf = requestAnimationFrame(flushMask);
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+      maskIn(document.body);
+    } catch (e) { }
+
     ACT.rpPeriod = function (el) { rp.period = +el.dataset.v || 6; I.render(false); };
 
-    /* ---- PDF del reporte ---- */
-    function pdfHeader(d, title, sub) {
-      d.rect(0, 0, d.W, 86, { fill: '#0f1115' });
-      d.rect(36, 26, 38, 34, { fill: '#19c39a', r: 9 }); d.text(55, 49, 'E', 20, { b: 1, c: '#0f1115', align: 'center' });
-      d.text(86, 42, 'EUKO', 17, { b: 1, c: '#ffffff' }); d.text(86, 58, 'Panel financiero', 9.5, { c: '#9aa4b2' });
-      d.text(d.W - 36, 42, title, 15, { b: 1, c: '#ffffff', align: 'right' }); d.text(d.W - 36, 58, sub, 9.5, { c: '#9aa4b2', align: 'right' });
+    /* ---- identidad EUKO para todos los PDF ---- */
+    var PP = ['#12a566', '#2f7be0', '#d99a14', '#7c5ce0', '#e5483b', '#d24f93'];   /* paleta de marca, versión impresión */
+    var logoCache = {};
+    function loadLogo(tint) {
+      if (logoCache[tint]) return logoCache[tint];
+      logoCache[tint] = new Promise(function (res) {
+        var css = ''; try { css = getComputedStyle(document.documentElement).getPropertyValue('--logo-m'); } catch (e) { }
+        var m = /url\(["']?([^"')]+)["']?\)/.exec(css); if (!m) return res(null);
+        var im = new Image(); im.onload = function () {
+          try {
+            var w = im.naturalWidth, h = im.naturalHeight, cv = document.createElement('canvas'); cv.width = w; cv.height = h; var cx = cv.getContext('2d');
+            cx.drawImage(im, 0, 0); cx.globalCompositeOperation = 'source-in'; cx.fillStyle = tint; cx.fillRect(0, 0, w, h);
+            var px = cx.getImageData(0, 0, w, h).data, rgb = new Uint8Array(w * h * 3), al = new Uint8Array(w * h), i;
+            for (i = 0; i < w * h; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; al[i] = px[i * 4 + 3]; }
+            res({ w: w, h: h, rgb: rgb, alpha: al, ratio: w / h });
+          } catch (e) { res(null); }
+        }; im.onerror = function () { res(null); }; im.src = m[1];
+      });
+      return logoCache[tint];
     }
-    function pdfFooter(d, n) { d.line(36, d.H - 36, d.W - 36, d.H - 36, { c: '#e3e7ec' }); d.text(36, d.H - 22, 'Generado por EUKO · ' + new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }), 8.5, { c: '#8a94a3' }); d.text(d.W - 36, d.H - 22, 'Página ' + n, 8.5, { c: '#8a94a3', align: 'right' }); }
-    function pdfBox(d, x, y, w, h, title, sub) { d.rect(x, y, w, h, { fill: '#ffffff', stroke: '#e3e7ec', r: 10 }); d.text(x + 14, y + 22, title, 11.5, { b: 1, c: '#111827' }); if (sub) d.text(x + 14, y + 35, sub, 8.5, { c: '#6b7585' }); }
+    function logos() { return Promise.all([loadLogo('#ffffff'), loadLogo('#0a0a0b')]).then(function (a) { return { w: a[0], k: a[1] }; }); }
+    function pdfHeader(d, LG, title, sub, meta) {
+      var W = d.W, H0 = 118;
+      d.rect(0, 0, W, d.H, { fill: '#f2f4f8' });
+      if (LG && LG.k) d.imageRGBA(LG.k, W - 330, d.H - 330, 300, 300 / LG.k.ratio, 0.04);
+      d.vgrad(0, 0, W, H0, '#0a0a0b', '#1a1c22');
+      d.clip(0, 0, W, H0);
+      d.circle(W - 70, 10, 130, { fill: '#43d98c', a: 0.10 }); d.circle(W - 150, 120, 90, { fill: '#7db4ff', a: 0.08 }); d.circle(40, 150, 110, { fill: '#b79cff', a: 0.06 });
+      d.circle(W - 70, 10, 92, { stroke: '#ffffff', a: 0.07, w: 0.8 }); d.circle(W - 70, 10, 54, { stroke: '#ffffff', a: 0.06, w: 0.8 });
+      d.unclip();
+      d.vgrad(0, H0, W * 0.34, 3.5, '#43d98c', '#7db4ff', { horiz: 1, steps: 28 }); d.vgrad(W * 0.34, H0, W * 0.33, 3.5, '#7db4ff', '#b79cff', { horiz: 1, steps: 28 }); d.vgrad(W * 0.67, H0, W * 0.33, 3.5, '#b79cff', '#f5c04a', { horiz: 1, steps: 28 });
+      var lh = 54, lw = LG && LG.w ? lh * LG.w.ratio : 60;
+      d.rect(34, 26, lw + 22, lh + 14, { fill: '#ffffff', a: 0.06, r: 14 }); d.rect(34, 26, lw + 22, lh + 14, { stroke: '#ffffff', a: 0.16, lw: 0.6, r: 14 });
+      if (LG && LG.w) d.imageRGBA(LG.w, 45, 33, lw, lh, 1); else d.text(45, 66, 'EUKO', 26, { b: 1, c: '#ffffff' });
+      var tx = 34 + lw + 22 + 16;
+      d.text(tx, 56, 'EUKO', 22, { b: 1, c: '#ffffff' }); d.text(tx, 72, 'TRADING DEPORTIVO  ·  PANEL FINANCIERO', 7.2, { c: '#43d98c', b: 1 });
+      d.text(tx, 86, 'Análisis de operaciones y control de finanzas', 8, { c: '#8f98a6' });
+      d.text(W - 34, 52, title, 17, { b: 1, c: '#ffffff', align: 'right' }); d.text(W - 34, 69, sub || '', 9.5, { c: '#aab3c0', align: 'right' });
+      var mt = meta || new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }), mw = d.width(mt, 8, 1) + 20;
+      d.rect(W - 34 - mw, 80, mw, 17, { fill: '#43d98c', a: 0.16, r: 8.5 }); d.text(W - 34 - mw / 2, 91.5, mt, 8, { b: 1, c: '#7ff0b4', align: 'center' });
+    }
+    function pdfFinish(d, LG) {
+      var n = d.pages.length;
+      d.pages.forEach(function (pg, i) {
+        d.cur = pg;
+        d.vgrad(36, d.H - 40, d.W - 72, 1.2, '#43d98c', '#7db4ff', { horiz: 1, steps: 24 });
+        if (LG && LG.k) d.imageRGBA(LG.k, 36, d.H - 33, 20 * LG.k.ratio, 20, 1);
+        d.text(36 + 20 * (LG && LG.k ? LG.k.ratio : 1) + 8, d.H - 20, 'EUKO · Documento generado desde tu panel el ' + new Date().toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' }), 8, { c: '#7b8594' });
+        d.text(d.W - 36, d.H - 20, 'Página ' + (i + 1) + ' de ' + n, 8, { c: '#7b8594', align: 'right' });
+      });
+    }
+    function pdfBox(d, x, y, w, h, title, sub, acc) {
+      d.shadowBox(x, y, w, h, 14); d.rect(x + 14, y + 15, 3.5, sub ? 22 : 12, { fill: acc || '#12a566', r: 1.7 });
+      d.text(x + 24, y + 24, title, 11.5, { b: 1, c: '#0f172a' }); if (sub) d.text(x + 24, y + 36, sub, 8.5, { c: '#6b7585' });
+    }
+    function kpiCard(d, x, y, w, k) {
+      d.shadowBox(x, y, w, 66, 14); d.clip(x, y, w, 66, 14); d.rect(x, y, w, 4, { fill: k[2] }); d.circle(x + w - 8, y + 6, 34, { fill: k[2], a: 0.07 }); d.unclip();
+      d.text(x + 14, y + 25, k[0].toUpperCase(), 7.4, { b: 1, c: '#6b7585' });
+      d.text(x + 14, y + 49, d.fit(k[1], 14.5, w - 24, true), 14.5, { b: 1, c: '#0f172a' });
+      if (k[3]) d.text(x + 14, y + 61, d.fit(k[3], 7.4, w - 24), 7.4, { c: k[4] || '#6b7585' });
+    }
     function pdfBars(d, x, y, w, h, ms, series) {
       var pl = 40, pb = 18, mx = 1, i, j; ms.forEach(function (m) { series.forEach(function (s) { mx = Math.max(mx, m[s.k]); }); }); mx = niceMax(mx);
       var ch = h - pb - 4, gw = (w - pl) / ms.length, bw = Math.min(14, gw * (series.length > 1 ? .3 : .5));
@@ -313,48 +415,49 @@
     function pdfDonut(d, x, y, w, items) {
       var total = items.reduce(function (s, v) { return s + v.v; }, 0), cx = x + 62, cy = y + 66, a = 0;
       if (!total) { d.text(x + 14, y + 20, 'Sin datos', 9, { c: '#6b7585' }); return; }
-      items.forEach(function (it, i) { var a1 = a + it.v / total * Math.PI * 2; d.arc(cx, cy, 30, 56, a, Math.max(a1 - 0.025, a + 0.01), PAL[i % 6]); a = a1; });
+      items.forEach(function (it, i) { var a1 = a + it.v / total * Math.PI * 2; d.arc(cx, cy, 30, 56, a, Math.max(a1 - 0.025, a + 0.01), PP[i % 6]); a = a1; });
       d.text(cx, cy + 3, kfmt(total), 10, { b: 1, c: '#111827', align: 'center' });
-      items.forEach(function (it, i) { var ly = y + 16 + i * 19; d.rect(x + 140, ly - 7, 8, 8, { fill: PAL[i % 6], r: 2 }); d.text(x + 154, ly, d.fit(it.k, 8.5, w - 190), 8.5, { c: '#374151' }); d.text(x + w - 12, ly, Math.round(it.v / total * 100) + '%', 8.5, { b: 1, c: '#111827', align: 'right' }); });
+      items.forEach(function (it, i) { var ly = y + 16 + i * 19; d.rect(x + 140, ly - 7, 8, 8, { fill: PP[i % 6], r: 2 }); d.text(x + 154, ly, d.fit(it.k, 8.5, w - 190), 8.5, { c: '#374151' }); d.text(x + w - 12, ly, Math.round(it.v / total * 100) + '%', 8.5, { b: 1, c: '#111827', align: 'right' }); });
     }
     function pdfHBars(d, x, y, w, items, fmtv) {
       var mx = Math.max.apply(null, [1].concat(items.map(function (i) { return Math.abs(i.v); })));
-      items.forEach(function (it, i) { var ly = y + i * 22, bw = w - 190; d.text(x, ly + 8, d.fit(it.k, 8.5, 90), 8.5, { c: '#374151' }); d.rect(x + 96, ly, bw, 9, { fill: '#eef1f5', r: 4.5 }); d.rect(x + 96, ly, Math.max(3, bw * Math.abs(it.v) / mx), 9, { fill: it.v < 0 ? '#ef4444' : PAL[i % 6], r: 4.5 }); d.text(x + w, ly + 8, fmtv ? fmtv(it.v) : copRaw(it.v), 8.5, { b: 1, c: '#111827', align: 'right' }); });
+      items.forEach(function (it, i) { var ly = y + i * 22, bw = w - 190; d.text(x, ly + 8, d.fit(it.k, 8.5, 90), 8.5, { c: '#374151' }); d.rect(x + 96, ly, bw, 9, { fill: '#eef1f5', r: 4.5 }); d.rect(x + 96, ly, Math.max(3, bw * Math.abs(it.v) / mx), 9, { fill: it.v < 0 ? '#ef4444' : PP[i % 6], r: 4.5 }); d.text(x + w, ly + 8, fmtv ? fmtv(it.v) : copRaw(it.v), 8.5, { b: 1, c: '#111827', align: 'right' }); });
     }
-    function exportReport(scope) {
+    async function exportReport(scope) {
       var R = build(scope, rp.period), L = labels(scope), T = R.T, P = R.P, d = new PDF(), st = SC[scope], M = 36, W = d.W - M * 2;
       if (!R.count) { I.toast('No hay datos para exportar'); return; }
-      var range = I.mlong(R.keys[0]) + ' - ' + I.mlong(R.keys[R.keys.length - 1]);
-      pdfHeader(d, st.t, range);
-      var y = 108, kw = (W - 30) / 4, kp = [[L.inc, copRaw(T.inc), PAL[0]], [L.exp, copRaw(T.exp), PAL[4]], [L.ut, copRaw(T.ut), T.ut >= 0 ? '#16a34a' : '#dc2626'], [L.roi + ' / ' + L.yld, pct(T.roi) + ' / ' + pct(T.yld), PAL[2]]];
-      kp.forEach(function (k, i) { var x = M + i * (kw + 10); d.rect(x, y, kw, 58, { fill: '#f6f8fa', r: 10 }); d.rect(x, y + 12, 3, 34, { fill: k[2], r: 1.5 }); d.text(x + 14, y + 22, k[0], 8.5, { c: '#6b7585' }); d.text(x + 14, y + 44, d.fit(k[1], 13, kw - 22, true), 13, { b: 1, c: '#111827' }); });
-      y += 74;
-      d.text(M, y + 4, L.roi + ' = ' + L.ut.toLowerCase() + ' / ' + L.exp.toLowerCase() + '.   ' + L.yld + ' = ' + L.ut.toLowerCase() + ' / ' + L.inc.toLowerCase() + '.   Periodo: ' + R.n + ' meses (' + range + ').', 8, { c: '#6b7585' }); y += 18;
-      pdfBox(d, M, y, W, 196, L.inc + ' vs ' + L.exp.toLowerCase(), 'Por mes'); pdfBars(d, M + 14, y + 44, W - 28, 124, R.months, [{ k: 'inc', c: PAL[0], l: L.inc }, { k: 'exp', c: PAL[4], l: L.exp }]); y += 212;
+      var LG = await logos(), range = I.mlong(R.keys[0]) + ' - ' + I.mlong(R.keys[R.keys.length - 1]);
+      pdfHeader(d, LG, st.t, range, R.n + ' MESES');
+      var y = 140, kw = (W - 30) / 4;
+      function dl(c, p, inv) { if (!p) return ['', '']; var q = Math.round((c - p) / Math.abs(p) * 100), good = inv ? q < 0 : q > 0; return [(q > 0 ? '+' : '') + q + '% vs periodo anterior', good ? '#12a566' : q === 0 ? '#6b7585' : '#e5483b']; }
+      var kp = [[L.inc, copRaw(T.inc), PP[0]].concat(dl(T.inc, P.inc)), [L.exp, copRaw(T.exp), PP[4]].concat(dl(T.exp, P.exp, true)), [L.ut, copRaw(T.ut), T.ut >= 0 ? PP[0] : PP[4]].concat(dl(T.ut, P.ut)), [L.roi + '  /  ' + L.yld, pct(T.roi) + '  /  ' + pct(T.yld), PP[2], 'Retorno y margen del periodo', '#6b7585']];
+      kp.forEach(function (k, i) { kpiCard(d, M + i * (kw + 10), y, kw, k); });
+      y += 80;
+      d.text(M, y + 4, L.roi + ' = ' + L.ut.toLowerCase() + ' / ' + L.exp.toLowerCase() + '     ' + L.yld + ' = ' + L.ut.toLowerCase() + ' / ' + L.inc.toLowerCase() + '     Periodo: ' + range, 7.8, { c: '#6b7585' }); y += 16;
+      pdfBox(d, M, y, W, 196, L.inc + ' vs ' + L.exp.toLowerCase(), 'Por mes', PP[0]); pdfBars(d, M + 14, y + 44, W - 28, 124, R.months, [{ k: 'inc', c: PP[0], l: L.inc }, { k: 'exp', c: PP[4], l: L.exp }]); y += 210;
       var hw = (W - 12) / 2;
-      pdfBox(d, M, y, hw, 190, L.ut + ' acumulada', 'Resultado mes a mes'); pdfLines(d, M + 12, y + 44, hw - 24, 118, R.months, [{ k: 'cum', c: PAL[1], l: 'Acumulada', area: true }, { k: 'ut', c: PAL[0], l: 'Del mes' }]);
-      pdfBox(d, M + hw + 12, y, hw, 190, L.roi + ' y ' + L.yld, 'Rentabilidad mensual (%)'); pdfLines(d, M + hw + 24, y + 44, hw - 24, 118, R.months, [{ k: 'roi', c: PAL[2], l: L.roi }, { k: 'yld', c: PAL[3], l: L.yld }], true); y += 204;
-      pdfBox(d, M, y, hw, 140, L.exp + ' por categoría', 'Distribución del periodo'); pdfDonut(d, M + 8, y + 40, hw - 8, R.cats);
-      pdfBox(d, M + hw + 12, y, hw, 140, L.inc + ' por categoría', 'De dónde viene el dinero'); pdfHBars(d, M + hw + 26, y + 50, hw - 28, R.icats.slice(0, 5));
-      pdfFooter(d, 1);
-      /* página 2 */
-      d.add(); pdfHeader(d, st.t, range); y = 108;
+      pdfBox(d, M, y, hw, 190, L.ut + ' acumulada', 'Resultado mes a mes', PP[1]); pdfLines(d, M + 12, y + 44, hw - 24, 118, R.months, [{ k: 'cum', c: PP[1], l: 'Acumulada', area: true }, { k: 'ut', c: PP[0], l: 'Del mes' }]);
+      pdfBox(d, M + hw + 12, y, hw, 190, L.roi + ' y ' + L.yld, 'Rentabilidad mensual (%)', PP[2]); pdfLines(d, M + hw + 24, y + 44, hw - 24, 118, R.months, [{ k: 'roi', c: PP[2], l: L.roi }, { k: 'yld', c: PP[3], l: L.yld }], true); y += 204;
+      pdfBox(d, M, y, hw, 140, L.exp + ' por categoría', 'Distribución del periodo', PP[4]); pdfDonut(d, M + 8, y + 40, hw - 8, R.cats);
+      pdfBox(d, M + hw + 12, y, hw, 140, L.inc + ' por categoría', 'De dónde viene el dinero', PP[0]); pdfHBars(d, M + hw + 26, y + 54, hw - 28, R.icats.slice(0, 5));
+      d.add(); pdfHeader(d, LG, st.t, range, R.n + ' MESES'); y = 140;
       if (R.ents && R.ents.length) {
-        var es = R.ents.filter(function (e) { return e.roi != null; }); pdfBox(d, M, y, W, 44 + es.length * 22, 'ROI por cuenta o casa', 'Utilidad / egresos de cada entidad'); pdfHBars(d, M + 14, y + 50, W - 28, es.map(function (e) { return { k: e.k, v: e.roi }; }), pct); y += 60 + es.length * 22;
+        var es = R.ents.filter(function (e) { return e.roi != null; }); pdfBox(d, M, y, W, 50 + es.length * 22, 'ROI por cuenta o casa', 'Utilidad / egresos de cada entidad', PP[2]); pdfHBars(d, M + 14, y + 56, W - 28, es.map(function (e) { return { k: e.k, v: e.roi }; }), pct); y += 66 + es.length * 22;
       }
-      if (scope === 'global') { pdfBox(d, M, y, W, 190, 'Negocio vs personal', 'Resultado mensual (positivo)'); pdfBars(d, M + 14, y + 44, W - 28, 118, R.split.map(function (m) { return { key: m.key, neg: Math.max(m.neg, 0), per: Math.max(m.per, 0) }; }), [{ k: 'neg', c: PAL[1], l: 'Negocio' }, { k: 'per', c: PAL[3], l: 'Personal' }]); y += 204; }
-      pdfBox(d, M, y, W, 160, 'Por día de la semana', 'Dónde se mueve más dinero'); pdfBars(d, M + 14, y + 44, W - 28, 92, R.wd.map(function (w) { return { key: R.keys[0], inc: w.inc, exp: w.exp, lbl: w.k }; }), [{ k: 'inc', c: PAL[0], l: L.inc }, { k: 'exp', c: PAL[4], l: L.exp }]); y += 176;
-      var rows = R.months.slice().reverse(), rh = 20, th = 44 + (rows.length + 2) * rh;
-      pdfBox(d, M, y, W, th, 'Resultado mensual', 'Tabla del periodo');
-      var rx = [M + 14, M + 200, M + 295, M + 390, M + 455, M + W - 14], hd = ['Mes', L.inc, L.exp, L.ut, L.roi, L.yld], ty = y + 52;
-      hd.forEach(function (h, i) { d.text(rx[i], ty, h, 8, { b: 1, c: '#6b7585', align: i ? 'right' : 'left' }); });
-      function row(vals, yy, bold) { vals.forEach(function (v, i) { d.text(rx[i], yy, i ? v : d.fit(v, 8.5, 150), 8.5, { b: bold, c: '#111827', align: i ? 'right' : 'left' }); }); }
-      rows.forEach(function (m, i) { var yy = ty + 16 + i * rh; d.line(M + 12, yy - 12, M + W - 12, yy - 12, { c: '#eef1f5', w: .5 }); row([I.mlong(m.key), copRaw(m.inc), copRaw(m.exp), copRaw(m.ut), pct(m.roi), pct(m.yld)], yy, 0); });
-      var yy = ty + 16 + rows.length * rh; d.line(M + 12, yy - 12, M + W - 12, yy - 12, { c: '#cfd5dd', w: .8 }); row(['Total', copRaw(T.inc), copRaw(T.exp), copRaw(T.ut), pct(T.roi), pct(T.yld)], yy, 1);
-      pdfFooter(d, 2);
+      if (scope === 'global') { pdfBox(d, M, y, W, 190, 'Negocio vs personal', 'Resultado mensual (positivo)', PP[3]); pdfBars(d, M + 14, y + 44, W - 28, 118, R.split.map(function (m) { return { key: m.key, neg: Math.max(m.neg, 0), per: Math.max(m.per, 0) }; }), [{ k: 'neg', c: PP[1], l: 'Negocio' }, { k: 'per', c: PP[3], l: 'Personal' }]); y += 204; }
+      pdfBox(d, M, y, W, 160, 'Por día de la semana', 'Dónde se mueve más dinero', PP[1]); pdfBars(d, M + 14, y + 44, W - 28, 92, R.wd.map(function (w) { return { key: R.keys[0], inc: w.inc, exp: w.exp, lbl: w.k }; }), [{ k: 'inc', c: PP[0], l: L.inc }, { k: 'exp', c: PP[4], l: L.exp }]); y += 174;
+      var rows = R.months.slice().reverse(), rh = 20, th = 50 + (rows.length + 2) * rh;
+      pdfBox(d, M, y, W, th, 'Resultado mensual', 'Tabla del periodo', PP[0]);
+      var rx = [M + 14, M + 200, M + 295, M + 390, M + 455, M + W - 14], hd = ['Mes', L.inc, L.exp, L.ut, L.roi, L.yld], ty = y + 58;
+      d.rect(M + 8, ty - 13, W - 16, 19, { fill: '#0a0a0b', r: 6 });
+      hd.forEach(function (h, i) { d.text(rx[i] + (i ? 0 : 6), ty, h.toUpperCase(), 7.4, { b: 1, c: '#ffffff', align: i ? 'right' : 'left' }); });
+      function row(vals, yy, bold) { vals.forEach(function (v, i) { d.text(rx[i] + (i ? 0 : 6), yy, i ? v : d.fit(v, 8.5, 150), 8.5, { b: bold, c: '#0f172a', align: i ? 'right' : 'left' }); }); }
+      rows.forEach(function (m, i) { var yy = ty + 22 + i * rh; if (i % 2 === 0) d.rect(M + 8, yy - 12, W - 16, rh, { fill: '#f5f7fa', r: 4 }); row([I.mlong(m.key), copRaw(m.inc), copRaw(m.exp), copRaw(m.ut), pct(m.roi), pct(m.yld)], yy, 0); });
+      var yy = ty + 22 + rows.length * rh; d.rect(M + 8, yy - 12, W - 16, rh, { fill: '#e9f8f0', r: 4 }); row(['Total', copRaw(T.inc), copRaw(T.exp), copRaw(T.ut), pct(T.roi), pct(T.yld)], yy, 1);
+      pdfFinish(d, LG);
       download(d.build(), 'EUKO-' + scope + '-reporte-' + R.keys[R.keys.length - 1] + '.pdf'); I.toast('PDF del reporte generado');
     }
-    ACT.rpPdf = function (el) { try { exportReport(el.dataset.s || 'negocio'); } catch (e) { console.error(e); I.toast('No se pudo generar el PDF'); } };
+    ACT.rpPdf = function (el) { exportReport(el.dataset.s || 'negocio').catch(function (e) { console.error(e); I.toast('No se pudo generar el PDF'); }); };
 
     /* ============================== Comprobante de transacción ============================== */
     function lookup(k, id) {
@@ -375,28 +478,41 @@
     }
     async function exportTx(k, id) {
       var r = lookup(k, id); if (!r) { I.toast('No se encontró la transacción'); return; }
-      var d = new PDF(), M = 40, W = d.W - M * 2, isIn = r.type === 'Ingreso', col = isIn ? '#16a34a' : r.type === 'Egreso' || r.type === 'Gasto' ? '#dc2626' : '#2563eb';
-      pdfHeader(d, 'Comprobante de transacción', r.scope);
-      var y = 118; d.text(M, y, r.code ? 'CÓDIGO ' + r.code : 'SIN CÓDIGO', 9, { b: 1, c: '#6b7585' }); y += 14;
-      d.text(M, y + 22, copRaw(r.amount), 30, { b: 1, c: col }); d.text(M, y + 40, r.type + ' · ' + I.fdate(r.date), 11, { c: '#374151' });
-      var stc = r.status === 'Pendiente' ? '#b45309' : '#15803d', sw = d.width(r.status, 9, 1) + 20; d.rect(d.W - M - sw, y + 4, sw, 20, { fill: r.status === 'Pendiente' ? '#fef3c7' : '#dcfce7', r: 10 }); d.text(d.W - M - sw / 2, y + 18, r.status, 9, { b: 1, c: stc, align: 'center' });
-      y += 62; d.line(M, y, d.W - M, y, { c: '#e3e7ec' }); y += 8;
-      r.rows.forEach(function (row, i) { var yy = y + i * 28; if (i % 2 === 0) d.rect(M, yy, W, 28, { fill: '#f6f8fa', r: 6 }); d.text(M + 12, yy + 18, row[0], 9.5, { c: '#6b7585' }); d.text(d.W - M - 12, yy + 18, d.fit(row[1], 10.5, W - 170, true), 10.5, { b: 1, c: '#111827', align: 'right' }); });
-      y += r.rows.length * 28 + 24;
+      var LG = await logos(), d = new PDF(), M = 40, W = d.W - M * 2, isIn = r.type === 'Ingreso', neutral = !isIn && r.type !== 'Egreso' && r.type !== 'Gasto';
+      var col = isIn ? '#12a566' : neutral ? '#2f7be0' : '#e5483b', soft = isIn ? '#e6f6ee' : neutral ? '#e8f0fc' : '#fdeceb';
+      pdfHeader(d, LG, 'Comprobante de transacción', r.scope, (r.code || 'SIN CÓDIGO'));
+      var y = 146;
+      /* tarjeta principal tipo ticket */
+      d.shadowBox(M, y, W, 128, 18); d.clip(M, y, W, 128, 18); d.rect(M, y, 8, 128, { fill: col }); d.circle(M + W - 20, y + 10, 90, { fill: col, a: 0.07 }); d.circle(M + W - 60, y + 120, 60, { fill: col, a: 0.05 }); d.unclip();
+      d.text(M + 30, y + 30, r.type.toUpperCase(), 8.5, { b: 1, c: '#6b7585' });
+      d.text(M + 30, y + 76, copRaw(r.amount), 36, { b: 1, c: col });
+      d.text(M + 30, y + 100, I.fdate(r.date), 11, { c: '#374151' });
+      var stc = r.status === 'Pendiente' ? '#b45309' : '#15803d', sw = d.width(r.status, 9, 1) + 26; d.rect(M + W - 24 - sw, y + 22, sw, 22, { fill: r.status === 'Pendiente' ? '#fef3c7' : '#dcfce7', r: 11 }); d.text(M + W - 24 - sw / 2, y + 37, r.status, 9, { b: 1, c: stc, align: 'center' });
+      var cw = d.width(r.code || 'SIN CÓDIGO', 12, 1) + 28; d.rect(M + W - 24 - cw, y + 70, cw, 36, { fill: soft, stroke: col, lw: 0.8, r: 9 }); d.text(M + W - 24 - cw / 2, y + 86, 'CÓDIGO INTERNO', 6.5, { b: 1, c: col, align: 'center' }); d.text(M + W - 24 - cw / 2, y + 99, r.code || 'SIN CÓDIGO', 12, { b: 1, c: '#0f172a', align: 'center' });
+      y += 128 + 14;
+      /* detalle */
+      var rh = 30, bh = 46 + r.rows.length * rh;
+      d.shadowBox(M, y, W, bh, 16); d.rect(M + 16, y + 16, 3.5, 12, { fill: col, r: 1.7 }); d.text(M + 26, y + 26, 'Detalle de la operación', 11.5, { b: 1, c: '#0f172a' });
+      r.rows.forEach(function (row, i) { var yy = y + 40 + i * rh; if (i % 2 === 0) d.rect(M + 8, yy, W - 16, rh, { fill: '#f5f7fa', r: 8 }); d.text(M + 22, yy + 19, row[0], 9.5, { c: '#6b7585' }); d.text(M + W - 22, yy + 19, d.fit(row[1], 10.5, W - 190, true), 10.5, { b: 1, c: '#0f172a', align: 'right' }); });
+      y += bh + 18;
       var files = r.owner ? S.files.filter(function (f) { return f.owner === r.owner; }) : [];
       if (files.length) {
-        d.text(M, y, 'Soportes adjuntos (' + files.length + ')', 12, { b: 1, c: '#111827' }); y += 14;
+        d.text(M, y + 4, 'SOPORTES ADJUNTOS (' + files.length + ')', 8.5, { b: 1, c: '#6b7585' }); y += 16;
         for (var i = 0; i < files.length; i++) {
-          var f = files[i], isImg = /^image\//.test(f.mime), blob = null;
-          d.text(M, y + 8, f.kind + ' · ' + f.name, 9, { c: '#374151' }); y += 16;
-          if (isImg) { try { blob = await I.fileBlob(f.id); } catch (e) {} var j = blob ? await toJpeg(blob) : null;
-            if (j) { var mh = 380, sc = Math.min(W / j.w, mh / j.h, 1) , iw = j.w * sc * (j.w * sc < 150 ? 1 : 1), ih = j.h * sc; if (y + ih > d.H - 60) { pdfFooter(d, d.pages.length); d.add(); pdfHeader(d, 'Comprobante de transacción', r.code || r.scope); y = 108; } d.rect(M - 1, y - 1, iw + 2, ih + 2, { stroke: '#e3e7ec', r: 4 }); d.image(j.data, j.w, j.h, M, y, iw, ih); y += ih + 18; }
-            else { d.text(M, y + 8, '(imagen no disponible en este dispositivo)', 8.5, { c: '#b45309' }); y += 20; } }
-          else { d.text(M, y + 8, 'Archivo PDF adjunto en el panel (' + Math.round((f.size || 0) / 1024) + ' KB)', 8.5, { c: '#6b7585' }); y += 20; }
-          if (y > d.H - 80 && i < files.length - 1) { pdfFooter(d, d.pages.length); d.add(); pdfHeader(d, 'Comprobante de transacción', r.code || r.scope); y = 108; }
+          var f = files[i], isImg = /^image\//.test(f.mime), blob = null, j = null;
+          if (isImg) { try { blob = await I.fileBlob(f.id); } catch (e) { } j = blob ? await toJpeg(blob) : null; }
+          var mh = 360, sc = j ? Math.min((W - 24) / j.w, mh / j.h, 1) : 0, iw = j ? j.w * sc : 0, ih = j ? j.h * sc : 0, need = j ? ih + 56 : 52;
+          if (y + need > d.H - 56) { d.add(); pdfHeader(d, LG, 'Comprobante de transacción', r.scope, (r.code || 'SIN CÓDIGO')); y = 146; }
+          d.shadowBox(M, y, W, need, 14);
+          d.text(M + 16, y + 22, d.fit(f.kind + '  ·  ' + f.name, 9.5, W - 40, true), 9.5, { b: 1, c: '#0f172a' });
+          if (j) { var ix = M + (W - iw) / 2; d.rect(ix - 2, y + 32, iw + 4, ih + 4, { fill: '#ffffff', stroke: '#dfe4ea', r: 6 }); d.image(j.data, j.w, j.h, ix, y + 34, iw, ih); }
+          else d.text(M + 16, y + 40, isImg ? 'Imagen no disponible en este dispositivo.' : 'Archivo PDF adjunto en el panel (' + Math.round((f.size || 0) / 1024) + ' KB).', 8.5, { c: '#b45309' });
+          y += need + 12;
         }
       }
-      pdfFooter(d, d.pages.length);
+      d.rect(M, Math.min(y + 6, d.H - 90), W, 30, { fill: '#0a0a0b', r: 10 });
+      d.text(M + 16, Math.min(y + 6, d.H - 90) + 19, 'Comprobante de uso interno generado por EUKO. Conserva este documento como respaldo de la operación.', 7.8, { c: '#aab3c0' });
+      pdfFinish(d, LG);
       download(d.build(), 'EUKO-comprobante-' + (r.code || id) + '.pdf'); I.toast('Comprobante PDF generado');
     }
     ACT.expRow = function (el) { exportTx(el.dataset.k, el.dataset.id).catch(function (e) { console.error(e); I.toast('No se pudo generar el comprobante'); }); };
