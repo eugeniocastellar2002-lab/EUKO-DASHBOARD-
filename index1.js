@@ -939,24 +939,28 @@ function clientForm(c,demoView){
   return '<div class="mh"><h2 class="flex" style="gap:12px">'+(c.payEntity?logoHtml(c.payEntity,34):'')+'<span>'+(isNew?'Nuevo cliente':esc(c.name))+'</span></h2>'+xbtn+'</div>'
   +(!isNew&&(tel||wa||c.email)?'<div class="qa">'+(tel?'<a class="btn sm ghost" href="tel:'+esc(tel)+'">'+ico('phone')+'Llamar</a>':'')+(wa?'<a class="btn sm ghost" href="'+esc(wa)+'" target="_blank" rel="noopener">'+ico('phone')+'WhatsApp</a>':'')+(c.email?'<a class="btn sm ghost" href="mailto:'+esc(c.email)+'">'+ico('mail')+'Correo</a>':'')+'</div>':'')
   +(demoView?'<div class="banner" style="margin-bottom:12px"><span><b>Dato de ejemplo.</b> Solo lectura.</span></div>':'')
-  +'<form data-form="'+(demoView?'demo':'client')+'" data-id="'+esc(c.id||'')+'" autocomplete="off"><div class="fg">'
-  +(demoView?'':'<div class="full">'+photoPicker(c.photo,c.name)+'</div>')
-  +'<label class="fl full">Nombre completo<input name="name" required maxlength="80" value="'+esc(c.name)+'" placeholder="Nombre y apellido"></label>'
-  +(demoView?'':'<label class="fl">Nombre interno<input name="alias" maxlength="40" value="'+esc(c.alias||'')+'" placeholder="Cómo lo identificas tú"></label><label class="fl">Código interno<input name="code" maxlength="24" value="'+esc(c.code||(isNew?nextCode():''))+'" placeholder="CL-001"></label>')
-  +'<label class="fl">Teléfono<input name="phone" inputmode="tel" maxlength="30" value="'+esc(c.phone)+'" placeholder="300 000 0000"></label>'
-  +'<label class="fl">Correo<input name="email" type="email" maxlength="80" value="'+esc(c.email)+'" placeholder="cliente@correo.com"></label>'
-  +'<label class="fl">Plan<input name="plan" list="planl" maxlength="40" value="'+esc(c.plan||'')+'" placeholder="Básico, Pro, VIP…"></label>'+dl('planl',plans)
-  +'<label class="fl">Cuota mensual (COP)<input name="fee" data-money inputmode="numeric" value="'+(c.fee?group(c.fee):'')+'" placeholder="250.000"></label>'
-  +'<label class="fl">Estado<select name="status">'+STATUS_C.map(s=>'<option'+((c.status||'Activo')===s?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'
-  +'<label class="fl">Fecha de ingreso<input name="joined" type="date" value="'+(c.joined||today())+'"></label>'
-  +'<label class="fl full">Próximo pago<input name="nextPay" type="date" value="'+(c.nextPay||'')+'"></label>'
-  +entPicker('payEntity',c.payEntity,{label:'Medio de pago habitual del cliente',ph:'Escribe: Nequi, Bancolombia, Daviplata…'})
-  +'<label class="fl full">Notas<textarea name="notes" maxlength="1000" placeholder="Preferencias, acuerdos, observaciones…">'+esc(c.notes)+'</textarea></label>'
-  +(demoView?'':filesBox('Comprobante de pago'))+'</div>'
+  +'<form class="ef-form" data-form="'+(demoView?'demo':'client')+'" data-id="'+esc(c.id||'')+'" autocomplete="off"><div class="ef">'
+  +fsec('Identidad',(demoView?'':'<div class="full">'+photoPicker(c.photo,c.name)+'</div>')
+    +'<label class="fl full">Nombre completo<input name="name" required maxlength="80" value="'+esc(c.name)+'" placeholder="Nombre y apellido"></label>'
+    +(demoView?'':'<label class="fl">Nombre interno<input name="alias" maxlength="40" value="'+esc(c.alias||'')+'" placeholder="Cómo lo identificas"></label><label class="fl">Código interno<input name="code" maxlength="24" value="'+esc(c.code||(isNew?nextCode():''))+'" placeholder="CL-001"></label>'))
+  +fsec('Contacto','<label class="fl">Teléfono<input name="phone" inputmode="tel" maxlength="30" value="'+esc(c.phone)+'" placeholder="300 000 0000"></label>'
+    +'<label class="fl">Correo<input name="email" type="email" maxlength="80" value="'+esc(c.email)+'" placeholder="cliente@correo.com"></label>')
+  +fsec('Plan y cobro','<label class="fl">Plan<input name="plan" list="planl" maxlength="40" value="'+esc(c.plan||'')+'" placeholder="Básico, Pro, VIP…"></label>'+dl('planl',plans)
+    +'<label class="fl">Cuota mensual (COP)<input name="fee" data-money inputmode="numeric" value="'+(c.fee?group(c.fee):'')+'" placeholder="250.000"></label>'
+    +'<label class="fl">Estado<select name="status">'+STATUS_C.map(s=>'<option'+((c.status||'Activo')===s?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'
+    +'<label class="fl">Fecha de ingreso<input name="joined" type="date" value="'+(c.joined||today())+'"></label>'
+    +'<label class="fl full">Próximo pago<input name="nextPay" type="date" value="'+(c.nextPay||'')+'"></label>'
+    +entPicker('payEntity',c.payEntity,{label:'Medio de pago habitual del cliente',ph:'Escribe: Nequi, Bancolombia, Daviplata…'}))
+  +fsec('Notas','<label class="fl full">Notas<textarea name="notes" maxlength="1000" placeholder="Preferencias, acuerdos, observaciones…">'+esc(c.notes)+'</textarea></label>')
+  +(demoView?'':'<section class="vw-sec fsec nohead">'+filesBox('Comprobante de pago')+'</section>')+'</div>'
   +'<div class="mf">'+(isNew?'<span></span>':'<button type="button" class="btn ghost danger" data-act="delClient" data-id="'+esc(c.id)+'">'+ico('trash')+'Eliminar</button>')
   +'<div class="flex">'+(isNew?'':'<button type="button" class="btn dark" data-act="payClient" data-id="'+esc(c.id)+'">'+ico('card')+'Registrar pago</button>')+'<button class="btn pri" type="submit">Guardar</button></div></div></form>'
   +(hist.length?'<div class="hist"><h3>Historial de movimientos</h3><div class="ul">'+hist.map(x=>'<div class="li"><div class="tico '+(x.type==='ingreso'?'in':'out')+'">'+ico(x.type==='ingreso'?'in':'out')+'</div><div class="grow"><b>'+esc(x.concept||x.category)+'</b><small>'+fdate(x.date)+(x.entity?' · '+esc(entName(x.entity)):'')+'</small></div><span class="amt in">'+cop(x.amount)+'</span>'+statusPill(x.status)+'</div>').join('')+'</div></div>':'');
 }
+const fsec=(t,inner,cls)=>'<section class="vw-sec fsec '+(cls||'')+'"><h3>'+t+'</h3><div class="fg">'+inner+'</div></section>';
+const fhero=o=>'<div class="ef-hero">'+(o.seg?'<div class="seg2 ef-seg" role="group" aria-label="Tipo">'+o.seg+'</div>':'<div class="ef-cap">'+(o.cap||'Monto')+'</div>')
+  +'<label class="ef-amt"><span class="cur">$</span><input name="amount" data-money required inputmode="numeric" value="'+(o.amount?group(o.amount):'')+'" placeholder="0" aria-label="Monto en pesos"></label>'
+  +'<div class="ef-row"><label class="fl">Fecha<input name="date" type="date" required value="'+esc(o.date||today())+'"></label></div></div>';
 function txForm(x,type){
   const d=D(),isNew=!x.id;type=x.type||type||'ingreso';
   const method=x.method||(isNew?'Transferencia':'Efectivo');
@@ -964,22 +968,20 @@ function txForm(x,type){
   const kindDef=method==='Crédito'?'Crédito':(x.status==='Pendiente'?'Pendiente por cobrar':'Comprobante de pago');
   const cats=[...new Set(['Membresías','Asesorías','Herramientas','Publicidad','Servicios','Impuestos','Otros'].concat(d.transactions.map(t=>t.category).filter(Boolean)).concat(window.EUKOX&&EUKOX.catNames?EUKOX.catNames('negocio'):[]))];
   const isCred=method==='Crédito',isPay=method==='Transferencia'||method==='Tarjeta';
+  const xe=window.EUKOX&&EUKOX.txExtra?EUKOX.txExtra(x):null,xo=xe&&typeof xe==='object'?xe:{acct:xe||'',code:'',nc:''};
   return '<div class="mh"><h2>'+(isNew?'Nuevo movimiento':'Editar movimiento')+'</h2>'+xbtn+'</div>'
-  +'<form data-form="tx" data-id="'+esc(x.id||'')+'" autocomplete="off"><input type="hidden" name="type" value="'+type+'"><input type="hidden" name="method" value="'+method+'"><div class="fg">'
-  +'<div class="full seg2" role="group" aria-label="Tipo"><button type="button" class="'+(type==='ingreso'?'on in':'')+'" data-act="txType" data-v="ingreso">Ingreso</button><button type="button" class="'+(type==='egreso'?'on out':'')+'" data-act="txType" data-v="egreso">Egreso</button></div>'
-  +'<label class="fl">Monto (COP)<input name="amount" data-money required inputmode="numeric" value="'+(x.amount?group(x.amount):'')+'" placeholder="250.000"></label>'
-  +'<label class="fl">Fecha<input name="date" type="date" required value="'+(x.date||today())+'"></label>'
-  +'<label class="fl full">Concepto<input name="concept" maxlength="120" value="'+esc(x.concept)+'" placeholder="Ej. Membresía de octubre"></label>'
-  +'<label class="fl">Categoría<input name="category" list="catl" maxlength="40" value="'+esc(x.category||'')+'" placeholder="Membresías, Publicidad… (o crea una nueva abajo)"></label>'+dl('catl',cats)
-  +(window.EUKOX&&EUKOX.txExtra?EUKOX.txExtra(x):'')
-  +'<label class="fl">Estado<select name="status">'+['Completado','Pendiente'].map(s=>'<option'+((x.status||'Completado')===s?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'
-  +'<label class="fl full">Cliente (opcional)<select name="clientId"><option value="">Sin cliente</option>'+d.clients.map(c=>'<option value="'+esc(c.id)+'"'+(x.clientId===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label>'
-  +'<div class="full"><div class="elbl" style="font-size:12px;font-weight:700;color:var(--fg2);margin-bottom:6px">Método de pago</div><div class="seg4" role="group" aria-label="Método de pago">'+METHODS.map(m=>'<button type="button" class="'+(method===m?'on':'')+'" data-act="method" data-v="'+m+'">'+(m==='Transferencia'?'Transfer.':m)+'</button>').join('')+'</div></div>'
-  +'<div class="full" id="payWrap"'+(isPay?'':' hidden')+'>'+entPicker('entity',isPay?x.entity:'',{label:'Banco, billetera o comercio'})+'</div>'
-  +'<div class="credit-box full" id="credWrap"'+(isCred?'':' hidden')+'><div class="cb-h">'+ico('card')+'Crédito<span class="pill warn">Casilla de crédito</span></div>'
-    +entPicker('credEntity',isCred?x.entity:'',{credit:true,label:'Entidad del crédito',ph:'Escribe: Addi, Sistecrédito, Falabella…'})
-    +'<label class="fl">Número de cuotas<input name="installments" inputmode="numeric" maxlength="2" value="'+(x.installments||'')+'" placeholder="Ej. 6"></label></div>'
-  +filesBox(kindDef)+'</div>'
+  +'<form class="ef-form" data-form="tx" data-id="'+esc(x.id||'')+'" autocomplete="off"><input type="hidden" name="type" value="'+type+'"><input type="hidden" name="method" value="'+method+'"><div class="ef">'
+  +fhero({seg:'<button type="button" class="'+(type==='ingreso'?'on in':'')+'" data-act="txType" data-v="ingreso">Ingreso</button><button type="button" class="'+(type==='egreso'?'on out':'')+'" data-act="txType" data-v="egreso">Egreso</button>',amount:x.amount,date:x.date})
+  +fsec('Detalles','<label class="fl full">Concepto<input name="concept" maxlength="120" value="'+esc(x.concept)+'" placeholder="Ej. Membresía de octubre"></label>'
+    +'<label class="fl full">Categoría<input name="category" list="catl" maxlength="40" value="'+esc(x.category||'')+'" placeholder="Membresías, Publicidad…"></label>'+dl('catl',cats)+xo.nc
+    +'<label class="fl full">Cliente (opcional)<select name="clientId"><option value="">Sin cliente</option>'+d.clients.map(c=>'<option value="'+esc(c.id)+'"'+(x.clientId===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label>')
+  +fsec('Cuenta y estado',xo.acct+'<label class="fl">Estado<select name="status">'+['Completado','Pendiente'].map(s=>'<option'+((x.status||'Completado')===s?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'+xo.code)
+  +fsec('Método de pago','<div class="full"><div class="seg4" role="group" aria-label="Método de pago">'+METHODS.map(m=>'<button type="button" class="'+(method===m?'on':'')+'" data-act="method" data-v="'+m+'">'+(m==='Transferencia'?'Transfer.':m)+'</button>').join('')+'</div></div>'
+    +'<div class="full" id="payWrap"'+(isPay?'':' hidden')+'>'+entPicker('entity',isPay?x.entity:'',{label:'Banco, billetera o comercio'})+'</div>'
+    +'<div class="credit-box full" id="credWrap"'+(isCred?'':' hidden')+'><div class="cb-h">'+ico('card')+'Crédito<span class="pill warn">Casilla de crédito</span></div>'
+      +entPicker('credEntity',isCred?x.entity:'',{credit:true,label:'Entidad del crédito',ph:'Escribe: Addi, Sistecrédito, Falabella…'})
+      +'<label class="fl">Número de cuotas<input name="installments" inputmode="numeric" maxlength="2" value="'+(x.installments||'')+'" placeholder="Ej. 6"></label></div>')
+  +'<section class="vw-sec fsec nohead">'+filesBox(kindDef)+'</section></div>'
   +'<div class="mf">'+(isNew?'<span></span>':'<button type="button" class="btn ghost danger" data-act="delTx" data-id="'+esc(x.id)+'">'+ico('trash')+'Eliminar</button>')+'<div class="flex">'+(isNew?'':'<button type="button" class="btn ghost" data-act="expRow" data-k="n" data-id="'+esc(x.id)+'">'+ico('download')+'Comprobante</button>')+(!isNew&&x.type==='ingreso'&&x.status==='Pendiente'?'<button type="button" class="btn dark" data-act="markPaid" data-id="'+esc(x.id)+'">'+ico('tick')+'Marcar cobrado</button>':'')+'<button class="btn pri" type="submit">Guardar</button></div></div></form>';
 }
 function goalForm(){
@@ -1316,7 +1318,7 @@ const mq=matchMedia('(prefers-color-scheme: light)');mq.addEventListener&&mq.add
 try{HIDE=localStorage.getItem('euko-hide')==='1'}catch(e){}
 try{localStorage.setItem('euko-probe','1');localStorage.removeItem('euko-probe')}catch(e){meta.noStorage=true}
 if(window.EUKOX_MODS){async function fileBlob(id){let b=null;try{b=await fget(id)}catch(e){}if(!b&&window.EUKOCloud&&cloudSession()){try{if(await EUKOCloud.fetchFile(id))b=await fget(id)}catch(e){}}return b}
-const I={delta,filesBox,setOwner:o=>{fOwner=o||'';draft=[]},flushDraft,dropFilesOf,clipHtml,fileBlob,viewFile,S,V,ACT,PANELS,VIEWS,ui,IC,ico,cop,copRaw,esc,uid,today,fdate,parse,addDays,addMonths,diffDays,pad,monthKey,mlong,mlabel,MESL,MES,DIASL,head,count,statusPill,donut,barChart,openOverlay,closeOverlay,toast,haptic,save,render,commit,snap,numOnly,group,kfmt,entPicker,logoHtml,ENT,entName,entById,dueInfo,pending,D,demoOn,navUI,buildNav,openPanel,refreshPanel,cname,drillA,xbtn,pnSec,pnK,pnEmpty,COLORS,hashColor,initials,resolveEnt,guardDemo,applyHide,closeQuick,get:{ov:()=>ov,curPanel:()=>curPanel,setDirty:()=>{ovDirty=true},navigate:v=>navigate(v)}};
+const I={fsec,fhero,delta,filesBox,setOwner:o=>{fOwner=o||'';draft=[]},flushDraft,dropFilesOf,clipHtml,fileBlob,viewFile,S,V,ACT,PANELS,VIEWS,ui,IC,ico,cop,copRaw,esc,uid,today,fdate,parse,addDays,addMonths,diffDays,pad,monthKey,mlong,mlabel,MESL,MES,DIASL,head,count,statusPill,donut,barChart,openOverlay,closeOverlay,toast,haptic,save,render,commit,snap,numOnly,group,kfmt,entPicker,logoHtml,ENT,entName,entById,dueInfo,pending,D,demoOn,navUI,buildNav,openPanel,refreshPanel,cname,drillA,xbtn,pnSec,pnK,pnEmpty,COLORS,hashColor,initials,resolveEnt,guardDemo,applyHide,closeQuick,get:{ov:()=>ov,curPanel:()=>curPanel,setDirty:()=>{ovDirty=true},navigate:v=>navigate(v)}};
   window.EUKOX_MODS.forEach(f=>{try{f(I)}catch(e){console.error('mod',e)}})}
 load();
 buildNav();applyHide();
