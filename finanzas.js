@@ -341,10 +341,12 @@
     E.txExtra = function (x) {
       var accs = F().acc.filter(function (a) { return a.scope === 'negocio'; }), sel = x.account || (accs[0] ? accs[0].id : '');
       var code = x.code || '';
-      return '<label class="fl">Código del movimiento<input name="code" maxlength="24" value="' + esc(code) + '" placeholder="Auto (' + (x.id ? 'sin código' : 'NEG-…') + ')" autocapitalize="characters"></label>'
-        + '<label class="fl">Bolsillo / cuenta del negocio<select name="account">' + accOptGroups(accs, sel, 'Cuentas del negocio') + (accs.length ? '' : '<option value="">Sin bolsillos</option>') + '</select></label>'
-        + '<label class="fl cc-inst"' + (isCard(accById(sel)) ? '' : ' hidden') + '>Cuotas (solo tarjeta)<input name="inst" type="number" min="1" max="60" inputmode="numeric" value="' + (x.id ? instOf(x.id) : 1) + '" placeholder="1"></label>'
-        + ncBlock('negocio');
+      return {
+        code: '<label class="fl">Código del movimiento<input name="code" maxlength="24" value="' + esc(code) + '" placeholder="Auto (' + (x.id ? 'sin código' : 'NEG-…') + ')" autocapitalize="characters"></label>',
+        acct: '<label class="fl full">Bolsillo / cuenta del negocio<select name="account">' + accOptGroups(accs, sel, 'Cuentas del negocio') + (accs.length ? '' : '<option value="">Sin bolsillos</option>') + '</select></label>'
+          + '<label class="fl full cc-inst"' + (isCard(accById(sel)) ? '' : ' hidden') + '>Cuotas de la compra con tarjeta<input name="inst" type="number" min="1" max="60" inputmode="numeric" value="' + (x.id ? instOf(x.id) : 1) + '" placeholder="1"></label>',
+        nc: ncBlock('negocio')
+      };
     };
     E.txSave = function (v, old, tid) {
       var code = normCode(v.code), used = usedCodes(tid);
@@ -365,19 +367,16 @@
       var accs = F().acc.filter(function (a) { return a.scope === 'personal'; }), selAcc = x.acc || (accs[0] ? accs[0].id : '');
       var code = x.code || ''; I.setOwner(x.id ? 'ptx:' + x.id : '');
       return '<div class="mh"><h2>' + (isNew ? 'Nuevo movimiento personal' : 'Editar movimiento personal') + '</h2>' + I.xbtn + '</div>'
-        + '<form data-form="ptx" data-id="' + esc(x.id || '') + '" autocomplete="off"><input type="hidden" name="type" value="' + type + '"><input type="hidden" name="cat" value="' + esc(x.cat || '') + '"><div class="fg">'
-        + '<div class="full seg2" role="group" aria-label="Tipo"><button type="button" class="' + (type === 'ingreso' ? 'on in' : '') + '" data-act="txType" data-v="ingreso">Ingreso</button><button type="button" class="' + (type === 'egreso' ? 'on out' : '') + '" data-act="txType" data-v="egreso">Gasto</button></div>'
-        + '<label class="fl">Monto (COP)<input name="amount" data-money required inputmode="numeric" value="' + (x.amount ? I.group(x.amount) : '') + '" placeholder="25.000"></label>'
-        + '<label class="fl">Fecha<input name="date" type="date" required value="' + (x.date || today()) + '"></label>'
-        + '<label class="fl full">Concepto<input name="concept" maxlength="120" value="' + esc(x.concept || '') + '" placeholder="Ej. Almuerzo, gasolina, Netflix…"></label>'
-        + '<div class="full"><div class="elbl">Categoría</div>' + catTiles(type, x.cat) + '</div>'
-        + ncBlock('personal')
-        + '<label class="fl">Cuenta / bolsillo<select name="acc">' + accOptGroups(accs, selAcc, 'Mis cuentas') + (accs.length ? '' : '<option value="">Crea un bolsillo primero</option>') + '</select></label>'
-        + '<label class="fl cc-inst"' + (isCard(accById(selAcc)) ? '' : ' hidden') + '>Cuotas (solo tarjeta)<input name="inst" type="number" min="1" max="60" inputmode="numeric" value="' + (x.inst || 1) + '" placeholder="1"></label>'
-        + '<label class="fl">Estado<select name="status">' + ['Completado', 'Pendiente'].map(function (s) { return '<option' + ((x.status || 'Completado') === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label>'
-        + '<label class="fl full">Código del apunte (editable)<input name="code" maxlength="24" value="' + esc(code) + '" placeholder="Auto: PER-0001" autocapitalize="characters"></label>'
-        + '<div class="full">' + I.filesBox(x.status === 'Pendiente' ? 'Pendiente por cobrar' : 'Comprobante de pago') + '</div>'
-        + '</div><div class="mf">' + (isNew ? '<span></span>' : '<button type="button" class="btn ghost danger" data-act="delPTx" data-id="' + esc(x.id) + '">' + ico('trash') + 'Eliminar</button>') + '<div class="flex">' + (isNew ? '' : '<button type="button" class="btn ghost" data-act="expRow" data-k="p" data-id="' + esc(x.id) + '">' + ico('download') + 'Comprobante</button>') + '<button class="btn pri" type="submit">Guardar</button></div></div></form>';
+        + '<form class="ef-form" data-form="ptx" data-id="' + esc(x.id || '') + '" autocomplete="off"><input type="hidden" name="type" value="' + type + '"><input type="hidden" name="cat" value="' + esc(x.cat || '') + '"><div class="ef">'
+        + I.fhero({ seg: '<button type="button" class="' + (type === 'ingreso' ? 'on in' : '') + '" data-act="txType" data-v="ingreso">Ingreso</button><button type="button" class="' + (type === 'egreso' ? 'on out' : '') + '" data-act="txType" data-v="egreso">Gasto</button>', amount: x.amount, date: x.date })
+        + I.fsec('Detalles', '<label class="fl full">Concepto<input name="concept" maxlength="120" value="' + esc(x.concept || '') + '" placeholder="Ej. Almuerzo, gasolina, Netflix…"></label>'
+          + '<div class="full"><div class="elbl">Categoría</div>' + catTiles(type, x.cat) + '</div>' + ncBlock('personal'))
+        + I.fsec('Cuenta y estado', '<label class="fl full">Cuenta / bolsillo<select name="acc">' + accOptGroups(accs, selAcc, 'Mis cuentas') + (accs.length ? '' : '<option value="">Crea un bolsillo primero</option>') + '</select></label>'
+          + '<label class="fl full cc-inst"' + (isCard(accById(selAcc)) ? '' : ' hidden') + '>Cuotas de la compra con tarjeta<input name="inst" type="number" min="1" max="60" inputmode="numeric" value="' + (x.inst || 1) + '" placeholder="1"></label>'
+          + '<label class="fl">Estado<select name="status">' + ['Completado', 'Pendiente'].map(function (s) { return '<option' + ((x.status || 'Completado') === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label>'
+          + '<label class="fl">Código del apunte<input name="code" maxlength="24" value="' + esc(code) + '" placeholder="Auto: PER-0001" autocapitalize="characters"></label>')
+        + '<section class="vw-sec fsec nohead">' + I.filesBox(x.status === 'Pendiente' ? 'Pendiente por cobrar' : 'Comprobante de pago') + '</section></div>'
+        + '<div class="mf">' + (isNew ? '<span></span>' : '<button type="button" class="btn ghost danger" data-act="delPTx" data-id="' + esc(x.id) + '">' + ico('trash') + 'Eliminar</button>') + '<div class="flex">' + (isNew ? '' : '<button type="button" class="btn ghost" data-act="expRow" data-k="p" data-id="' + esc(x.id) + '">' + ico('download') + 'Comprobante</button>') + '<button class="btn pri" type="submit">Guardar</button></div></div></form>';
     }
     function xferForm(x) {
       var isNew = !x.id, accs = F().acc;
@@ -386,36 +385,34 @@
       }
       var from = x.from || (defNeg() ? defNeg().id : (accs[0] ? accs[0].id : '')), to0 = accs.filter(function (a) { return a.scope === 'personal' && !isCard(a); })[0], to = x.to || (to0 || accs[0] || {}).id;
       return '<div class="mh"><h2>' + (isNew ? 'Transferencia interna' : 'Editar transferencia') + '</h2>' + I.xbtn + '</div>'
-        + '<form data-form="xfer" data-id="' + esc(x.id || '') + '" autocomplete="off"><div class="fg">'
-        + '<p class="full pn-line" style="margin:0">Mueve dinero entre tus bolsillos sin contarlo como ingreso ni gasto. Si es tu sueldo, marca «Sueldo / retiro del negocio».</p>'
-        + '<label class="fl">Desde<select name="from">' + opts(from, true) + '</select></label><label class="fl">Hacia<select name="to">' + opts(to) + '</select></label>'
-        + '<label class="fl">Monto (COP)<input name="amount" data-money required inputmode="numeric" value="' + (x.amount ? I.group(x.amount) : '') + '" placeholder="1.500.000"></label>'
-        + '<label class="fl">Fecha<input name="date" type="date" required value="' + (x.date || today()) + '"></label>'
-        + '<label class="fl full">Tipo<select name="kind"><option value=""' + (x.kind ? '' : ' selected') + '>Transferencia entre bolsillos</option><option value="sueldo"' + (x.kind === 'sueldo' ? ' selected' : '') + '>Sueldo / retiro del negocio</option></select></label>'
-        + '<label class="fl full">Nota<input name="note" maxlength="120" value="' + esc(x.note || '') + '" placeholder="Ej. Sueldo de noviembre"></label>'
-        + '<label class="fl full">Código del apunte (editable)<input name="code" maxlength="24" value="' + esc(x.code || '') + '" placeholder="Auto: TRF-0001" autocapitalize="characters"></label>'
+        + '<form class="ef-form" data-form="xfer" data-id="' + esc(x.id || '') + '" autocomplete="off"><div class="ef">'
+        + I.fhero({ cap: 'Monto a transferir', amount: x.amount, date: x.date })
+        + I.fsec('De dónde a dónde', '<p class="full pn-line" style="margin:0">Mueve dinero entre tus bolsillos o abona a una tarjeta sin contarlo como ingreso ni gasto.</p>'
+          + '<label class="fl">Desde<select name="from">' + opts(from, true) + '</select></label><label class="fl">Hacia<select name="to">' + opts(to) + '</select></label>')
+        + I.fsec('Detalles', '<label class="fl full">Tipo<select name="kind"><option value=""' + (x.kind ? '' : ' selected') + '>Transferencia entre bolsillos</option><option value="sueldo"' + (x.kind === 'sueldo' ? ' selected' : '') + '>Sueldo / retiro del negocio</option></select></label>'
+          + '<label class="fl full">Nota<input name="note" maxlength="120" value="' + esc(x.note || '') + '" placeholder="Ej. Sueldo de noviembre"></label>'
+          + '<label class="fl full">Código del apunte<input name="code" maxlength="24" value="' + esc(x.code || '') + '" placeholder="Auto: TRF-0001" autocapitalize="characters"></label>')
         + '</div><div class="mf">' + (isNew ? '<span></span>' : '<button type="button" class="btn ghost danger" data-act="delXfer" data-id="' + esc(x.id) + '">' + ico('trash') + 'Eliminar</button>') + '<div class="flex"><button class="btn pri" type="submit">Guardar</button></div></div></form>';
     }
     function accForm(a) {
-      var isNew = !a.id, cc = a.kind === 'credito';
+      var isNew = !a.id, cc = a.kind === 'credito', fs = I.fsec;
       var pays = F().acc.filter(function (x) { return !isCard(x) && x.id !== a.id; });
-      function dayIn(n, l, v, ph) { return '<label class="fl cc-on">' + l + '<input name="' + n + '" type="number" min="1" max="31" inputmode="numeric" value="' + (v || '') + '" placeholder="' + ph + '"></label>'; }
+      function dayIn(n, l, v, ph) { return '<label class="fl">' + l + '<input name="' + n + '" type="number" min="1" max="31" inputmode="numeric" value="' + (v || '') + '" placeholder="' + ph + '"></label>'; }
       return '<div class="mh"><h2>' + (isNew ? 'Nueva cuenta, banco o tarjeta' : (cc ? 'Editar tarjeta de crédito' : 'Editar cuenta')) + '</h2>' + I.xbtn + '</div>'
-        + '<form data-form="acc" data-id="' + esc(a.id || '') + '" class="' + (cc ? 'cc-mode' : '') + '" autocomplete="off"><input type="hidden" name="kind" value="' + (cc ? 'credito' : 'cuenta') + '"><div class="fg">'
-        + '<div class="full seg2" role="group" aria-label="Tipo de cuenta"><button type="button" class="' + (cc ? '' : 'on') + '" data-act="accKind" data-v="cuenta">Cuenta o bolsillo</button><button type="button" class="' + (cc ? 'on' : '') + '" data-act="accKind" data-v="credito">Tarjeta de crédito</button></div>'
-        + '<div class="full">' + I.entPicker('ent', a.ent || '', { label: 'Banco o billetera: elígelo o escribe uno nuevo' }) + '</div>'
-        + '<label class="fl full">Nombre (opcional)<input name="name" maxlength="40" value="' + esc(a.name || '') + '" placeholder="Si lo dejas vacío uso el nombre del banco"></label>'
-        + '<label class="fl">Pertenece a<select name="scope"><option value="personal"' + (a.scope !== 'negocio' ? ' selected' : '') + '>Personal</option><option value="negocio"' + (a.scope === 'negocio' ? ' selected' : '') + '>Negocio</option></select></label>'
-        + '<label class="fl cc-off">Saldo inicial (COP)<input name="open" data-money inputmode="numeric" value="' + (a.open && !cc ? I.group(Math.abs(a.open)) : '') + '" placeholder="0"></label>'
-        + '<label class="fl cc-on">Cupo total (COP)<input name="limit" data-money inputmode="numeric" value="' + (a.limit ? I.group(a.limit) : '') + '" placeholder="5.000.000"></label>'
-        + '<label class="fl cc-on">Deuda actual (COP)<input name="debt" data-money inputmode="numeric" value="' + (cc && a.open ? I.group(Math.abs(a.open)) : '') + '" placeholder="0"></label>'
-        + dayIn('cut', 'Día de corte (1-31)', a.cut, 'Ej. 15') + dayIn('due', 'Día límite de pago (después del corte)', a.due, 'Ej. 5')
-        + '<p class="hint full cc-on" id="ccprev">El día límite de pago siempre cae después del corte. Ej.: corte el 15 y límite el 5 → pagas el 5 del mes siguiente.</p>'
-        + '<label class="fl cc-on">Cuota de manejo mensual (COP)<input name="fee" data-money inputmode="numeric" value="' + (a.fee ? I.group(a.fee) : '') + '" placeholder="0 si no tiene"></label>'
-        + dayIn('feeDay', 'Día en que se cobra la cuota', a.feeDay, 'Ej. 5')
-        + '<label class="fl full cc-on">Bolsillo con el que pagas la tarjeta<select name="pay"><option value="">Elegir al abonar</option>' + pays.map(function (x) { return '<option value="' + esc(x.id) + '"' + (a.pay === x.id ? ' selected' : '') + '>' + esc(x.name) + (x.scope === 'negocio' ? ' (negocio)' : '') + '</option>'; }).join('') + '</select></label>'
-        + '<label class="fl">Código (editable)<input name="code" maxlength="8" value="' + esc(a.code || '') + '" placeholder="Auto" autocapitalize="characters"></label>'
-        + '<div class="full"><div class="elbl">Ícono (si no usas el logo de un banco)</div>' + accEmoji(a.ic) + '</div>'
+        + '<form class="ef-form' + (cc ? ' cc-mode' : '') + '" data-form="acc" data-id="' + esc(a.id || '') + '" autocomplete="off"><input type="hidden" name="kind" value="' + (cc ? 'credito' : 'cuenta') + '"><div class="ef">'
+        + '<div class="ef-hero ef-kind"><div class="ef-cap">¿Qué vas a crear?</div><div class="seg2" role="group" aria-label="Tipo de cuenta"><button type="button" class="' + (cc ? '' : 'on') + '" data-act="accKind" data-v="cuenta">Cuenta o bolsillo</button><button type="button" class="' + (cc ? 'on' : '') + '" data-act="accKind" data-v="credito">Tarjeta de crédito</button></div></div>'
+        + fs('Banco y nombre', '<div class="full">' + I.entPicker('ent', a.ent || '', { label: 'Banco o billetera: elígelo o escribe uno nuevo' }) + '</div>'
+          + '<label class="fl full">Nombre (opcional)<input name="name" maxlength="40" value="' + esc(a.name || '') + '" placeholder="Opcional: uso el nombre del banco"></label>'
+          + '<label class="fl">Pertenece a<select name="scope"><option value="personal"' + (a.scope !== 'negocio' ? ' selected' : '') + '>Personal</option><option value="negocio"' + (a.scope === 'negocio' ? ' selected' : '') + '>Negocio</option></select></label>'
+          + '<label class="fl">Código<input name="code" maxlength="8" value="' + esc(a.code || '') + '" placeholder="Auto" autocapitalize="characters"></label>')
+        + fs('Saldo', '<label class="fl full">Saldo inicial (COP)<input name="open" data-money inputmode="numeric" value="' + (a.open && !cc ? I.group(Math.abs(a.open)) : '') + '" placeholder="0"></label>', 'cc-off')
+        + fs('Cupo y deuda', '<label class="fl">Cupo total (COP)<input name="limit" data-money inputmode="numeric" value="' + (a.limit ? I.group(a.limit) : '') + '" placeholder="5.000.000"></label>'
+          + '<label class="fl">Deuda actual (COP)<input name="debt" data-money inputmode="numeric" value="' + (cc && a.open ? I.group(Math.abs(a.open)) : '') + '" placeholder="0"></label>', 'cc-on')
+        + fs('Fechas del extracto', dayIn('cut', 'Día de corte (1-31)', a.cut, 'Ej. 15') + dayIn('due', 'Día límite de pago (1-31)', a.due, 'Ej. 5')
+          + '<p class="hint full" id="ccprev">Lo que compres hasta el corte se paga el día límite siguiente. Ej.: corte el 15 y límite el 5: una compra del 8 se paga el 5 del mes siguiente; una del 17, el 5 del mes que sigue a ese.</p>', 'cc-on')
+        + fs('Cuota de manejo y pago', '<label class="fl">Cuota de manejo mensual (COP)<input name="fee" data-money inputmode="numeric" value="' + (a.fee ? I.group(a.fee) : '') + '" placeholder="0 si no tiene"></label>' + dayIn('feeDay', 'Día en que se cobra la cuota', a.feeDay, 'Ej. 5')
+          + '<label class="fl full">Bolsillo con el que pagas la tarjeta<select name="pay"><option value="">Elegir al abonar</option>' + pays.map(function (x) { return '<option value="' + esc(x.id) + '"' + (a.pay === x.id ? ' selected' : '') + '>' + esc(x.name) + (x.scope === 'negocio' ? ' (negocio)' : '') + '</option>'; }).join('') + '</select></label>', 'cc-on')
+        + fs('Ícono', '<div class="full"><div class="elbl">Si no usas el logo de un banco</div>' + accEmoji(a.ic) + '</div>')
         + '</div><div class="mf">' + (isNew ? '<span></span>' : '<button type="button" class="btn ghost danger" data-act="delAcc" data-id="' + esc(a.id) + '">' + ico('trash') + 'Eliminar</button>') + '<div class="flex"><button class="btn pri" type="submit">Guardar</button></div></div></form>';
     }
     function accEmoji(sel) {
@@ -742,17 +739,42 @@
       S.transactions.forEach(function (x) { if (x.account === id && x.type === 'egreso' && done(x)) l.push({ a: x.amount, d: x.date, n: instOf(x.id) }); });
       return l;
     }
+    /* Motor de extractos: cada compra cae en el primer corte >= su fecha y se paga el día límite
+       posterior a ese corte. Las cuotas se reparten corte a corte. Los abonos pagan lo más antiguo primero. */
     function cardInfo(id, bal) {
-      var a = accById(id), b = bal || balances()[id], c = { acc: a, debt: 0, limit: 0, avail: 0, util: 0, deferred: 0, exig: 0, min: 0, rec: 0, recPct: 0, cuotas: 0 };
+      var a = accById(id), b = bal || balances()[id], t = today();
+      var c = { acc: a, debt: 0, limit: 0, avail: 0, util: 0, exig: 0, over: 0, unb: 0, min: 0, rec: 0, recPct: 0, stm: [], first: null, nextUnb: null, deferred: 0, cuotas: 0 };
       if (!a || !b) return c;
-      var cur = curMK(), debt = Math.max(0, -b.bal), lim = a.limit || 0, def = 0, cu = 0;
+      var lim = a.limit || 0, B = {}, i, k;
+      function bk(cut, due) { var key = cut + '|' + due; return B[key] || (B[key] = { cut: cut, due: due, tot: 0, inst: 0 }); }
+      function dueOf(cut) { return a.due ? afterDay(cut, a.due) : ''; }
+      function cutAfter(cut, ref) { return a.cut ? afterDay(cut, a.cut) : I.addMonths(cut, 1); }
       cardPurch(id).forEach(function (p) {
-        if (p.n > 1) { var el = Math.max(0, mDiff(cur, mkOf(p.d))), billed = Math.min(p.n, el + 1); def += p.a * (p.n - billed) / p.n; if (el < p.n) cu += p.a / p.n; }
+        var n = Math.max(1, p.n || 1), base = a.cut ? nextOcc(a.cut, p.d) : p.d, per = Math.floor(p.a / n), cut = base;
+        for (k = 0; k < n; k++) {
+          var amt = per + (k === 0 ? p.a - per * n : 0), bb = bk(cut, dueOf(cut)); bb.tot += amt; if (n > 1) bb.inst += amt;
+          cut = cutAfter(cut);
+        }
       });
-      def = Math.min(def, debt); var ex = Math.max(0, debt - def); cu = Math.min(cu, ex);
-      var mn = Math.min(ex, Math.round(cu + 0.05 * Math.max(0, ex - cu))), rec = 0;
-      if (ex > 0) { rec = Math.max(mn, Math.round(ex * .5), debt - Math.round(lim * .3)); rec = Math.min(ex, Math.ceil(rec / 1000) * 1000); }
-      c.debt = debt; c.limit = lim; c.avail = lim ? Math.max(0, lim - debt) : 0; c.util = lim ? Math.round(debt / lim * 100) : 0; c.deferred = def; c.exig = ex; c.min = mn; c.rec = rec; c.recPct = debt ? Math.round(rec / debt * 100) : 0; c.cuotas = cu;
+      if (b.open < 0) bk('0000-01-01', a.due ? nextOcc(a.due) : '').tot += -b.open;
+      var pay = 0;
+      F().xf.forEach(function (x) { if (x.to === id) pay += x.amount; if (x.from === id) pay -= x.amount; });
+      F().ptx.forEach(function (x) { if (x.acc === id && x.type === 'ingreso' && done(x)) pay += x.amount; });
+      S.transactions.forEach(function (x) { if (x.account === id && x.type === 'ingreso' && done(x)) pay += x.amount; });
+      var list = Object.keys(B).map(function (q) { return B[q]; }).sort(function (x, y) { return (x.due || '9999').localeCompare(y.due || '9999') || x.cut.localeCompare(y.cut); });
+      var debt = 0, ex = 0, ov = 0, unb = 0, instB = 0;
+      list.forEach(function (s2) {
+        var take = Math.min(Math.max(0, pay), s2.tot); pay -= take; s2.amt = s2.tot - take; s2.instAmt = Math.min(s2.inst, s2.amt); s2.billed = s2.cut <= t; s2.over = s2.billed && !!s2.due && s2.due < t;
+        if (s2.amt <= 0) return; debt += s2.amt; c.stm.push(s2);
+        if (s2.billed) { ex += s2.amt; instB += s2.instAmt; if (s2.over) ov += s2.amt; if (!c.first) c.first = s2; } else { unb += s2.amt; if (!c.nextUnb) c.nextUnb = s2; }
+      });
+      c.debt = debt; c.limit = lim; c.avail = lim ? Math.max(0, lim - debt) : 0; c.util = lim ? Math.round(debt / lim * 100) : 0;
+      c.exig = ex; c.over = ov; c.unb = unb; c.deferred = unb; c.cuotas = instB;
+      c.min = ex ? Math.min(ex, Math.round(instB + 0.05 * Math.max(0, ex - instB))) : 0;
+      function recFor(amount) { if (amount <= 0) return 0; var r = Math.max(c.min, Math.round(amount * .5), debt - Math.round(lim * .3)); return Math.min(amount, Math.ceil(r / 1000) * 1000); }
+      c.rec = ex > 0 ? recFor(ex) : (c.nextUnb ? recFor(c.nextUnb.amt) : 0);
+      c.recPct = debt ? Math.round(c.rec / debt * 100) : 0;
+      c.state = !debt ? 'zero' : ov > 0 ? 'mora' : ex > 0 ? 'pagar' : 'alDia';
       return c;
     }
     function cardCheck(id, amt, back) {
@@ -765,25 +787,30 @@
     var CCK = 'euko-ccok';
     function ccOkSet() { try { return JSON.parse(localStorage.getItem(CCK) || '{}') || {}; } catch (e) { return {}; } }
     ACT.ccOk = function (el) { var s = ccOkSet(), k = el.dataset.k; if (k) { s[k] = 1; try { localStorage.setItem(CCK, JSON.stringify(s)); } catch (e) {} } badges(); I.refreshPanel(); };
+    function nextDueDate(a) { /* próximo límite de pago futuro, aunque no haya nada por pagar */
+      if (!a.due) return ''; if (!a.cut) return nextOcc(a.due);
+      var d = afterDay(prevOcc(a.cut), a.due); return d >= today() ? d : afterDay(nextOcc(a.cut), a.due);
+    }
     function cardInbox(scope, push) {
       var dis = ccOkSet();
       F().acc.forEach(function (a) {
         if (!isCard(a) || (scope !== 'all' && scope !== a.scope)) return;
-        var c = cardInfo(a.id), d, cd;
-        if (a.due) {
-          d = cardDue(a);
-          if (c.exig > 0) push({ key: 'cc' + a.id + d, date: addD(d, -5), show: d, rem: 1, dir: 'pagar', scope: a.scope, title: 'Pago de tarjeta ' + a.name, sub: 'Límite de pago ' + (dleft(d) === 0 ? 'hoy' : 'en ' + dleft(d) + ' d') + ' · mínimo ' + copRaw(c.min) + ' · total ' + copRaw(c.exig), amt: c.exig, ic: 'card', act: 'editAcc', id: a.id, btn: ['ccAbonar', 'Abonar', 'exig'] });
-          else if (!dis[a.id + d]) push({ key: 'ccz' + a.id + d, date: addD(d, -5), show: d, rem: 1, dir: 'tarea', scope: a.scope, title: '¡Estás a paz y salvo con ' + a.name + '!', sub: 'No tienes deuda por pagar antes del ' + fdate(d), amt: 0, ic: 'tick', act: 'editAcc', id: a.id, btn: ['ccOk', 'Entendido', a.id + d] });
+        var c = cardInfo(a.id), f = c.first, d, cd;
+        if (f && f.due) {
+          push({ key: 'cc' + a.id + f.due, date: f.over ? f.due : addD(f.due, -5), show: f.due, rem: f.over ? 0 : 1, dir: 'pagar', scope: a.scope, title: (f.over ? 'Pago vencido de ' : 'Pago de tarjeta ') + a.name, sub: (f.over ? 'Venció hace ' + (-dleft(f.due)) + ' d' : (dleft(f.due) === 0 ? 'Límite de pago hoy' : 'Límite de pago en ' + dleft(f.due) + ' d')) + ' · mínimo ' + copRaw(Math.min(c.min, f.amt)) + ' · extracto ' + copRaw(f.amt), amt: f.amt, ic: 'card', act: 'editAcc', id: a.id, btn: ['ccAbonar', 'Abonar', 'exig'] });
+        } else {
+          d = nextDueDate(a);
+          if (d && !dis[a.id + d]) push({ key: 'ccz' + a.id + d, date: addD(d, -5), show: d, rem: 1, dir: 'tarea', scope: a.scope, title: c.debt ? 'Estás al día con ' + a.name : '¡Paz y salvo con ' + a.name + '!', sub: c.debt ? 'Nada por pagar el ' + fdate(d) + (c.nextUnb ? ' · por facturar ' + copRaw(c.unb) + ' (se paga el ' + fdate(c.nextUnb.due) + ')' : '') : 'No debes nada. Cupo disponible ' + copRaw(c.avail), amt: 0, ic: 'tick', act: 'editAcc', id: a.id, btn: ['ccOk', 'Entendido', a.id + d] });
         }
         if (a.cut && c.debt > 0) {
           cd = nextOcc(a.cut);
-          push({ key: 'ccc' + a.id + cd, date: addD(cd, -5), show: cd, rem: 1, dir: 'pagar', scope: a.scope, title: 'Corte de ' + a.name + (dleft(cd) === 0 ? ' hoy' : ' en ' + dleft(cd) + ' d'), sub: 'Abona ' + copRaw(c.rec || c.debt) + ' (' + (c.rec ? c.recPct : 100) + '% de lo que debes) para llegar al corte con buen manejo', amt: c.rec || c.debt, ic: 'card', act: 'editAcc', id: a.id, btn: ['ccAbonar', 'Abonar', 'rec'] });
+          push({ key: 'ccc' + a.id + cd, date: addD(cd, -5), show: cd, rem: 1, dir: 'pagar', scope: a.scope, title: 'Corte de ' + a.name + (dleft(cd) === 0 ? ' hoy' : ' en ' + dleft(cd) + ' d'), sub: 'Abona ' + copRaw(c.rec) + ' (' + c.recPct + '% de lo que debes) para llegar al corte con buen manejo', amt: c.rec, ic: 'card', act: 'editAcc', id: a.id, btn: ['ccAbonar', 'Abonar', 'rec'] });
         }
       });
     }
     ACT.ccAbonar = function (el) {
       var a = accById(el.dataset.id); if (!a) return; var c = cardInfo(a.id);
-      var amt = el.dataset.v === 'rec' ? (c.rec || c.debt) : el.dataset.v === 'min' ? c.min : el.dataset.v === 'tot' ? c.debt : (c.exig || c.debt);
+      var amt = el.dataset.v === 'rec' ? (c.rec || c.debt) : el.dataset.v === 'min' ? (c.min || c.debt) : el.dataset.v === 'tot' ? c.debt : (c.first ? c.first.amt : (c.exig || c.debt));
       var from = a.pay && accById(a.pay) && !isCard(accById(a.pay)) ? a.pay : (F().acc.filter(function (x) { return !isCard(x) && x.scope === a.scope; })[0] || {}).id;
       I.closeQuick();
       I.openOverlay(xferForm({ from: from, to: a.id, amount: amt, note: 'Abono a tarjeta ' + a.name }));
@@ -829,15 +856,22 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(postFees, 800); });
     setTimeout(postFees, 1400); setInterval(postFees, 30 * 60 * 1000);
 
+    function dueLine(c) {
+      var fi = c.first, a = c.acc;
+      if (fi) return '<b class="' + (fi.over ? 'bad' : '') + '">' + (fi.over ? 'Pago vencido: ' : 'Pagar ') + copRaw(fi.amt) + '</b>' + (fi.due ? (fi.over ? ' · venció el ' : ' antes del ') + fdate(fi.due) + (fi.over ? '' : ' · en ' + dleft(fi.due) + ' d') : '');
+      if (!c.debt) return '<b class="good">✅ Paz y salvo</b> · no debes nada';
+      return '<b class="good">Al día</b> · nada por pagar ahora';
+    }
     function cardHtml(c, d, cls) {
-      var a = c.acc, nd = cardDue(a), nc = a.cut ? nextOcc(a.cut) : '', pc = c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good';
+      var a = c.acc, nc = a.cut ? nextOcc(a.cut) : '', pc = c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good';
       return '<article class="card sg ' + (cls || 's6') + ' rev fx-cc" style="--d:' + (d || 1) + '">'
-        + '<div class="fx-cc-top">' + lead(a, 44) + '<div class="grow"><b>' + esc(a.name) + '</b><small>Tarjeta de crédito · ' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><button class="iconbtn sm" data-act="editAcc" data-id="' + esc(a.id) + '" aria-label="Editar ' + esc(a.name) + '" data-tip="Editar tarjeta">' + ico('edit') + '</button></div>'
+        + '<div class="fx-cc-top">' + lead(a, 44) + '<div class="grow"><b>' + esc(a.name) + '</b><small>Tarjeta de crédito · ' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><button class="iconbtn sm" data-act="editAcc" data-id="' + esc(a.id) + '" aria-label="Ver ' + esc(a.name) + '" data-tip="Ver tarjeta">' + ico('eye') + '</button></div>'
         + '<div class="fx-cc-av"><span class="lbl">Cupo disponible</span><b class="num">' + cop(a.limit ? c.avail : 0) + '</b><small>' + (a.limit ? 'de ' + copRaw(a.limit) + ' · usado ' + c.util + '%' : 'Sin cupo definido') + '</small></div>'
         + (a.limit ? bar(c.util, pc) : '')
-        + '<div class="fx-cc-g"><div><span>Deuda total</span><b class="num ' + (c.debt ? 'out' : '') + '">' + cop(c.debt) + '</b></div><div><span>Mínimo</span><b class="num">' + cop(c.min) + '</b></div><div><span>Pago recomendado</span><b class="num in">' + cop(c.rec) + '</b></div></div>'
-        + '<div class="fx-cc-dt"><span>' + ico('clock') + (nc ? 'Corte ' + fdate(nc) + ' · en ' + dleft(nc) + ' d' : 'Sin fecha de corte') + '</span><span>' + ico('clock') + (nd ? 'Pagar antes del ' + fdate(nd) + ' · en ' + dleft(nd) + ' d' : 'Sin límite de pago') + '</span></div>'
-        + (c.debt ? '<p class="fx-cc-n">' + (c.exig > 0 ? 'Paga ' + copRaw(c.rec) + ' (' + c.recPct + '% de tu deuda) para verte responsable ante el banco; pagando ' + copRaw(c.exig) + ' evitas intereses.' : 'Solo te quedan cuotas por facturar. No tienes nada exigible ahora.') + (c.deferred ? ' ' + copRaw(c.deferred) + ' están diferidos en cuotas.' : '') + '</p>' : '<p class="fx-cc-n">✅ Estás a paz y salvo.</p>')
+        + '<div class="fx-cc-g"><div><span>Deuda total</span><b class="num ' + (c.debt ? 'out' : '') + '">' + cop(c.debt) + '</b></div><div><span>Pagar ahora</span><b class="num ' + (c.over ? 'out' : '') + '">' + cop(c.exig) + '</b></div><div><span>Por facturar</span><b class="num">' + cop(c.unb) + '</b></div></div>'
+        + '<p class="fx-cc-n fx-cc-due">' + dueLine(c) + '</p>'
+        + '<div class="fx-cc-dt"><span>' + ico('clock') + (nc ? 'Próximo corte ' + fdate(nc) + ' · en ' + dleft(nc) + ' d' : 'Sin fecha de corte') + '</span>' + (c.nextUnb && c.nextUnb.due ? '<span>' + ico('clock') + 'Lo por facturar se paga el ' + fdate(c.nextUnb.due) + '</span>' : '') + '</div>'
+        + (c.debt && c.rec ? '<p class="fx-cc-n">Pago justo recomendado: ' + copRaw(c.rec) + ' (' + c.recPct + '% de tu deuda) para verte responsable ante el banco.</p>' : '')
         + '<div class="fx-cc-b"><button class="btn sm pri" data-act="ccAbonar" data-id="' + esc(a.id) + '" data-v="rec">' + ico('transfer') + 'Abonar</button><button class="btn sm ghost" data-act="ccSpend" data-id="' + esc(a.id) + '">' + ico('out') + 'Gastar</button>' + (c.debt ? '<button class="btn sm ghost" data-act="ccAbonar" data-id="' + esc(a.id) + '" data-v="tot">Pagar todo</button>' : '') + '</div></article>';
     }
     function cardsSection(scope, d) {
@@ -1000,19 +1034,25 @@
         + vwFoot('', '<button type="button" class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button><button type="button" class="btn pri" data-act="doEditAcc" data-id="' + esc(a.id) + '">' + ico('edit') + 'Editar</button>'));
     };
     function vwCard(a, b, list) {
-      var c = cardInfo(a.id, b), nd = cardDue(a), nc = a.cut ? nextOcc(a.cut) : '', pc = c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good', cur = curMK();
+      var c = cardInfo(a.id, b), nc = a.cut ? nextOcc(a.cut) : '', pc = c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good', cur = curMK();
       var ins = [];
       F().ptx.forEach(function (x) { if (x.acc === a.id && x.type === 'egreso' && done(x) && (x.inst || 1) > 1) ins.push({ t: x.concept || 'Compra', a: x.amount, d: x.date, n: x.inst }); });
       S.transactions.forEach(function (x) { if (x.account === a.id && x.type === 'egreso' && done(x) && instOf(x.id) > 1) ins.push({ t: x.concept || x.category, a: x.amount, d: x.date, n: instOf(x.id) }); });
-      ins = ins.map(function (p) { var el = Math.max(0, mDiff(cur, mkOf(p.d))), k = Math.min(p.n, el + 1); return { t: p.t, a: p.a, n: p.n, k: k, m: Math.round(p.a / p.n), left: p.a * (p.n - k) / p.n }; }).filter(function (p) { return p.k < p.n || true; });
-      var insHtml = ins.length ? '<div class="vw-ins">' + ins.map(function (p) { return '<div class="vw-in"><div class="flex sb"><b>' + esc(p.t) + '</b><span class="num">' + copRaw(p.m) + '/mes</span></div>' + bar(Math.round(p.k / p.n * 100), 'good') + '<small>Cuota ' + p.k + ' de ' + p.n + ' · total ' + copRaw(p.a) + (p.left ? ' · faltan ' + copRaw(Math.round(p.left)) + ' por facturar' : ' · completada') + '</small></div>'; }).join('') + '</div>' : '';
+      ins = ins.map(function (p) { var k = 0, cut = a.cut ? nextOcc(a.cut, p.d) : p.d; while (k < p.n && cut <= today()) { k++; cut = a.cut ? afterDay(cut, a.cut) : I.addMonths(cut, 1); } return { t: p.t, a: p.a, n: p.n, k: k, m: Math.round(p.a / p.n), left: p.a * (p.n - k) / p.n }; });
+      var insHtml = ins.length ? '<div class="vw-ins">' + ins.map(function (p) { return '<div class="vw-in"><div class="flex sb"><b>' + esc(p.t) + '</b><span class="num">' + copRaw(p.m) + '/mes</span></div>' + bar(Math.round(p.k / p.n * 100), 'good') + '<small>' + p.k + ' de ' + p.n + ' cuotas facturadas · total ' + copRaw(p.a) + (p.left ? ' · faltan ' + copRaw(Math.round(p.left)) + ' por facturar' : ' · completada') + '</small></div>'; }).join('') + '</div>' : '';
+      var stm = c.stm.length ? '<div class="vw-stm">' + c.stm.map(function (s2) {
+        var st = s2.over ? '<span class="pill bad">Vencido</span>' : s2.billed ? '<span class="pill warn">Pagar antes del ' + fdate(s2.due) + '</span>' : '<span class="pill off">Se factura el ' + fdate(s2.cut) + '</span>';
+        return '<div class="vw-sm"><div class="grow"><b>' + (s2.cut < '1000' ? 'Saldo inicial' : 'Corte del ' + fdate(s2.cut)) + '</b><small>' + (s2.due ? 'Límite de pago ' + fdate(s2.due) : 'Sin límite definido') + '</small></div>' + st + '<b class="num">' + cop(s2.amt) + '</b></div>';
+      }).join('') + '</div>' : '<p class="vw-none">' + ico('tick') + 'No hay extractos pendientes.</p>';
       var pay = a.pay && accById(a.pay) ? accChip(accById(a.pay)) : '';
+      var estado = c.state === 'zero' ? '<div class="vw-state ok">✅ Paz y salvo · no debes nada</div>' : c.state === 'mora' ? '<div class="vw-state bad">⚠️ Tienes ' + copRaw(c.over) + ' vencidos. Abónalos cuanto antes.</div>' : c.state === 'pagar' ? '<div class="vw-state warn">Debes pagar ' + copRaw(c.first.amt) + (c.first.due ? ' antes del ' + fdate(c.first.due) + ' (en ' + dleft(c.first.due) + ' d)' : '') + '</div>' : '<div class="vw-state ok">Al día · nada por pagar ahora, solo lo que está por facturar</div>';
       vwOpen(vwHead('Tarjeta de crédito')
         + '<div class="vw-face cc"><div class="vw-face-t">' + lead(a, 48) + '<div class="grow"><b>' + esc(a.name) + '</b><small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><span class="vw-chip">' + ico('card') + '</span></div>'
         + '<small class="lbl">Cupo disponible</small><div class="vw-amt num">' + cop(a.limit ? c.avail : 0) + '</div>' + (a.limit ? bar(c.util, pc) + '<div class="flex sb"><small>Usado ' + c.util + '%</small><small>Cupo ' + copRaw(a.limit) + '</small></div>' : '<small>Sin cupo definido</small>') + '</div>'
-        + '<div class="vw-kp"><div><span>Deuda total</span><b class="num out">' + cop(c.debt) + '</b></div><div><span>Pago mínimo</span><b class="num">' + cop(c.min) + '</b></div><div><span>Recomendado</span><b class="num in">' + cop(c.rec) + '</b></div></div>'
-        + vwSec('Fechas y condiciones', '<div class="vw-g">' + vwRow('Próximo corte', nc ? fdate(nc) + ' · en ' + dleft(nc) + ' d' : '') + vwRow('Pagar antes del', nd ? fdate(nd) + ' · en ' + dleft(nd) + ' d' : '') + vwRow('Pago del próximo corte', nc && a.due ? fdate(afterDay(nc, a.due)) : '') + vwRow('Exigible hoy', copRaw(c.exig)) + vwRow('Diferido en cuotas', c.deferred ? copRaw(c.deferred) : '') + vwRow('Cuota de manejo', a.fee ? copRaw(a.fee) + ' · día ' + a.feeDay : 'Sin cuota') + vwRow('Se paga desde', pay, 1) + '</div>'
-          + (c.debt ? '<p class="fx-cc-n">' + (c.exig > 0 ? 'Abona ' + copRaw(c.rec) + ' (' + c.recPct + '% de tu deuda) para verte responsable ante el banco; con ' + copRaw(c.exig) + ' evitas intereses.' : 'No tienes nada exigible ahora.') + '</p>' : '<p class="fx-cc-n">✅ Estás a paz y salvo.</p>'))
+        + estado
+        + '<div class="vw-kp"><div><span>Deuda total</span><b class="num out">' + cop(c.debt) + '</b></div><div><span>Pagar ahora</span><b class="num">' + cop(c.exig) + '</b></div><div><span>Por facturar</span><b class="num">' + cop(c.unb) + '</b></div></div>'
+        + vwSec('Extractos pendientes', stm)
+        + vwSec('Fechas y condiciones', '<div class="vw-g">' + vwRow('Próximo corte', nc ? fdate(nc) + ' · en ' + dleft(nc) + ' d' : '') + vwRow('Pago mínimo', c.min ? copRaw(c.min) : '') + vwRow('Pago justo recomendado', c.rec ? copRaw(c.rec) + ' (' + c.recPct + '%)' : '') + vwRow('Cuota de manejo', a.fee ? copRaw(a.fee) + ' · día ' + a.feeDay : 'Sin cuota') + vwRow('Se paga desde', pay, 1) + '</div>')
         + vwSec('Compras en cuotas', insHtml)
         + vwSec('Últimos movimientos', list)
         + vwFoot('<button type="button" class="btn ghost" data-act="ccSpend" data-id="' + esc(a.id) + '">' + ico('out') + 'Gastar</button>', '<button type="button" class="btn ghost" data-act="ccAbonar" data-id="' + esc(a.id) + '" data-v="rec">' + ico('transfer') + 'Abonar</button><button type="button" class="btn pri" data-act="doEditAcc" data-id="' + esc(a.id) + '">' + ico('edit') + 'Editar</button>'));
@@ -1247,6 +1287,7 @@
     var NK = 'euko-notified';
     function notifyCheck(manual) {
       try {
+        if (!manual && document.body.classList.contains('lock')) return;
         var sc = mode === 'personal' ? 'personal' : mode === 'global' ? 'all' : 'negocio', t = today();
         var due = inboxItems('all').open.filter(function (x) { return x.dir !== 'alerta' && x.date <= t; });
         var st = {}; try { st = JSON.parse(localStorage.getItem(NK) || '{}') || {}; } catch (e) {} if (st.d !== t) st = { d: t, ids: [] };
