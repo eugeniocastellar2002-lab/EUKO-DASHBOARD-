@@ -409,7 +409,8 @@
         + '<label class="fl cc-off">Saldo inicial (COP)<input name="open" data-money inputmode="numeric" value="' + (a.open && !cc ? I.group(Math.abs(a.open)) : '') + '" placeholder="0"></label>'
         + '<label class="fl cc-on">Cupo total (COP)<input name="limit" data-money inputmode="numeric" value="' + (a.limit ? I.group(a.limit) : '') + '" placeholder="5.000.000"></label>'
         + '<label class="fl cc-on">Deuda actual (COP)<input name="debt" data-money inputmode="numeric" value="' + (cc && a.open ? I.group(Math.abs(a.open)) : '') + '" placeholder="0"></label>'
-        + dayIn('cut', 'Día de corte (1-31)', a.cut, 'Ej. 15') + dayIn('due', 'Día límite de pago (1-31)', a.due, 'Ej. 30')
+        + dayIn('cut', 'Día de corte (1-31)', a.cut, 'Ej. 15') + dayIn('due', 'Día límite de pago (después del corte)', a.due, 'Ej. 5')
+        + '<p class="hint full cc-on" id="ccprev">El día límite de pago siempre cae después del corte. Ej.: corte el 15 y límite el 5 → pagas el 5 del mes siguiente.</p>'
         + '<label class="fl cc-on">Cuota de manejo mensual (COP)<input name="fee" data-money inputmode="numeric" value="' + (a.fee ? I.group(a.fee) : '') + '" placeholder="0 si no tiene"></label>'
         + dayIn('feeDay', 'Día en que se cobra la cuota', a.feeDay, 'Ej. 5')
         + '<label class="fl full cc-on">Bolsillo con el que pagas la tarjeta<select name="pay"><option value="">Elegir al abonar</option>' + pays.map(function (x) { return '<option value="' + esc(x.id) + '"' + (a.pay === x.id ? ' selected' : '') + '>' + esc(x.name) + (x.scope === 'negocio' ? ' (negocio)' : '') + '</option>'; }).join('') + '</select></label>'
@@ -717,6 +718,22 @@
       for (i = 0; i < 3; i++) { var dim = new Date(y, m + 1, 0).getDate(), iso = y + '-' + pad(m + 1) + '-' + pad(Math.min(day, dim)); if (iso >= from) return iso; m++; if (m > 11) { m = 0; y++; } }
       return from;
     }
+    function afterDay(date, day) {
+      var y = +date.slice(0, 4), m = +date.slice(5, 7) - 1, i;
+      for (i = 0; i < 4; i++) { var dim = new Date(y, m + 1, 0).getDate(), iso = y + '-' + pad(m + 1) + '-' + pad(Math.min(day, dim)); if (iso > date) return iso; m++; if (m > 11) { m = 0; y++; } }
+      return date;
+    }
+    function prevOcc(day, from) {
+      from = from || today(); var y = +from.slice(0, 4), m = +from.slice(5, 7) - 1, i;
+      for (i = 0; i < 3; i++) { var dim = new Date(y, m + 1, 0).getDate(), iso = y + '-' + pad(m + 1) + '-' + pad(Math.min(day, dim)); if (iso <= from) return iso; m--; if (m < 0) { m = 11; y--; } }
+      return from;
+    }
+    /* el límite de pago SIEMPRE cae después del corte: corte 15 dic + día 5 → 5 ene */
+    function cardDue(a) {
+      if (!a.due) return ''; if (!a.cut) return nextOcc(a.due);
+      var d = afterDay(prevOcc(a.cut), a.due); if (d >= today()) return d;
+      return afterDay(nextOcc(a.cut), a.due);
+    }
     function dleft(iso) { return I.diffDays(iso, today()); }
     function instOf(id) { return (F().binst || {})[id] || 1; }
     function cardPurch(id) {
@@ -754,7 +771,7 @@
         if (!isCard(a) || (scope !== 'all' && scope !== a.scope)) return;
         var c = cardInfo(a.id), d, cd;
         if (a.due) {
-          d = nextOcc(a.due);
+          d = cardDue(a);
           if (c.exig > 0) push({ key: 'cc' + a.id + d, date: addD(d, -5), show: d, rem: 1, dir: 'pagar', scope: a.scope, title: 'Pago de tarjeta ' + a.name, sub: 'Límite de pago ' + (dleft(d) === 0 ? 'hoy' : 'en ' + dleft(d) + ' d') + ' · mínimo ' + copRaw(c.min) + ' · total ' + copRaw(c.exig), amt: c.exig, ic: 'card', act: 'editAcc', id: a.id, btn: ['ccAbonar', 'Abonar', 'exig'] });
           else if (!dis[a.id + d]) push({ key: 'ccz' + a.id + d, date: addD(d, -5), show: d, rem: 1, dir: 'tarea', scope: a.scope, title: '¡Estás a paz y salvo con ' + a.name + '!', sub: 'No tienes deuda por pagar antes del ' + fdate(d), amt: 0, ic: 'tick', act: 'editAcc', id: a.id, btn: ['ccOk', 'Entendido', a.id + d] });
         }
@@ -788,6 +805,11 @@
       w.hidden = !isCard(accById(t.value));
     });
     /* cuota de manejo automática (una vez por mes, sin duplicar) */
+    document.addEventListener('input', function (e) {
+      var t = e.target; if (!t || (t.name !== 'cut' && t.name !== 'due')) return; var f = t.closest('form'), h = f && f.querySelector('#ccprev'); if (!h) return;
+      var c = +f.elements.cut.value, d = +f.elements.due.value; if (!(c >= 1 && c <= 31 && d >= 1 && d <= 31)) return;
+      var nc = nextOcc(c), nd = afterDay(nc, d); h.innerHTML = 'Próximo corte: <b>' + fdate(nc) + '</b> → pagar antes del <b>' + fdate(nd) + '</b>';
+    });
     function postFees() {
       var t = today(), cur = curMK(), added = 0;
       F().acc.forEach(function (a) {
@@ -808,7 +830,7 @@
     setTimeout(postFees, 1400); setInterval(postFees, 30 * 60 * 1000);
 
     function cardHtml(c, d, cls) {
-      var a = c.acc, nd = a.due ? nextOcc(a.due) : '', nc = a.cut ? nextOcc(a.cut) : '', pc = c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good';
+      var a = c.acc, nd = cardDue(a), nc = a.cut ? nextOcc(a.cut) : '', pc = c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good';
       return '<article class="card sg ' + (cls || 's6') + ' rev fx-cc" style="--d:' + (d || 1) + '">'
         + '<div class="fx-cc-top">' + lead(a, 44) + '<div class="grow"><b>' + esc(a.name) + '</b><small>Tarjeta de crédito · ' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><button class="iconbtn sm" data-act="editAcc" data-id="' + esc(a.id) + '" aria-label="Editar ' + esc(a.name) + '" data-tip="Editar tarjeta">' + ico('edit') + '</button></div>'
         + '<div class="fx-cc-av"><span class="lbl">Cupo disponible</span><b class="num">' + cop(a.limit ? c.avail : 0) + '</b><small>' + (a.limit ? 'de ' + copRaw(a.limit) + ' · usado ' + c.util + '%' : 'Sin cupo definido') + '</small></div>'
@@ -900,6 +922,101 @@
         + '<article class="card sg s8 rev" style="--d:6"><div class="flex sb" style="margin-bottom:8px"><h2 class="ct">Actividad reciente</h2><button class="btn sm ghost" data-act="nav" data-v="g-mov">Ver todo</button></div><div class="ul">' + actRows('all') + '</div></article>'
         + '</div>';
     };
+
+    /* ====================================================================
+       MODO VISUALIZACIÓN: ficha de solo lectura de movimientos, transferencias,
+       cuentas y tarjetas. Para modificar se usa el botón «Editar».
+       ==================================================================== */
+    var eTx = ACT.editTx, ePTx = ACT.editPTx, eXfer = ACT.editXfer, eAcc = ACT.editAcc;
+    ACT.doEditTx = eTx; ACT.doEditPTx = ePTx; ACT.doEditXfer = eXfer; ACT.doEditAcc = eAcc;
+    function vwRow(l, v, full) { return (v === '' || v == null) ? '' : '<div class="vw-r' + (full ? ' full' : '') + '"><span>' + l + '</span><b>' + v + '</b></div>'; }
+    function vwSec(t, body, cls) { return body ? '<section class="vw-sec ' + (cls || '') + '"><h3>' + t + '</h3>' + body + '</section>' : ''; }
+    function vwHead(t) { return '<div class="mh"><h2>' + t + '</h2>' + I.xbtn + '</div>'; }
+    function vwTicket(o) {
+      return '<div class="vw-tk ' + o.cls + '"><div class="vw-tk-t"><span class="vw-ic">' + o.ic + '</span><div class="grow"><small>' + o.kicker + '</small><b>' + esc(o.title) + '</b></div>' + (o.pill || '') + '</div>'
+        + '<div class="vw-amt num">' + o.amount + '</div><div class="vw-tk-b"><span>' + ico('calendar') + fdate(o.date) + '</span>' + (o.code ? '<span class="vw-code">' + esc(o.code) + '</span>' : '') + '</div></div>';
+    }
+    function vwFiles(owner) {
+      var fs = S.files.filter(function (f) { return f.owner === owner; });
+      if (!fs.length) return vwSec('Soportes', '<p class="vw-none">' + ico('clip') + 'Sin archivos adjuntos. Puedes agregarlos desde «Editar».</p>');
+      return vwSec('Soportes (' + fs.length + ')', '<div class="vw-files">' + fs.map(function (f) {
+        var img = /^image\//.test(f.mime);
+        return '<button type="button" class="vw-f" data-act="viewFile" data-id="' + esc(f.id) + '" aria-label="Ver ' + esc(f.name) + '">' + (img ? '<img data-fid="' + esc(f.id) + '" alt="">' : '<span class="pdf">' + ico('doc') + 'PDF</span>') + '<em>' + esc(f.kind) + '</em><small>' + esc(f.name) + '</small></button>';
+      }).join('') + '</div>');
+    }
+    function vwHydrate() {
+      setTimeout(function () {
+        document.querySelectorAll('.vw img[data-fid]').forEach(function (im) {
+          I.fileBlob(im.dataset.fid).then(function (b) { if (b && im.isConnected) im.src = URL.createObjectURL(b); }).catch(function () {});
+        });
+      }, 30);
+    }
+    function vwOpen(html) { I.openOverlay('<div class="vw">' + html + '</div>', false); vwHydrate(); }
+    function accChip(a) { return a ? '<span class="vw-acc">' + lead(a, 26) + esc(a.name) + (isCard(a) ? ' <i>crédito</i>' : '') + '</span>' : '—'; }
+    function vwFoot(left, right) { return '<div class="mf vw-mf">' + (left || '<span></span>') + '<div class="flex">' + right + '</div></div>'; }
+    function instNote(n, amt) { return n > 1 ? n + ' cuotas de ' + copRaw(Math.round(amt / n)) : ''; }
+
+    ACT.editTx = function (el) {
+      var x = I.D().transactions.filter(function (t) { return t.id === el.dataset.id; })[0]; if (!x) return;
+      var c = catByName(x.category, 'negocio'), a = x.account && accById(x.account) || defNeg(), inn = x.type === 'ingreso', cl = x.clientId ? I.cname(x.clientId) : '';
+      var n = instOf(x.id);
+      vwOpen(vwHead('Movimiento del negocio')
+        + vwTicket({ cls: inn ? 'in' : 'out', ic: c ? esc(c.ic) : (inn ? '💰' : '🧾'), kicker: 'Negocio · ' + esc(x.category || 'Sin categoría') + ' · ' + (inn ? 'Ingreso' : 'Egreso'), title: x.concept || x.category || 'Movimiento', amount: (inn ? '+' : '-') + cop(x.amount), date: x.date, code: x.code, pill: I.statusPill(x.status) })
+        + vwSec('Detalles', '<div class="vw-g">' + vwRow('Cliente', cl ? esc(cl) : '') + vwRow('Método', esc(x.method || '')) + vwRow('Entidad', x.entity ? '<span class="vw-acc">' + I.logoHtml(x.entity, 26) + esc(I.entName(x.entity)) + '</span>' : '') + vwRow('Cuenta / bolsillo', accChip(a), 1) + vwRow('Cuotas de la tarjeta', instNote(n, x.amount)) + vwRow('Crédito al cliente', x.installments > 1 ? x.installments + ' cuotas' : '') + vwRow('Categoría', c ? esc(c.ic + ' ' + c.name) : esc(x.category || '')) + '</div>')
+        + vwFiles('tx:' + x.id)
+        + vwFoot('', '<button type="button" class="btn ghost" data-act="expRow" data-k="n" data-id="' + esc(x.id) + '">' + ico('download') + 'Comprobante PDF</button>' + (x.status === 'Pendiente' && inn ? '<button type="button" class="btn ghost" data-act="markPaid" data-id="' + esc(x.id) + '">' + ico('tick') + 'Marcar cobrado</button>' : '') + '<button type="button" class="btn pri" data-act="doEditTx" data-id="' + esc(x.id) + '">' + ico('edit') + 'Editar</button>'));
+    };
+    ACT.editPTx = function (el) {
+      var x = F().ptx.filter(function (t) { return t.id === el.dataset.id; })[0]; if (!x) return;
+      var c = catById(x.cat), a = accById(x.acc), inn = x.type === 'ingreso', pend = x.status === 'Pendiente';
+      vwOpen(vwHead('Movimiento personal')
+        + vwTicket({ cls: inn ? 'in' : 'out', ic: c ? esc(c.ic) : '🧾', kicker: 'Personal · ' + esc(c ? c.name : 'Sin categoría') + ' · ' + (inn ? 'Ingreso' : 'Gasto'), title: x.concept || (c ? c.name : 'Movimiento'), amount: (inn ? '+' : '-') + cop(x.amount), date: x.date, code: x.code, pill: I.statusPill(x.status) })
+        + vwSec('Detalles', '<div class="vw-g">' + vwRow('Cuenta / bolsillo', accChip(a), 1) + vwRow('Categoría', c ? esc(c.ic + ' ' + c.name) : 'Sin categoría') + vwRow(pend ? 'Estado' : 'Pagado el', pend ? 'Pendiente' : (x.paidAt ? fdate(x.paidAt) : '')) + vwRow('Cuotas', instNote(x.inst || 1, x.amount)) + '</div>')
+        + vwFiles('ptx:' + x.id)
+        + vwFoot('', '<button type="button" class="btn ghost" data-act="expRow" data-k="p" data-id="' + esc(x.id) + '">' + ico('download') + 'Comprobante PDF</button>' + (pend ? '<button type="button" class="btn ghost" data-act="payPTx" data-id="' + esc(x.id) + '">' + ico('tick') + (inn ? 'Marcar cobrado' : 'Marcar pagado') + '</button>' : '') + '<button type="button" class="btn pri" data-act="doEditPTx" data-id="' + esc(x.id) + '">' + ico('edit') + 'Editar</button>'));
+    };
+    ACT.editXfer = function (el) {
+      var x = F().xf.filter(function (t) { return t.id === el.dataset.id; })[0]; if (!x) return;
+      var a = accById(x.from), b = accById(x.to);
+      function side(l, o) { return '<div class="vw-side"><span>' + l + '</span>' + (o ? lead(o, 46) + '<b>' + esc(o.name) + '</b><small>' + (o.scope === 'negocio' ? 'Negocio' : 'Personal') + '</small>' : '<b>?</b>') + '</div>'; }
+      vwOpen(vwHead(x.kind === 'sueldo' ? 'Sueldo / retiro del negocio' : 'Transferencia interna')
+        + vwTicket({ cls: 'tf', ic: ico('transfer'), kicker: x.kind === 'sueldo' ? 'Sueldo del negocio' : 'Entre bolsillos', title: x.note || (x.kind === 'sueldo' ? 'Sueldo' : 'Transferencia'), amount: cop(x.amount), date: x.date, code: x.code, pill: '<span class="pill ok">Completado</span>' })
+        + '<section class="vw-sec"><div class="vw-flow">' + side('Sale de', a) + '<span class="vw-arr">' + ico('transfer') + '</span>' + side('Entra a', b) + '</div></section>'
+        + vwSec('Detalles', '<div class="vw-g">' + vwRow('Tipo', x.kind === 'sueldo' ? 'Sueldo / retiro' : 'Transferencia') + vwRow('Nota', esc(x.note || '')) + '</div>')
+        + vwFoot('', '<button type="button" class="btn pri" data-act="doEditXfer" data-id="' + esc(x.id) + '">' + ico('edit') + 'Editar</button>'));
+    };
+    function accMovs(id, n) {
+      var xs = {}; F().xf.forEach(function (x) { if (x.from === id || x.to === id) xs[x.id] = 1; });
+      return rowsAll('all').filter(function (r) { return r.k === 'x' ? xs[r.id] : (r.acc && r.acc.id === id); }).slice(0, n || 8);
+    }
+    ACT.editAcc = function (el) {
+      var a = accById(el.dataset.id); if (!a) return; var b = balances()[a.id] || { open: a.open, inn: 0, out: 0, bal: a.open };
+      var mv = accMovs(a.id, 8), list = '<div class="ul">' + mv.map(function (r) { return rowHtml(r, true); }).join('') + '</div>';
+      if (isCard(a)) { vwCard(a, b, mv.length ? list : ''); return; }
+      vwOpen(vwHead(a.scope === 'negocio' ? 'Cuenta del negocio' : 'Cuenta personal')
+        + '<div class="vw-face">' + '<div class="vw-face-t">' + lead(a, 48) + '<div class="grow"><b>' + esc(a.name) + '</b><small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div></div><small class="lbl">Saldo actual</small><div class="vw-amt num ' + (b.bal < 0 ? 'neg' : '') + '">' + cop(b.bal) + '</div></div>'
+        + '<div class="vw-kp"><div><span>Saldo inicial</span><b class="num">' + cop(b.open) + '</b></div><div><span>Entradas</span><b class="num in">' + cop(b.inn) + '</b></div><div><span>Salidas</span><b class="num out">' + cop(b.out) + '</b></div></div>'
+        + vwSec('Últimos movimientos', mv.length ? list : '<p class="vw-none">Aún no hay movimientos en esta cuenta.</p>')
+        + vwFoot('', '<button type="button" class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button><button type="button" class="btn pri" data-act="doEditAcc" data-id="' + esc(a.id) + '">' + ico('edit') + 'Editar</button>'));
+    };
+    function vwCard(a, b, list) {
+      var c = cardInfo(a.id, b), nd = cardDue(a), nc = a.cut ? nextOcc(a.cut) : '', pc = c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good', cur = curMK();
+      var ins = [];
+      F().ptx.forEach(function (x) { if (x.acc === a.id && x.type === 'egreso' && done(x) && (x.inst || 1) > 1) ins.push({ t: x.concept || 'Compra', a: x.amount, d: x.date, n: x.inst }); });
+      S.transactions.forEach(function (x) { if (x.account === a.id && x.type === 'egreso' && done(x) && instOf(x.id) > 1) ins.push({ t: x.concept || x.category, a: x.amount, d: x.date, n: instOf(x.id) }); });
+      ins = ins.map(function (p) { var el = Math.max(0, mDiff(cur, mkOf(p.d))), k = Math.min(p.n, el + 1); return { t: p.t, a: p.a, n: p.n, k: k, m: Math.round(p.a / p.n), left: p.a * (p.n - k) / p.n }; }).filter(function (p) { return p.k < p.n || true; });
+      var insHtml = ins.length ? '<div class="vw-ins">' + ins.map(function (p) { return '<div class="vw-in"><div class="flex sb"><b>' + esc(p.t) + '</b><span class="num">' + copRaw(p.m) + '/mes</span></div>' + bar(Math.round(p.k / p.n * 100), 'good') + '<small>Cuota ' + p.k + ' de ' + p.n + ' · total ' + copRaw(p.a) + (p.left ? ' · faltan ' + copRaw(Math.round(p.left)) + ' por facturar' : ' · completada') + '</small></div>'; }).join('') + '</div>' : '';
+      var pay = a.pay && accById(a.pay) ? accChip(accById(a.pay)) : '';
+      vwOpen(vwHead('Tarjeta de crédito')
+        + '<div class="vw-face cc"><div class="vw-face-t">' + lead(a, 48) + '<div class="grow"><b>' + esc(a.name) + '</b><small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><span class="vw-chip">' + ico('card') + '</span></div>'
+        + '<small class="lbl">Cupo disponible</small><div class="vw-amt num">' + cop(a.limit ? c.avail : 0) + '</div>' + (a.limit ? bar(c.util, pc) + '<div class="flex sb"><small>Usado ' + c.util + '%</small><small>Cupo ' + copRaw(a.limit) + '</small></div>' : '<small>Sin cupo definido</small>') + '</div>'
+        + '<div class="vw-kp"><div><span>Deuda total</span><b class="num out">' + cop(c.debt) + '</b></div><div><span>Pago mínimo</span><b class="num">' + cop(c.min) + '</b></div><div><span>Recomendado</span><b class="num in">' + cop(c.rec) + '</b></div></div>'
+        + vwSec('Fechas y condiciones', '<div class="vw-g">' + vwRow('Próximo corte', nc ? fdate(nc) + ' · en ' + dleft(nc) + ' d' : '') + vwRow('Pagar antes del', nd ? fdate(nd) + ' · en ' + dleft(nd) + ' d' : '') + vwRow('Pago del próximo corte', nc && a.due ? fdate(afterDay(nc, a.due)) : '') + vwRow('Exigible hoy', copRaw(c.exig)) + vwRow('Diferido en cuotas', c.deferred ? copRaw(c.deferred) : '') + vwRow('Cuota de manejo', a.fee ? copRaw(a.fee) + ' · día ' + a.feeDay : 'Sin cuota') + vwRow('Se paga desde', pay, 1) + '</div>'
+          + (c.debt ? '<p class="fx-cc-n">' + (c.exig > 0 ? 'Abona ' + copRaw(c.rec) + ' (' + c.recPct + '% de tu deuda) para verte responsable ante el banco; con ' + copRaw(c.exig) + ' evitas intereses.' : 'No tienes nada exigible ahora.') + '</p>' : '<p class="fx-cc-n">✅ Estás a paz y salvo.</p>'))
+        + vwSec('Compras en cuotas', insHtml)
+        + vwSec('Últimos movimientos', list)
+        + vwFoot('<button type="button" class="btn ghost" data-act="ccSpend" data-id="' + esc(a.id) + '">' + ico('out') + 'Gastar</button>', '<button type="button" class="btn ghost" data-act="ccAbonar" data-id="' + esc(a.id) + '" data-v="rec">' + ico('transfer') + 'Abonar</button><button type="button" class="btn pri" data-act="doEditAcc" data-id="' + esc(a.id) + '">' + ico('edit') + 'Editar</button>'));
+    }
 
     /* ----- categorías (panel) ----- */
     function addD(d, n) { return I.addDays(d, n); }
