@@ -1334,3 +1334,41 @@ form.cc-mode .cc-off{display:none!important}
 .btnrow .btn{flex:1 1 auto;min-width:max-content}
 .btn.sm{flex:none}
 @media (min-width:601px) and (max-width:900px){.chartbox svg.chart,.card>svg.chart{max-height:300px;width:100%}}
+
+/* ===== 31 · formularios de edición con el diseño de las fichas (v2.3.4) ===== */
+.ef{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ef .fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;min-width:0}
+.ef .fg>.full,.ef .fg>.fx-nc,.ef .fg>.ent,.ef .fg>.credit-box{grid-column:1/-1}
+.ef .fl{min-width:0}
+.ef .fl input,.ef .fl select,.ef .fl textarea{width:100%;min-width:0}
+.ef .vw-sec.nohead h3{display:none}
+.ef .cc-inst[hidden]{display:none}
+.ef-hero{position:relative;border-radius:24px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0;
+  background:linear-gradient(150deg,var(--tk1,rgba(125,150,255,.22)),var(--tk2,rgba(255,255,255,.05)) 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.1)}
+.ef-hero:has(.seg2 .on.in){--tk1:rgba(67,217,140,.26);--tk2:rgba(125,180,255,.08)}
+.ef-hero:has(.seg2 .on.out){--tk1:rgba(255,111,97,.26);--tk2:rgba(255,143,192,.08)}
+.ef-cap{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--fg2)}
+.ef-amt{display:flex;align-items:center;gap:6px;min-width:0;padding:4px 2px;border-bottom:1.5px dashed rgba(127,127,127,.35)}
+.ef-amt .cur{font-size:26px;font-weight:700;color:var(--fg2)}
+.ef-amt input{flex:1;min-width:0;width:100%;font-size:clamp(26px,8vw,36px);font-weight:800;letter-spacing:-.02em;background:transparent!important;border:0!important;box-shadow:none!important;padding:4px 0!important;height:auto!important;color:var(--fg)}
+.ef-row{display:grid;grid-template-columns:1fr;gap:10px}
+.ef-row .fl{display:flex;flex-direction:column;gap:4px}
+.seg2 button.on:not(.in):not(.out){background:var(--mint);color:var(--ink)}
+.ef-kind .seg2{width:100%}
+.ef-form .mf{margin-top:16px;padding:14px 0 2px;border-top:1px solid var(--line);flex-wrap:wrap;gap:10px}
+.ef-form .mf .flex{flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.vw-stm{display:flex;flex-direction:column;gap:8px}
+.vw-sm{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:var(--field);box-shadow:inset 0 0 0 1px var(--line)}
+.vw-sm .grow{min-width:120px}.vw-sm small{display:block;font-size:11.5px;color:var(--fg2)}
+.vw-state{padding:11px 14px;border-radius:16px;font-size:13.5px;font-weight:600}
+.vw-state.ok{background:var(--good-soft);color:var(--good)}.vw-state.warn{background:var(--warn-soft);color:var(--warn)}.vw-state.bad{background:var(--bad-soft);color:var(--bad)}
+.fx-cc-due b.bad{color:var(--bad)}.fx-cc-due b.good{color:var(--good)}
+body.lock .toast{bottom:auto;top:calc(var(--safe-t,0px) + 8px)}
+.modal .emogrid,.modal .ctiles{max-width:100%}
+.modal .ents,.modal .ent-row{max-width:100%}
+@media (max-width:520px){
+  .ef .fg{grid-template-columns:1fr}
+  .ef .fg>.fl{grid-column:1/-1}
+  .ef-hero{padding:14px}
+}
+@media (min-width:521px){.ef-row{grid-template-columns:1fr 1fr}}
