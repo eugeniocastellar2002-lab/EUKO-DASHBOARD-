@@ -497,8 +497,8 @@ svg.chart .gridl{stroke:var(--line);stroke-width:1}
 @keyframes sh{to{background-position:-100% 0}}
 
 /* ---------- 13. ANIMACIONES DE ENTRADA ---------- */
-.view.enter .rev{animation:rev .6s var(--ease) both;animation-delay:calc(var(--d,0)*55ms)}
-@keyframes rev{from{opacity:0;transform:translate3d(0,14px,0) scale(.985)}}
+.view.enter .rev{animation:rev .46s var(--ease) backwards;animation-delay:calc(min(var(--d,0),9)*38ms)}
+@keyframes rev{from{opacity:0;transform:translate3d(0,12px,0) scale(.99)}}
 @media (hover:hover) and (pointer:fine){
   .view.enter .rev{animation-name:revb}
   @keyframes revb{from{opacity:0;filter:blur(8px);transform:translate3d(0,16px,0) scale(.98)}}
@@ -1372,3 +1372,46 @@ body.lock .toast{bottom:auto;top:calc(var(--safe-t,0px) + 8px)}
   .ef-hero{padding:14px}
 }
 @media (min-width:521px){.ef-row{grid-template-columns:1fr 1fr}}
+
+/* ===== 32 · transiciones y respuesta inmediata (v2.3.5) ===== */
+:root{--ease-out:cubic-bezier(.22,1,.36,1);--ease-sheet:cubic-bezier(.32,.72,0,1);--ease-in:cubic-bezier(.4,0,1,1)}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+/* apertura / cierre de ventanas */
+.modal{animation:pop2 .42s var(--ease-out) both}
+@keyframes pop2{from{opacity:0;transform:translate3d(0,16px,0) scale(.92)}}
+#overlay.open{animation:fade .26s ease}
+.drawer .modal{animation:slidein .46s var(--ease-out) both}
+@keyframes slidein{from{opacity:0;transform:translate3d(48px,0,0) scale(.98)}}
+#ovghost{position:fixed;inset:0;z-index:59;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--dim);pointer-events:none;animation:ovfade .26s ease forwards}
+#ovghost.drawer{justify-content:flex-end;align-items:stretch;padding:12px}
+#ovghost .modal{animation:popout .24s var(--ease-in) forwards}
+@keyframes ovfade{to{opacity:0}}
+@keyframes popout{to{opacity:0;transform:translate3d(0,10px,0) scale(.95)}}
+#ovghost.drawer .modal{animation:drawout .26s var(--ease-in) forwards}
+@keyframes drawout{to{opacity:0;transform:translate3d(40px,0,0)}}
+/* contenido de fichas y formularios entra en cascada suave */
+.vw>*,.ef>*{animation:vwin .5s var(--ease-out) backwards}
+.vw>*:nth-child(2),.ef>*:nth-child(2){animation-delay:.05s}
+.vw>*:nth-child(3),.ef>*:nth-child(3){animation-delay:.09s}
+.vw>*:nth-child(4),.ef>*:nth-child(4){animation-delay:.13s}
+.vw>*:nth-child(5),.ef>*:nth-child(5){animation-delay:.17s}
+.vw>*:nth-child(6),.ef>*:nth-child(6){animation-delay:.2s}
+.vw>*:nth-child(n+7),.ef>*:nth-child(n+7){animation-delay:.23s}
+@keyframes vwin{from{opacity:0;transform:translate3d(0,12px,0)}}
+@media (max-width:600px){
+  .modal,.drawer .modal{animation:sheet .5s var(--ease-sheet) both}
+  #ovghost,#ovghost.drawer{align-items:flex-end;justify-content:center;padding:0}
+  #ovghost .modal,#ovghost.drawer .modal{animation:sheetout .3s var(--ease-sheet) forwards}
+}
+@keyframes sheet{from{transform:translate3d(0,100%,0)}}
+@keyframes sheetout{to{transform:translate3d(0,100%,0)}}
+/* menú rápido */
+.quick.open{animation:pop .3s var(--ease-out)}
+/* respuesta táctil inmediata en tarjetas, filas y fichas */
+.fx-row,.tr,.vw-f,.vw-sm,.card.tap,.kpi.tap,.li[data-act],.fx-acc{transition:transform .16s var(--ease-out),background-color .2s,box-shadow .2s;-webkit-user-select:none;user-select:none}
+.fx-row:active,.tr:active,.vw-f:active,.card.tap:active,.kpi.tap:active,.li[data-act]:active,.fx-acc:active{transform:scale(.982);transition-duration:.07s}
+@media (hover:hover){.fx-row:hover,.tr:hover{background-color:var(--field)}}
+.chip,.iconbtn,.dk,.btn,.plus{transition:transform .16s var(--ease-out),background-color .2s,color .2s,box-shadow .2s}
+/* el contenido de listas largas no bloquea el primer pintado */
+.ul>.fx-row:nth-child(n+14),.ul>.li:nth-child(n+14){content-visibility:auto;contain-intrinsic-size:auto 66px}
+@media (prefers-reduced-motion:reduce){#ovghost{display:none}.vw>*,.ef>*{animation:none}}
