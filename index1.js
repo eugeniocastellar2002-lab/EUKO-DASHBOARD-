@@ -749,12 +749,23 @@ function navigate(v){
 /* ===== ventanas y formularios ===== */
 const ov=$('#overlay');
 let ovOpener=null,ovDirty=false,ovArmed=false,curPanel='',calM='',ovCloseCb=null;
+let lastPX=0,lastPY=0,lastPT0=0;
+function killGhost(){const g=document.getElementById('ovghost');if(g)g.remove()}
+function ghostOverlay(){
+  if(reduced()||!ov.firstElementChild)return;
+  killGhost();
+  const g=ov.cloneNode(true);g.id='ovghost';g.removeAttribute('aria-modal');
+  g.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));g.querySelectorAll('[name],[data-act],[data-form],[for],[tabindex]').forEach(e=>{e.removeAttribute('name');e.removeAttribute('data-act');e.removeAttribute('data-form');e.removeAttribute('for');e.removeAttribute('tabindex')});
+  g.setAttribute('aria-hidden','true');g.inert=true;document.body.appendChild(g);setTimeout(()=>g.remove(),320);
+}
 function openOverlay(html,drawer,panel){
+  killGhost();
   if(!ov.classList.contains('open'))ovOpener=document.activeElement;
   ovDirty=false;ovArmed=false;curPanel=panel||'';
   if(html.indexOf('id="filesbox"')<0){fOwner='';draft=[]}
   ov.className='open'+(drawer?' drawer':'');ov.innerHTML='<div class="modal glass" role="document"><div class="grab" aria-hidden="true"></div>'+html+'</div>';
   document.body.classList.add('lock');
+  {const m=ov.firstElementChild;if(m&&!drawer&&!reduced()&&innerWidth>600&&performance.now()-lastPT0<4000){const r=m.getBoundingClientRect();m.style.transformOrigin=Math.round(Math.max(0,Math.min(r.width,lastPX-r.left)))+'px '+Math.round(Math.max(0,Math.min(r.height,lastPY-r.top)))+'px'}}
   if(ov.querySelector('#filesbox'))hydrateThumbs();
   navUI();
   if(matchMedia('(hover:hover)').matches){const f=ov.querySelector('input:not([type=hidden]):not([type=file]),select,textarea');if(f)setTimeout(()=>f.focus({preventScroll:true}),60)}
@@ -762,7 +773,7 @@ function openOverlay(html,drawer,panel){
 function closeOverlay(force){
   if(!ov.classList.contains('open'))return true;
   if(!force&&ovDirty&&!ovArmed){ovArmed=true;toast('Tienes cambios sin guardar. Cierra otra vez para descartarlos.');return false}
-  curPanel='';ov.className='';ov.innerHTML='';{const cb=ovCloseCb;ovCloseCb=null;if(cb)setTimeout(cb,0)}if(!$('#viewer').classList.contains('open'))document.body.classList.remove('lock');ovDirty=false;ovArmed=false;pendingImport=null;pendingData={};urlCache.forEach(u=>URL.revokeObjectURL(u));urlCache.clear();draft=[];fOwner='';
+  ghostOverlay();curPanel='';ov.className='';ov.innerHTML='';{const cb=ovCloseCb;ovCloseCb=null;if(cb)setTimeout(cb,0)}if(!$('#viewer').classList.contains('open'))document.body.classList.remove('lock');ovDirty=false;ovArmed=false;pendingImport=null;pendingData={};urlCache.forEach(u=>URL.revokeObjectURL(u));urlCache.clear();draft=[];fOwner='';
   if(ovOpener&&ovOpener.isConnected&&ovOpener.focus){try{ovOpener.focus({preventScroll:true})}catch(e){}}ovOpener=null;navUI();
   return true;
 }
@@ -1142,7 +1153,7 @@ const ACT={
 /* clic global, con ondas y "doble toque" en gráficas táctiles */
 let lastPT='mouse',armed=null,armT=0;
 document.addEventListener('pointerdown',e=>{
-  lastPT=e.pointerType||'mouse';
+  lastPT=e.pointerType||'mouse';lastPX=e.clientX;lastPY=e.clientY;lastPT0=performance.now();
   const b=e.target.closest&&e.target.closest('.btn,.chip,.iconbtn,.plus,.dayb');
   if(b&&!reduced()&&!b.disabled){const r=b.getBoundingClientRect(),s=Math.max(r.width,r.height)*1.6,sp=document.createElement('span');sp.className='rip';sp.style.cssText='width:'+s+'px;height:'+s+'px;left:'+(e.clientX-r.left-s/2)+'px;top:'+(e.clientY-r.top-s/2)+'px';b.appendChild(sp);setTimeout(()=>sp.remove(),650)}
 },true);
