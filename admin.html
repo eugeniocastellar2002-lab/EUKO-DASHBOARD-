@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="index1.css?v=20">
+  <link rel="stylesheet" href="index1.css?v=21">
 </head>
 <body>
 <div class="bg" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div><div class="grain"></div></div>
@@ -27,17 +27,18 @@
     <button class="iconbtn" data-act="hide" id="hidebtn" aria-label="Ocultar valores" aria-pressed="false" title="Ocultar valores"></button>
     <button class="iconbtn" data-act="theme" id="themebtn" aria-label="Cambiar tema claro u oscuro" title="Cambiar tema"></button>
     <button class="iconbtn gear" data-act="settings" id="gearbtn" aria-label="Ajustes y respaldo" title="Ajustes y respaldo"></button>
+    <nav class="rail" id="rail" aria-label="Navegación lateral"></nav>
   </header>
   <div class="modebar" id="modebar"></div>
 
   <div class="shell">
-    <nav class="rail glass" id="rail" aria-label="Navegación lateral"></nav>
     <main class="stage glass"><div class="view enter" id="view"></div></main>
   </div>
 </div>
 
 <div class="dockwrap"><nav class="dock glass" id="dock" aria-label="Secciones"></nav></div>
 <div id="overlay" role="dialog" aria-modal="true"></div>
+<div id="overlayR" role="dialog" aria-modal="false"></div>
 <div id="viewer" role="dialog" aria-modal="true" aria-label="Soporte"></div>
 <div class="tip" id="tip" role="tooltip"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -45,6 +46,6 @@
 <script src="cloud.js"></script>
 <script src="finanzas.js?v=6"></script>
 <script src="reportes.js?v=2"></script>
-<script src="index1.js?v=19"></script>
+<script src="index1.js?v=20"></script>
 </body>
 </html>
