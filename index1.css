@@ -1382,12 +1382,12 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 #overlay.open{animation:fade .26s ease}
 .drawer .modal{animation:slidein .46s var(--ease-out) both}
 @keyframes slidein{from{opacity:0;transform:translate3d(48px,0,0) scale(.98)}}
-#ovghost{position:fixed;inset:0;z-index:59;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--dim);pointer-events:none;animation:ovfade .26s ease forwards}
-#ovghost.drawer{justify-content:flex-end;align-items:stretch;padding:12px}
-#ovghost .modal{animation:popout .24s var(--ease-in) forwards}
+.ovg{position:fixed;inset:0;z-index:59;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--dim);pointer-events:none;animation:ovfade .26s ease forwards}
+.ovg.drawer{justify-content:flex-end;align-items:stretch;padding:12px}
+.ovg .modal{animation:popout .24s var(--ease-in) forwards}
 @keyframes ovfade{to{opacity:0}}
 @keyframes popout{to{opacity:0;transform:translate3d(0,10px,0) scale(.95)}}
-#ovghost.drawer .modal{animation:drawout .26s var(--ease-in) forwards}
+.ovg.drawer .modal{animation:drawout .26s var(--ease-in) forwards}
 @keyframes drawout{to{opacity:0;transform:translate3d(40px,0,0)}}
 /* contenido de fichas y formularios entra en cascada suave */
 .vw>*,.ef>*{animation:vwin .5s var(--ease-out) backwards}
@@ -1400,8 +1400,8 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 @keyframes vwin{from{opacity:0;transform:translate3d(0,12px,0)}}
 @media (max-width:600px){
   .modal,.drawer .modal{animation:sheet .5s var(--ease-sheet) both}
-  #ovghost,#ovghost.drawer{align-items:flex-end;justify-content:center;padding:0}
-  #ovghost .modal,#ovghost.drawer .modal{animation:sheetout .3s var(--ease-sheet) forwards}
+  .ovg,.ovg.drawer{align-items:flex-end;justify-content:center;padding:0}
+  .ovg .modal,.ovg.drawer .modal{animation:sheetout .3s var(--ease-sheet) forwards}
 }
 @keyframes sheet{from{transform:translate3d(0,100%,0)}}
 @keyframes sheetout{to{transform:translate3d(0,100%,0)}}
@@ -1414,4 +1414,105 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .chip,.iconbtn,.dk,.btn,.plus{transition:transform .16s var(--ease-out),background-color .2s,color .2s,box-shadow .2s}
 /* el contenido de listas largas no bloquea el primer pintado */
 .ul>.fx-row:nth-child(n+14),.ul>.li:nth-child(n+14){content-visibility:auto;contain-intrinsic-size:auto 66px}
-@media (prefers-reduced-motion:reduce){#ovghost{display:none}.vw>*,.ef>*{animation:none}}
+@media (prefers-reduced-motion:reduce){.ovg{display:none}.vw>*,.ef>*{animation:none}}
+
+/* ===== 33 · 2.3.6 — línea del cajón, foco suave, barra lateral derecha y paneles laterales ===== */
+:root{--glow:rgba(170,190,255,.22)}
+:root[data-theme="light"]{--glow:rgba(60,84,160,.2)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--glow:rgba(60,84,160,.2)}}
+
+/* 1. sin la línea/aro encima de los cajones */
+.modal.glass::before,.modal.glass::after,.modal::before,.ovg .modal::before{display:none!important}
+.modal.glass{box-shadow:0 40px 90px -34px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.5)}
+
+/* 2. foco: iluminación suave y uniforme, sin recuadro de borde */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):focus-visible,select:focus-visible,textarea:focus-visible,.field input:focus-visible,.gsearch input:focus-visible,.ent-in input:focus-visible{outline:none}
+.fl input,.fl select,.fl textarea,.field,.gsearch,.ent-in,.brow input{transition:box-shadow .35s var(--ease-out),background-color .3s,border-color .3s}
+.fl input:focus,.fl select:focus,.fl textarea:focus,.field:focus-within,.gsearch:focus-within,.ent-in:focus-within,.brow input:focus{
+  border-color:var(--line);
+  box-shadow:0 0 0 1px rgba(255,255,255,.04),0 0 24px -3px var(--glow),0 10px 26px -14px var(--glow),inset 0 0 18px -8px var(--glow)}
+:root[data-theme="light"] .fl input:focus,:root[data-theme="light"] .fl select:focus,:root[data-theme="light"] .fl textarea:focus{background:#fff}
+.ent-in input:focus{box-shadow:none;border:0}
+
+/* 3. barra lateral derecha (PC): reúne logo, buscador, fecha, opciones y cuenta */
+@media (min-width:901px){
+  body{padding-right:88px}
+  .shell{grid-template-columns:minmax(0,1fr);margin-top:0}
+  .modebar{margin-top:14px}
+  .dockwrap{right:88px}
+  .top{position:fixed;top:calc(var(--safe-t) + 12px);right:12px;bottom:12px;left:auto;width:64px;z-index:58;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;padding:10px 8px;border-radius:32px;min-height:0;transition:width .42s var(--ease-sheet)}
+  .top.glass{border-radius:32px}
+  .top>*{flex:none;min-width:0}
+  .top .brand{order:1;padding:2px 0 2px 4px;gap:12px;min-height:44px;overflow:hidden;justify-content:flex-start}
+  .top .brand .logo-m,.top .brand .lg{--h:26px}
+  .top .brand .bn{opacity:0;transition:opacity .2s}
+  .top .gsearch{order:2;display:flex;width:100%;max-width:none;margin:0;height:44px;padding:0 14px;overflow:hidden;gap:14px;cursor:text;border-radius:22px}
+  .top .gsearch input{width:100%;min-width:0;opacity:0;transition:opacity .2s}
+  .top .dchip{order:3;display:grid;justify-items:center;align-content:center;padding:2px 0;font-size:0;line-height:1.1;min-height:38px;overflow:hidden;white-space:nowrap}
+  .top .dchip::before{content:attr(data-a);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--fg3)}
+  .top .dchip::after{content:attr(data-b);font-size:12.5px;font-weight:700;color:var(--fg)}
+  .top.glass{background:radial-gradient(130% 90% at 50% -25%,var(--lq-spec),transparent 62%),linear-gradient(150deg,var(--pop-bg),var(--pop-bg))!important;-webkit-backdrop-filter:blur(18px) saturate(160%)!important;backdrop-filter:blur(18px) saturate(160%)!important}
+  .top #rail{top:auto;order:4;display:flex;flex-direction:column;align-items:stretch;gap:4px;position:relative;flex:1 1 auto;min-height:0;padding:6px 0;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;background:none;box-shadow:none;border-radius:0}
+  .top #rail::-webkit-scrollbar{display:none}
+  .top #rail .logo-m{display:none}
+  .top #rail .sep{width:100%;margin:6px 0;flex:none}
+  .top #rail .rbtn{width:100%;height:44px;flex:none;display:flex;align-items:center;justify-content:flex-start;gap:14px;padding:0 14px;border-radius:22px;white-space:nowrap;overflow:hidden}
+  .top #rail .rbtn svg{flex:none}
+  .top #rail .rbtn .tt{position:static;transform:none;opacity:0;background:none;box-shadow:none;padding:0;border-radius:0;color:inherit;font-size:13.5px;font-weight:600;transition:opacity .25s}
+  .top #rail .rbtn:hover{transform:none}
+  .top #rail .lens{left:0;top:0}
+  .top #themebtn{order:5;display:flex;width:100%;height:44px;border-radius:22px;justify-content:flex-start;gap:14px;padding:0 14px;overflow:hidden;white-space:nowrap}
+  .top #themebtn::after{content:"Cambiar tema";font-size:13.5px;font-weight:600;opacity:0;transition:opacity .25s}
+  .top .savechip{order:6;display:inline-flex;height:30px;justify-content:flex-start;gap:12px;padding:0 20px;font-size:12px;color:transparent!important;overflow:hidden;align-self:stretch;transition:color .25s}
+  .top .savechip::before{flex:none}
+  .top .pf-btn{order:7;width:100%;height:46px;padding:0 5px;justify-content:flex-start;overflow:hidden;border-radius:23px;flex:none}
+  .top .pf-nm{opacity:0;transition:opacity .25s}
+  .top .pf-chev{display:none}
+  .top #inboxbtn,.top #hidebtn,.top #gearbtn,.top .sp,.top #searchbtn{display:none!important}
+  .pf-menu{top:auto!important;bottom:12px!important;right:88px!important}
+  /* abierta: al pasar el mouse, al enfocar con teclado, al buscar o con el menú de cuenta */
+  .top:hover,.top:has(:focus-visible),.top:has(#gsearch:focus),body:has(.pf-menu.open) .top{width:252px}
+  .top:hover .brand .bn,.top:has(:focus-visible) .brand .bn,.top:has(#gsearch:focus) .brand .bn,body:has(.pf-menu.open) .top .brand .bn,
+  .top:hover .gsearch input,.top:has(:focus-visible) .gsearch input,.top:has(#gsearch:focus) .gsearch input,body:has(.pf-menu.open) .top .gsearch input,
+  .top:hover #rail .rbtn .tt,.top:has(:focus-visible) #rail .rbtn .tt,.top:has(#gsearch:focus) #rail .rbtn .tt,body:has(.pf-menu.open) .top #rail .rbtn .tt,
+  .top:hover #themebtn::after,.top:has(:focus-visible) #themebtn::after,.top:has(#gsearch:focus) #themebtn::after,body:has(.pf-menu.open) .top #themebtn::after,
+  .top:hover .pf-nm,.top:has(:focus-visible) .pf-nm,.top:has(#gsearch:focus) .pf-nm,body:has(.pf-menu.open) .top .pf-nm{opacity:1;transition-delay:.12s}
+  .top:hover .dchip,.top:has(:focus-visible) .dchip,.top:has(#gsearch:focus) .dchip,body:has(.pf-menu.open) .top .dchip{font-size:13px;font-weight:700;color:var(--fg);justify-items:start;padding-left:16px}
+  .top:hover .dchip::before,.top:hover .dchip::after,.top:has(:focus-visible) .dchip::before,.top:has(:focus-visible) .dchip::after,.top:has(#gsearch:focus) .dchip::before,.top:has(#gsearch:focus) .dchip::after,body:has(.pf-menu.open) .top .dchip::before,body:has(.pf-menu.open) .top .dchip::after{display:none}
+  .top:hover .savechip,.top:has(:focus-visible) .savechip,.top:has(#gsearch:focus) .savechip,body:has(.pf-menu.open) .top .savechip{color:var(--fg2)!important}
+  .top:hover{box-shadow:var(--lq-edge),0 30px 70px -24px rgba(0,0,0,.55)}
+}
+@media (min-width:901px) and (max-height:700px){.top{gap:3px;padding:8px}.top #rail .rbtn,.top #themebtn{height:40px}}
+
+/* 4. paneles laterales (PC ancho): la ficha/formulario a la izquierda, las opciones a la derecha, junto al dashboard */
+@media (min-width:1300px){
+  :root{--pw:clamp(340px,30vw,440px)}
+  body{transition:padding .52s var(--ease-sheet)}
+  body.pl{padding-left:calc(var(--pw) + 24px)}
+  body.pr{padding-right:calc(88px + var(--pw) + 12px)}
+  .dockwrap{left:0;right:88px;transition:left .52s var(--ease-sheet),right .52s var(--ease-sheet)}
+  body.pl .dockwrap{left:calc(var(--pw) + 24px)}
+  body.pr .dockwrap{right:calc(88px + var(--pw) + 12px)}
+  #overlay,#overlayR,.ovg.pane{position:fixed;top:calc(var(--safe-t) + 12px);bottom:12px;width:var(--pw);inset-inline:auto;padding:0;background:none;z-index:50;display:none;align-items:stretch;justify-content:stretch;pointer-events:none;animation:none}
+  #overlay,.ovg.pl{left:12px}
+  #overlayR,.ovg.pr{right:88px}
+  #overlay.open,#overlayR.open,.ovg.pane{display:flex;animation:none}
+  .ovg.pane{inset:calc(var(--safe-t) + 12px) auto 12px auto;z-index:49}
+  .ovg.pl{left:12px}.ovg.pr{right:88px}
+  #overlay .modal,#overlayR .modal,.ovg.pane .modal{width:100%;max-width:none;height:100%;max-height:none;border-radius:32px;pointer-events:auto;overflow-y:auto;overscroll-behavior:contain;padding:24px;transform-origin:50% 50%}
+  #overlay .modal.fresh{animation:panel-l .55s var(--ease-sheet) both}
+  #overlayR .modal.fresh{animation:panel-r .55s var(--ease-sheet) both}
+  #overlay .modal.swap,#overlayR .modal.swap{animation:panel-swap .34s var(--ease-out) both}
+  .ovg.pl .modal{animation:panel-lo .34s var(--ease-in) forwards}
+  .ovg.pr .modal{animation:panel-ro .34s var(--ease-in) forwards}
+  .grab{display:none}
+  body.pl .tr.cl,body.pr .tr.cl{grid-template-columns:minmax(150px,1.8fr) .9fr .8fr .9fr 1.3fr 20px}
+  body.pl .tr.tx,body.pr .tr.tx{grid-template-columns:minmax(150px,2fr) 1fr 1fr .9fr .9fr 100px}
+  body.pl .tr.rc,body.pr .tr.rc{grid-template-columns:minmax(150px,2fr) 1fr 1fr .9fr .9fr}
+}
+@keyframes panel-l{from{opacity:0;transform:translate3d(-46px,0,0) scale(.985)}}
+@keyframes panel-r{from{opacity:0;transform:translate3d(46px,0,0) scale(.985)}}
+@keyframes panel-swap{from{opacity:.0;transform:translate3d(0,8px,0)}}
+@keyframes panel-lo{to{opacity:0;transform:translate3d(-40px,0,0) scale(.985)}}
+@keyframes panel-ro{to{opacity:0;transform:translate3d(40px,0,0) scale(.985)}}
+@media (prefers-reduced-motion:reduce){body,.dockwrap,.top{transition:none!important}#overlay .modal,#overlayR .modal{animation:none!important}}
