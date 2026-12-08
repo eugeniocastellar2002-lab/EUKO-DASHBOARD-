@@ -767,14 +767,14 @@ function bubbleGeo(m,btn){
 }
 function bubbleIn(h,k){
   const m=h.firstElementChild,btn=railBtnFor(k);if(!m||!btn||reduced()||!m.animate)return false;
-  m.style.animation='none';
+  m.classList.remove('fresh','swap');m.style.animation='none';
   const g=bubbleGeo(m,btn),o=g.ox+'px '+g.oy+'px';
   const a=m.animate([
     {transformOrigin:o,clipPath:'circle('+g.r0+'px at '+g.ox+'px '+g.oy+'px)',transform:'scale(.16)',opacity:0},
     {transformOrigin:o,opacity:1,offset:.2},
     {transformOrigin:o,clipPath:'circle('+g.R+'px at '+g.ox+'px '+g.oy+'px)',transform:'scale(1)',opacity:1}
   ],{duration:680,easing:EZ_BUB,fill:'backwards'});
-  a.onfinish=a.oncancel=()=>{m.style.animation='';m.style.clipPath=''};
+  a.onfinish=a.oncancel=()=>{m.style.clipPath=''};
   return true;
 }
 function ghostOverlay(h,swap){
@@ -806,7 +806,7 @@ function paneClasses(){
   const r1=app.getBoundingClientRect(),dl=r0.left-r1.left;
   if(Math.abs(dl)<2&&Math.abs(r0.right-r1.right)<2)return;
   app.getAnimations().forEach(a=>a.cancel());
-  app.animate([{transform:'translate3d('+dl+'px,0,0)',opacity:.9},{transform:'translate3d(0,0,0)',opacity:1}],{duration:560,easing:'cubic-bezier(.22,1,.36,1)'});
+  app.animate([{transform:'translate3d('+dl+'px,0,0)'},{transform:'translate3d(0,0,0)'}],{duration:560,easing:'cubic-bezier(.22,1,.36,1)'});
 }
 function openOverlay(html,drawer,panel,side){
   const pane=PANE(),R=pane&&(side==='R'||!!panel),h=R?ovR:ov;
@@ -869,11 +869,18 @@ function dueRows(){
   return D().clients.map(c=>({c,i:dueInfo(c)})).filter(x=>x.i);
 }
 function railDots(){
-  const set=(p,v)=>{const b=document.querySelector('#rail .rbtn[data-p="'+p+'"]');if(!b)return;if(v)b.setAttribute('data-badge',v);else b.removeAttribute('data-badge')};
-  const over=dueRows().filter(x=>x.i.d<0).length;
-  set('cobros',over?(over>9?'9+':String(over)):'');
+  const st={},rows=dueRows(),t=today();
+  const over=rows.filter(x=>x.i.d<0).length,soon=rows.filter(x=>x.i.d>=0&&x.i.d<=3).length,wk=rows.filter(x=>x.i.d>3&&x.i.d<=7).length;
+  st.cobros=over?'bad':soon?'warn':wk?'ok':'';
   const lb=lastBackup(),has=S.clients.length+S.transactions.length>0;
-  set('respaldo',has&&(!lb||diffDays(today(),lb)>30)?'!':'');
+  st.respaldo=has&&(!lb||diffDays(t,lb)>30)?'warn':'';
+  const tk=S.tasks.filter(k=>!k.done&&k.date);
+  st.calendario=tk.some(k=>diffDays(k.date,t)<0)?'bad':tk.some(k=>diffDays(k.date,t)===0)?'warn':tk.some(k=>diffDays(k.date,t)<=3)?'ok':'';
+  try{const ck=monthKeys(1)[0],ms=totals([ck])[0],g=S.settings.goal||0;if(g&&ms.inc>=g)st.metas='ok'}catch(e){}
+  if(meta.saveErr||meta.noStorage)st.settings='bad';
+  const X=window.EUKOX&&window.EUKOX.railState;if(X){try{Object.assign(st,X()||{})}catch(e){}}
+  document.querySelectorAll('#rail .rbtn[data-p]').forEach(b=>{const k=b.dataset.p;if(k==='inbox')return;const v=st[k]||'';if(v)b.setAttribute('data-dot',v);else b.removeAttribute('data-dot')});
+  const g=document.querySelector('#rail [data-act="settings"]');if(g){if(st.settings)g.setAttribute('data-dot',st.settings);else g.removeAttribute('data-dot')}
 }
 function clientDueRow(x){
   const c=x.c,wa=waLink(c.phone);
