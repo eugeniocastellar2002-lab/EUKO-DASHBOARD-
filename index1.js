@@ -800,7 +800,8 @@ function ghostOverlay(h,swap){
   if(!done)setTimeout(()=>g.remove(),420);
 }
 function paneClasses(){
-  const p=PANE(),b=document.body,app=document.querySelector('.app'),r0=p&&app?app.getBoundingClientRect():null;
+  /* se anima solo el contenido (.shell): la barra lateral es fixed y no puede quedar dentro de un transform */
+  const p=PANE(),b=document.body,app=document.querySelector('.shell'),r0=p&&app?app.getBoundingClientRect():null;
   b.classList.toggle('pf',p&&isOpen(ov));b.classList.toggle('pp',p&&isOpen(ovR));
   if(!r0||reduced()||!app.animate)return;
   const r1=app.getBoundingClientRect(),dl=r0.left-r1.left;
