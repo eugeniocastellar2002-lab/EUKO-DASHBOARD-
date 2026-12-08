@@ -157,18 +157,49 @@
 
     function setMode(m) {
       if (m === mode || ['negocio', 'personal', 'global'].indexOf(m) < 0) return;
-      I.closeOverlay(true); mode = m; inb.scope = ''; saveMode(); I.buildNav(); renderModeBar();
+      I.closeOverlay(true, 'A'); mode = m; inb.scope = ''; saveMode(); I.buildNav(); renderModeBar();
       ui.view = E.homeView();
       try { history.replaceState(null, '', '#' + ui.view); } catch (e) {}
       I.render(true); window.scrollTo(0, 0); badges();
     }
+    var MODES = [['negocio', 'Negocio', 'briefcase', 'Clientes, cobros y operaciones'], ['personal', 'Personal', 'person', 'Tus finanzas y presupuesto'], ['global', 'Global', 'globe', 'Negocio y personal juntos']];
     function renderModeBar() {
       var b = $('#modebar'); if (!b) return;
-      var items = [['negocio', 'Negocio', 'briefcase'], ['personal', 'Personal', 'person'], ['global', 'Global', 'globe']];
-      var idx = items.findIndex(function (x) { return x[0] === mode; });
-      b.innerHTML = '<div class="modesw glass" role="tablist" aria-label="Modo de trabajo" style="--i:' + idx + '"><span class="mthumb" aria-hidden="true"></span>'
-        + items.map(function (x) { return '<button type="button" role="tab" aria-selected="' + (x[0] === mode) + '" class="mb' + (x[0] === mode ? ' on' : '') + '" data-act="setMode" data-v="' + x[0] + '">' + ico(x[2]) + '<span>' + x[1] + '</span></button>'; }).join('') + '</div>';
+      var cur = MODES.filter(function (x) { return x[0] === mode; })[0] || MODES[0];
+      b.innerHTML = '<div class="mdsel" id="mdsel">'
+        + '<button type="button" class="mdbtn glass" data-act="mdToggle" id="mdbtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Cambiar modo de trabajo: ' + cur[1] + '"><span class="mdi">' + ico(cur[2]) + '</span><span class="mdl">' + cur[1] + '</span><span class="mdc">' + ico('down') + '</span></button>'
+        + '<div class="mdmenu glass" role="listbox" aria-label="Modo de trabajo">'
+        + MODES.map(function (x, i) { return '<button type="button" role="option" aria-selected="' + (x[0] === mode) + '" class="mdo' + (x[0] === mode ? ' on' : '') + '" style="--i:' + i + '" data-act="setMode" data-v="' + x[0] + '"><span class="mdi">' + ico(x[2]) + '</span><span class="mdt"><b>' + x[1] + '</b><small>' + x[3] + '</small></span><span class="mdk">' + (x[0] === mode ? ico('tick') : '') + '</span></button>'; }).join('')
+        + '</div></div>';
     }
+    function mdClose(focus) { var m = $('#mdsel'); if (!m || !m.classList.contains('open')) return; m.classList.remove('open'); var bt = $('#mdbtn'); if (bt) { bt.setAttribute('aria-expanded', 'false'); if (focus) bt.focus({ preventScroll: true }); } }
+    ACT.mdToggle = function () {
+      var m = $('#mdsel'); if (!m) return; var o = !m.classList.contains('open'); m.classList.toggle('open', o);
+      var bt = $('#mdbtn'); if (bt) bt.setAttribute('aria-expanded', o ? 'true' : 'false');
+      if (o) { var bar = $('#modebar'); if (bar) bar.classList.remove('away'); }
+    };
+    document.addEventListener('click', function (e) { var m = $('#mdsel'); if (m && m.classList.contains('open') && !m.contains(e.target)) mdClose(false); });
+    document.addEventListener('keydown', function (e) {
+      var m = $('#mdsel'); if (!m || !m.classList.contains('open')) return;
+      if (e.key === 'Escape') { e.stopPropagation(); mdClose(true); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); var os = [].slice.call(m.querySelectorAll('.mdo')), i = os.indexOf(document.activeElement);
+        i = e.key === 'ArrowDown' ? (i + 1) % os.length : (i <= 0 ? os.length - 1 : i - 1); os[i].focus();
+      }
+    }, true);
+    /* el botón se esconde al bajar y reaparece al subir, al acercar el mouse arriba o al usarlo */
+    (function () {
+      var lastY = window.scrollY, tick = 0;
+      function upd() {
+        tick = 0; var bar = $('#modebar'); if (!bar) return; var y = window.scrollY, m = $('#mdsel');
+        if (m && m.classList.contains('open')) { lastY = y; return; }
+        if (y < 90 || y < lastY - 6) bar.classList.remove('away'); else if (y > lastY + 6) bar.classList.add('away');
+        lastY = y;
+      }
+      window.addEventListener('scroll', function () { if (!tick) tick = requestAnimationFrame(upd); }, { passive: true });
+      document.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && e.clientY < 56 && window.scrollY > 90) { var bar = $('#modebar'); if (bar) bar.classList.remove('away'); } }, { passive: true });
+      document.addEventListener('focusin', function (e) { var bar = $('#modebar'); if (bar && bar.contains(e.target)) bar.classList.remove('away'); });
+    })();
     ACT.setMode = function (el) { setMode(el.dataset.v); };
 
     /* ----- utilidades de datos ----- */
@@ -896,6 +927,48 @@
       return '<article class="card sg rev" style="--d:4"><div class="flex sb"><div class="lbl up">Tarjetas de crédito</div><button class="btn sm ghost" data-act="nav" data-v="p-cuentas">Ver</button></div><div class="ul">'
         + l.slice(0, 3).map(function (a) { var c = cardInfo(a.id, b[a.id]); return '<div class="li fx-acc" data-act="editAcc" data-id="' + esc(a.id) + '" tabindex="0" role="button">' + lead(a, 36) + '<div class="grow"><b>' + esc(a.name) + '</b><small>Disp. ' + copRaw(c.avail) + ' · deuda ' + copRaw(c.debt) + '</small>' + (a.limit ? bar(c.util, c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good') : '') + '</div></div>'; }).join('') + '</div></article>';
     }
+    /* ===== tarjetas del inicio: seguro para gastar, presupuesto y obligaciones (2.3.6b) ===== */
+    function monthEnd(d) { var p = d.split('-'), e = new Date(+p[0], +p[1], 0); return p[0] + '-' + p[1] + '-' + pad(e.getDate()); }
+    function safeInfo(scope) {
+      var t = today(), end = monthEnd(t), left = Math.max(1, dleft(end) + 1);
+      var liquid = scope === 'all' ? scopeBal('personal') + scopeBal('negocio') : scopeBal(scope);
+      var ob = inboxItems(scope).open.filter(function (x) { return x.dir === 'pagar' && x.amt > 0 && (x.show || x.date) <= end; });
+      var tot = sum(ob, function (x) { return x.amt; }), safe = liquid - tot;
+      var ratio = liquid > 0 ? safe / liquid : (safe > 0 ? 1 : 0);
+      var empty = liquid <= 0 && !tot;
+      return { liquid: liquid, ob: ob, tot: tot, safe: safe, left: left, end: end, per: Math.max(0, safe) / left, empty: empty, tone: empty ? 'warn' : safe <= 0 ? 'bad' : ratio < .3 ? 'warn' : 'good', commit: liquid > 0 ? Math.min(100, Math.round(tot / liquid * 100)) : (tot ? 100 : 0) };
+    }
+    function safeHero(scope) {
+      var o = safeInfo(scope), msg = o.empty ? 'Registra tus cuentas e ingresos para calcular cuánto puedes gastar' : o.tone === 'bad' ? 'Tus pagos del mes superan lo que tienes disponible' : o.tone === 'warn' ? 'Ojo: te queda poco margen después de pagar' : 'Después de tus pagos del mes, esto sí puedes gastar';
+      return '<article class="card sg s12 rev ssh ssh-' + o.tone + '" style="--d:1"><div class="ssh-main"><div class="lbl up">' + ico('shield') + 'Seguro para gastar</div>'
+        + '<div class="big">' + I.count(o.safe) + '</div>'
+        + '<div class="ssh-chip">' + msg + '</div>'
+        + '<p class="sub" style="margin:8px 0 0">Hasta el ' + fdate(o.end) + ' · quedan ' + o.left + (o.left === 1 ? ' día' : ' días') + (o.safe > 0 ? ' · unos <b class="num">' + cop(Math.round(o.per)) + '</b> por día' : '') + '</p></div>'
+        + '<div class="ssh-calc"><div class="ssh-r"><span>Disponible hoy</span><b class="num">' + cop(o.liquid) + '</b></div>'
+        + '<div class="ssh-r out"><span>Pagos por hacer (' + o.ob.length + ')</span><b class="num">− ' + cop(o.tot) + '</b></div>'
+        + bar(o.commit, o.tone) + '<small class="sub">' + o.commit + '% de lo disponible ya está comprometido</small></div>'
+        + '<div class="ssh-act"><button class="btn pri" data-act="panel" data-p="inbox">' + ico('inbox') + 'Ver pagos</button>'
+        + (scope === 'all' ? '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button>' : '<button class="btn ghost" data-act="addPTx" data-type="egreso">' + ico('out') + 'Nuevo gasto</button>') + '</div></article>';
+    }
+    function budgetList() {
+      var ck = curMK(), cats = spendByCat(ck);
+      var bud = F().cats.filter(function (c) { return F().bud[c.id]; }).map(function (c) { var sp = (cats.filter(function (x) { return x.id === c.id; })[0] || { v: 0 }).v, lim = F().bud[c.id]; return { c: c, sp: sp, lim: lim, p: Math.round(sp / lim * 100) }; }).sort(function (a, b) { return b.p - a.p; });
+      var tl = sum(bud, function (b) { return b.lim; }), ts = sum(bud, function (b) { return b.sp; }), tp = tl ? Math.round(ts / tl * 100) : 0;
+      return '<article class="card sg s6 rev bpl" style="--d:2"><div class="flex sb"><div class="lbl up">' + ico('target') + 'Presupuesto del mes</div><button class="btn sm ghost" data-act="nav" data-v="p-presup">' + (tl ? 'Ajustar' : 'Definir') + '</button></div>'
+        + (tl ? '<div class="bpl-top"><b class="num">' + cop(ts) + '</b><span class="sub num">de ' + cop(tl) + '</span><span class="bpl-pct ' + pctCls(tp) + '">' + tp + '%</span></div>' + bar(tp)
+          + '<div class="bpl-list">' + bud.slice(0, 6).map(function (b) { var left = b.lim - b.sp; return '<button type="button" class="bpl-r" data-act="fxDrill" data-v="p-mov" data-m="' + ck + '"><span class="bpl-e">' + esc(b.c.ic) + '</span><span class="bpl-n"><b>' + esc(b.c.name) + '</b><small class="num">' + (left >= 0 ? 'Quedan ' + copRaw(left) : 'Te pasaste ' + copRaw(-left)) + '</small></span><span class="bpl-v"><small class="num">' + copRaw(b.sp) + ' / ' + copRaw(b.lim) + '</small>' + bar(b.p) + '</span></button>'; }).join('') + '</div>'
+          + (bud.length > 6 ? '<button class="btn sm ghost bpl-more" data-act="nav" data-v="p-presup">Ver los ' + bud.length + ' topes</button>' : '')
+          : '<p class="sub" style="margin:10px 0 12px">Ponle un tope mensual a Comida, Ocio o lo que quieras controlar y verás aquí cómo vas.</p><button class="btn pri sm" data-act="nav" data-v="p-presup">' + ico('target') + 'Definir topes</button>') + '</article>';
+    }
+    function fixedPanel(scope) {
+      var t = today(), end = monthEnd(t), mk = mkOf(t), it = inboxItems(scope);
+      var open = it.open.filter(function (x) { return x.dir === 'pagar' && x.amt > 0 && (x.show || x.date) <= end; }), paid = it.hist.filter(function (x) { return x.dir === 'pagar' && x.amt > 0 && mkOf(x.date) === mk; });
+      var po = sum(open, function (x) { return x.amt; }), pp = sum(paid, function (x) { return x.amt; }), tot = po + pp, pc = tot ? Math.round(pp / tot * 100) : 0;
+      return '<article class="card sg s6 rev fop" style="--d:3"><div class="flex sb"><div class="lbl up">' + ico('clock') + 'Obligaciones del mes</div><button class="btn sm ghost" data-act="panel" data-p="inbox">Abrir bandeja</button></div>'
+        + (tot ? '<div class="bpl-top"><b class="num">' + cop(po) + '</b><span class="sub">por pagar</span><span class="bpl-pct ' + (pc >= 100 ? 'good' : 'warn') + '">' + pc + '% pagado</span></div>' + bar(pc, 'good') + '<small class="sub num">Pagado ' + copRaw(pp) + ' de ' + copRaw(tot) + ' este mes</small>' : '')
+        + (open.length ? '<div class="ul fop-l">' + open.slice(0, 5).map(inboxRow).join('') + '</div>' + (open.length > 5 ? '<small class="sub">+ ' + (open.length - 5) + ' más en la bandeja</small>' : '') : '<div class="empty" style="padding:18px 0"><b>Todo al día</b>No tienes pagos pendientes este mes.</div>') + '</article>';
+    }
+    function trioHtml(scope) { return safeHero(scope) + budgetList() + fixedPanel(scope); }
     function legendIE() { return '<div class="legend"><span><i style="background:var(--c1)"></i>Ingresos</span><span><i style="background:var(--c5)"></i>Gastos</span></div>'; }
     function actRows(scope, n) { var r = rowsAll(scope).slice(0, 6); return r.length ? r.map(function (x) { return rowHtml(x, scope === 'all'); }).join('') : empty('Todavía no hay movimientos', 'Registra un ingreso o un gasto y aparecerá aquí.'); }
 
@@ -909,6 +982,7 @@
       var it = inboxItems('personal').open.filter(function (x) { return x.dir !== 'alerta' && x.date <= addD(today(), 10); }).slice(0, 4);
       return head(greet() + ', EUKO', 'Tus finanzas de ' + I.mlong(ck) + ', separadas del negocio. Toca cualquier dato para ver su detalle.', '<button class="btn ghost" data-act="addPTx" data-type="egreso">' + ico('out') + 'Gasto</button><button class="btn pri" data-act="addPTx" data-type="ingreso">' + ico('plus') + 'Ingreso</button>')
         + '<div class="grid">'
+        + trioHtml('personal')
         + '<article class="card sg s4 rev" style="--d:1"><div class="lbl up">Ahorro del mes</div><div class="big">' + I.count(sv) + '</div><div class="flex">' + I.delta(sv, psv) + '<span class="sub">vs. mes anterior</span></div>'
         + '<div class="minis">' + (cats.length ? cats.slice(0, 3).map(function (c) { return '<button class="mini tap" data-act="fxDrill" data-v="p-mov" data-m="' + ck + '"><b class="num mv">' + I.kfmt(c.v) + '</b><span>' + esc(c.k) + '</span></button>'; }).join('') : '<div class="mini" style="grid-column:1/-1"><span>Sin gastos este mes todavía</span></div>') + '</div>'
         + '<div class="btnrow"><button class="btn dark" data-act="addPTx" data-type="egreso">' + ico('out') + 'Nuevo gasto</button><button class="btn ghost" data-act="nav" data-v="p-reporte">' + ico('chart') + 'Reportes</button></div></article>'
@@ -919,12 +993,8 @@
         + (cardList('personal').length ? hkpi('Deuda tarjetas', 'card', I.count(debtTotal('personal')), '<span class="sub">' + cardList('personal').length + ' tarjeta' + (cardList('personal').length === 1 ? '' : 's') + '</span>', 5, false, tapK('p-cuentas', '', 'Ver mis tarjetas')) : hkpi('Por pagar', 'clock', I.count(pendSum), '<span class="sub">' + pend.length + (pend.length === 1 ? ' pago pendiente' : ' pagos pendientes') + '</span>', 5, false, tapK('p-mov', '', 'Ver movimientos')))
         + '</div>'
         + '<article class="card sg s4 rev" style="--d:3"><div class="flex sb wrap"><h2 class="ct">Ingresos vs gastos</h2>' + legendIE() + '</div><p class="sub" style="margin:2px 0 8px">Últimos 6 meses · sin transferencias entre bolsillos</p><div class="chartbox">' + bars(ms) + '</div></article>'
-        + '<div class="s4 stack">'
-        + '<article class="card sg rev" style="--d:4"><div class="flex sb"><div class="lbl">' + ico('target') + 'Presupuesto del mes</div><button class="btn sm ghost" data-act="nav" data-v="p-presup">' + (tl ? 'Ver' : 'Definir') + '</button></div>'
-        + (tl ? bar(tp) + '<div class="flex sb"><b class="num">' + cop(ts) + '</b><span class="sub num">de ' + cop(tl) + ' · ' + tp + '%</span></div>' + bud.slice(0, 2).map(function (b) { return '<div class="fx-bud"><div class="flex sb"><span>' + esc(b.c.ic) + ' <b>' + esc(b.c.name) + '</b></span><small class="num">' + b.p + '%</small></div>' + bar(b.p) + '</div>'; }).join('') : '<p class="sub" style="margin:8px 0 0">Ponle un tope mensual a Comida, Ocio o lo que quieras controlar.</p>') + '</article>'
-        + miniCards('personal')
-        + '<article class="card sg rev" style="--d:5"><div class="lbl up" style="margin-bottom:6px">Próximos pagos</div>' + (it.length ? '<div class="ul">' + it.map(inboxRow).join('') + '</div>' : '<div class="empty" style="padding:18px 0"><b>Todo al día</b>No tienes pagos en los próximos 10 días.</div>') + '</article></div>'
-        + '<article class="card sg s8 rev" style="--d:6"><div class="flex sb" style="margin-bottom:8px"><h2 class="ct">Actividad reciente</h2><button class="btn sm ghost" data-act="nav" data-v="p-mov">Ver todo</button></div><div class="ul">' + actRows('personal') + '</div></article>'
+        + (cardList('personal').length ? '<div class="s4 stack">' + miniCards('personal') + '</div>' : '')
+        + '<article class="card sg ' + (cardList('personal').length ? 's8' : 's12') + ' rev" style="--d:6"><div class="flex sb" style="margin-bottom:8px"><h2 class="ct">Actividad reciente</h2><button class="btn sm ghost" data-act="nav" data-v="p-mov">Ver todo</button></div><div class="ul">' + actRows('personal') + '</div></article>'
         + '</div>';
     };
 
@@ -939,6 +1009,7 @@
       var net = util + p.extra - p.exp;
       return head(greet() + ', EUKO', 'Negocio y finanzas personales juntos en ' + I.mlong(ck) + '. Toca cualquier dato para ver su detalle.', '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button><button class="btn pri" data-act="addTx" data-type="ingreso">' + ico('plus') + 'Ingreso</button>')
         + '<div class="grid">'
+        + trioHtml('all')
         + '<article class="card sg s4 rev" style="--d:1"><div class="lbl up">Utilidad del negocio del mes</div><div class="big">' + I.count(util) + '</div><div class="flex">' + I.delta(util, putil) + '<span class="sub">vs. mes anterior</span></div>'
         + '<div class="minis"><div class="mini"><b class="num mv">' + I.kfmt(scopeBal('negocio')) + '</b><span>Negocio</span></div><div class="mini"><b class="num mv">' + I.kfmt(scopeBal('personal')) + '</b><span>Personal</span></div><div class="mini"><b class="num mv">' + I.kfmt(dr) + '</b><span>Sueldo</span></div></div>'
         + '<div class="btnrow"><button class="btn dark" data-act="addClient">' + ico('users') + 'Nuevo cliente</button><button class="btn ghost" data-act="nav" data-v="g-reporte">' + ico('chart') + 'Reportes</button></div></article>'
@@ -952,8 +1023,7 @@
         + '<div class="s4 stack">'
         + '<article class="card sg rev" style="--d:4"><div class="lbl up" style="margin-bottom:6px">Cómo se movió el mes</div><div class="fx-flow">' + flow.map(function (f) { return '<div class="fx-fl"><span>' + f[0] + '</span><b class="num ' + f[2] + '">' + cop(f[1]) + '</b></div>'; }).join('') + '<div class="fx-fl tot"><span>Resultado del mes</span><b class="num ' + (net < 0 ? 'out' : 'in') + '">' + cop(net) + '</b></div></div></article>'
         + miniCards('all')
-        + '<article class="card sg rev" style="--d:5"><div class="flex sb"><div class="lbl up">Pendientes próximos</div><button class="btn sm ghost" data-act="panel" data-p="inbox">Abrir</button></div>' + (it.length ? '<div class="ul">' + it.map(inboxRow).join('') + '</div>' : '<div class="empty" style="padding:18px 0"><b>Todo al día</b>No hay pendientes en los próximos días.</div>') + '</article></div>'
-        + '<article class="card sg s8 rev" style="--d:6"><div class="flex sb" style="margin-bottom:8px"><h2 class="ct">Actividad reciente</h2><button class="btn sm ghost" data-act="nav" data-v="g-mov">Ver todo</button></div><div class="ul">' + actRows('all') + '</div></article>'
+
         + '</div>';
     };
 
