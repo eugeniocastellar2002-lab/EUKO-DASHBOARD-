@@ -1439,7 +1439,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):
   body{padding-left:88px}
   .shell{grid-template-columns:minmax(0,1fr);margin-top:0}
   .dockwrap{left:88px}
-  .top{position:fixed;top:calc(var(--safe-t) + 12px);left:12px;right:auto;bottom:12px;width:64px;z-index:58;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;padding:10px 8px;border-radius:32px;min-height:0;transition:width .46s var(--ease-sheet),box-shadow .3s}
+  .top{position:fixed;top:calc(var(--safe-t) + 12px);left:12px;right:auto;bottom:12px;width:64px;z-index:58;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px;padding:10px 8px;border-radius:32px;min-height:0;transition:width .38s cubic-bezier(.22,1,.36,1),box-shadow .3s}
   .top.glass{border-radius:32px;background:radial-gradient(130% 90% at 50% -25%,var(--lq-spec),transparent 62%),linear-gradient(150deg,var(--pop-bg),var(--pop-bg))!important;-webkit-backdrop-filter:blur(18px) saturate(160%)!important;backdrop-filter:blur(18px) saturate(160%)!important}
   .top>*{flex:none;min-width:0}
   .top .brand{order:1;padding:2px 0 2px 4px;gap:12px;min-height:44px;overflow:hidden;justify-content:flex-start}
