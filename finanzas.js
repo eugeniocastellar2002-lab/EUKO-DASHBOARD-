@@ -165,9 +165,9 @@
     var MODES = [['negocio', 'Negocio', 'briefcase', 'Clientes, cobros y operaciones'], ['personal', 'Personal', 'person', 'Tus finanzas y presupuesto'], ['global', 'Global', 'globe', 'Negocio y personal juntos']];
     function renderModeBar() {
       var b = $('#modebar'); if (!b) return;
-      var cur = MODES.filter(function (x) { return x[0] === mode; })[0] || MODES[0];
+      var cur = MODES.filter(function (x) { return x[0] === mode; })[0] || MODES[0], was = $('#mdsel') && $('#mdsel').classList.contains('open');
       b.innerHTML = '<div class="mdsel" id="mdsel">'
-        + '<button type="button" class="mdbtn glass" data-act="mdToggle" id="mdbtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Cambiar modo de trabajo: ' + cur[1] + '"><span class="mdi">' + ico(cur[2]) + '</span><span class="mdl">' + cur[1] + '</span><span class="mdc">' + ico('down') + '</span></button>'
+        + '<button type="button" class="mdbtn" data-act="mdToggle" id="mdbtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Cambiar modo de trabajo: ' + cur[1] + '" title="Modo: ' + cur[1] + '"><span class="mdi">' + ico(cur[2]) + '</span><span class="mdl">Modo · ' + cur[1] + '</span></button>'
         + '<div class="mdmenu glass" role="listbox" aria-label="Modo de trabajo">'
         + MODES.map(function (x, i) { return '<button type="button" role="option" aria-selected="' + (x[0] === mode) + '" class="mdo' + (x[0] === mode ? ' on' : '') + '" style="--i:' + i + '" data-act="setMode" data-v="' + x[0] + '"><span class="mdi">' + ico(x[2]) + '</span><span class="mdt"><b>' + x[1] + '</b><small>' + x[3] + '</small></span><span class="mdk">' + (x[0] === mode ? ico('tick') : '') + '</span></button>'; }).join('')
         + '</div></div>';
@@ -176,7 +176,6 @@
     ACT.mdToggle = function () {
       var m = $('#mdsel'); if (!m) return; var o = !m.classList.contains('open'); m.classList.toggle('open', o);
       var bt = $('#mdbtn'); if (bt) bt.setAttribute('aria-expanded', o ? 'true' : 'false');
-      if (o) { var bar = $('#modebar'); if (bar) bar.classList.remove('away'); }
     };
     document.addEventListener('click', function (e) { var m = $('#mdsel'); if (m && m.classList.contains('open') && !m.contains(e.target)) mdClose(false); });
     document.addEventListener('keydown', function (e) {
@@ -187,19 +186,6 @@
         i = e.key === 'ArrowDown' ? (i + 1) % os.length : (i <= 0 ? os.length - 1 : i - 1); os[i].focus();
       }
     }, true);
-    /* el botón se esconde al bajar y reaparece al subir, al acercar el mouse arriba o al usarlo */
-    (function () {
-      var lastY = window.scrollY, tick = 0;
-      function upd() {
-        tick = 0; var bar = $('#modebar'); if (!bar) return; var y = window.scrollY, m = $('#mdsel');
-        if (m && m.classList.contains('open')) { lastY = y; return; }
-        if (y < 90 || y < lastY - 6) bar.classList.remove('away'); else if (y > lastY + 6) bar.classList.add('away');
-        lastY = y;
-      }
-      window.addEventListener('scroll', function () { if (!tick) tick = requestAnimationFrame(upd); }, { passive: true });
-      document.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && e.clientY < 56 && window.scrollY > 90) { var bar = $('#modebar'); if (bar) bar.classList.remove('away'); } }, { passive: true });
-      document.addEventListener('focusin', function (e) { var bar = $('#modebar'); if (bar && bar.contains(e.target)) bar.classList.remove('away'); });
-    })();
     ACT.setMode = function (el) { setMode(el.dataset.v); };
 
     /* ----- utilidades de datos ----- */
@@ -1353,6 +1339,17 @@
       var ib = $('#inboxbtn'); if (ib) { if (n) ib.setAttribute('data-badge', s); else ib.removeAttribute('data-badge'); ib.classList.toggle('alert', n > 0); }
       document.querySelectorAll('#rail .rbtn[data-p="inbox"]').forEach(function (b) { if (n) b.setAttribute('data-badge', s); else b.removeAttribute('data-badge'); });
     }
+    /* puntos del riel: verde = aviso, amarillo = alerta, rojo = pendiente */
+    E.railState = function () {
+      var sc = mode === 'personal' ? 'personal' : mode === 'global' ? 'all' : 'negocio', it = inboxItems(sc).open, o = {}, t = today();
+      var al = it.filter(function (x) { return x.dir === 'alerta'; });
+      if (mode !== 'negocio') { o.diagnostico = al.some(function (x) { return /^(Te pasaste|Saldo negativo)/.test(x.title); }) ? 'bad' : al.some(function (x) { return /^Cerca/.test(x.title); }) ? 'warn' : ''; }
+      var neg = al.some(function (x) { return /^Saldo negativo/.test(x.title); });
+      var cc = it.filter(function (x) { return x.dir === 'pagar' && /^cc/.test(x.key); });
+      var ccOver = cc.some(function (x) { return !x.rem; }), ccSoon = cc.some(function (x) { return x.rem && x.date <= t; });
+      o.cuentas = (neg || ccOver) ? 'bad' : ccSoon ? 'warn' : '';
+      return o;
+    };
     E.afterRender = function () { badges(); };
     var NK = 'euko-notified';
     function notifyCheck(manual) {
