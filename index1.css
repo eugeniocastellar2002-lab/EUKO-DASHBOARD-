@@ -1925,3 +1925,56 @@ html.scr .blob,html.scr .bg *{animation-play-state:paused!important}
 @media (max-width:572px){.fl .ddb,.ef .ddb{font-size:16px}}
 
 @media (max-width:900px){:root:not([data-skin]) .top.glass,:root:not([data-skin]) .dock.glass{-webkit-backdrop-filter:blur(24px) saturate(180%) brightness(1.06)!important;backdrop-filter:blur(24px) saturate(180%) brightness(1.06)!important}}
+
+/* ---------- 49. Liquid Glass v2: cristal limpio, refracción solo en el borde, reflejo que sigue al puntero ---------- */
+:root:not([data-skin]){
+  --lg-bg:linear-gradient(135deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,.015) 48%,rgba(255,255,255,.05) 100%);
+  --lg-tint:rgba(9,13,24,.24);
+  --lg-bd:transparent;
+  --lg-sp:none;
+  --lg-sh:inset 0 0 24px -8px rgba(255,255,255,.07),0 22px 44px -14px rgba(0,0,0,.62),0 2px 8px rgba(0,0,0,.34);
+  --lg-rim:linear-gradient(135deg,rgba(255,255,255,.78) 0%,rgba(255,255,255,.16) 26%,rgba(255,255,255,.05) 55%,rgba(255,255,255,.16) 78%,rgba(255,255,255,.52) 100%);
+  --lg-glow:rgba(255,255,255,.16);--lg-glow2:rgba(255,255,255,.95);
+  --lg-fx:blur(9px) saturate(185%) contrast(1.04);
+}
+:root[data-theme="light"]:not([data-skin]){
+  --lg-bg:linear-gradient(135deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.2) 50%,rgba(255,255,255,.42) 100%);
+  --lg-tint:rgba(255,255,255,0);
+  --lg-sh:inset 0 0 24px -8px #fff,0 18px 40px -16px rgba(40,50,80,.32),0 2px 8px rgba(40,50,80,.12);
+  --lg-rim:linear-gradient(135deg,#fff 0%,rgba(255,255,255,.4) 30%,rgba(255,255,255,.18) 55%,rgba(255,255,255,.5) 80%,#fff 100%);
+  --lg-glow:rgba(255,255,255,.5);--lg-glow2:#fff;
+  --lg-fx:blur(12px) saturate(180%);
+}
+@media (prefers-color-scheme:light){:root:not([data-theme]):not([data-skin]){
+  --lg-bg:linear-gradient(135deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.2) 50%,rgba(255,255,255,.42) 100%);
+  --lg-tint:rgba(255,255,255,0);
+  --lg-sh:inset 0 0 24px -8px #fff,0 18px 40px -16px rgba(40,50,80,.32),0 2px 8px rgba(40,50,80,.12);
+  --lg-rim:linear-gradient(135deg,#fff 0%,rgba(255,255,255,.4) 30%,rgba(255,255,255,.18) 55%,rgba(255,255,255,.5) 80%,#fff 100%);
+  --lg-glow:rgba(255,255,255,.5);--lg-glow2:#fff;--lg-fx:blur(12px) saturate(180%)}}
+:root:not([data-skin]) .top.glass,:root:not([data-skin]) .dock.glass{
+  background:var(--lg-bg),var(--lg-tint)!important;
+  border-color:transparent!important;box-shadow:var(--lg-sh)!important;
+  -webkit-backdrop-filter:var(--lg-fx)!important;backdrop-filter:var(--lg-fx)!important;
+  --lx:30%;--ly:0px}
+/* aro de luz (borde fino con brillo en las esquinas) + resplandor interior que sigue al puntero */
+:root:not([data-skin]) .top.glass::after,:root:not([data-skin]) .dock.glass::after{
+  content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.25px;pointer-events:none;z-index:3;
+  background:radial-gradient(150px circle at var(--lx) var(--ly),var(--lg-glow2),transparent 70%),var(--lg-rim);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask-composite:exclude}
+:root:not([data-skin]) .top.glass::before,:root:not([data-skin]) .dock.glass::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  background:radial-gradient(240px circle at var(--lx) var(--ly),var(--lg-glow),transparent 72%),linear-gradient(180deg,rgba(255,255,255,.07),transparent 38%);
+  opacity:.9;transition:opacity .3s}
+/* refracción real del borde: solo Chromium de escritorio (la activa el JS con html.lgx) */
+@media (hover:hover) and (min-width:901px){
+  :root.lgx:not([data-skin]) .top.glass{-webkit-backdrop-filter:url(#lg-top) var(--lg-fx)!important;backdrop-filter:url(#lg-top) var(--lg-fx)!important}
+  :root.lgx:not([data-skin]) .dock.glass{-webkit-backdrop-filter:url(#lg-dock) var(--lg-fx)!important;backdrop-filter:url(#lg-dock) var(--lg-fx)!important}
+}
+/* móvil: barra superior e inferior, cristal con desenfoque fuerte y tinte para que no se lea el texto de abajo */
+@media (max-width:900px){
+  :root:not([data-skin]) .top.glass,:root:not([data-skin]) .dock.glass{
+    -webkit-backdrop-filter:blur(20px) saturate(190%)!important;backdrop-filter:blur(20px) saturate(190%)!important}
+  :root:not([data-skin]):not([data-theme="light"]) .top.glass,:root:not([data-skin]):not([data-theme="light"]) .dock.glass{--lg-tint:rgba(9,13,24,.34)}
+}
+@media (prefers-reduced-motion:reduce){.lens{scale:none!important}}
