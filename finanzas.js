@@ -60,6 +60,7 @@
       if (a.kind === 'credito') {
         var q = o.acc[o.acc.length - 1], dd = function (v) { v = Math.round(Number(v)) || 0; return v >= 1 && v <= 31 ? v : 0; };
         q.kind = 'credito'; q.limit = Math.max(0, Math.round(Number(a.limit)) || 0); q.cut = dd(a.cut); q.due = dd(a.due); q.fee = Math.max(0, Math.round(Number(a.fee)) || 0); q.feeDay = dd(a.feeDay); q.feeSince = /^\d{4}-\d{2}$/.test(String(a.feeSince)) ? a.feeSince : ''; q.pay = str(a.pay).slice(0, 40);
+        q.holder = str(a.holder).toUpperCase().slice(0, 26); q.last4 = /^\d{4}$/.test(str(a.last4)) ? str(a.last4) : ''; q.exp = /^(0[1-9]|1[0-2])\/\d{2}$/.test(str(a.exp)) ? str(a.exp) : ''; q.net = ['visa', 'mc', 'amex'].indexOf(a.net) >= 0 ? a.net : ''; q.color = /^#[0-9a-fA-F]{6}$/.test(str(a.color)) ? str(a.color) : '';
       }
     });
     if (!has || !Array.isArray(r.cats)) o.cats = clone(DEF_CATS);
@@ -418,6 +419,7 @@
       return '<div class="mh"><h2>' + (isNew ? 'Nueva cuenta, banco o tarjeta' : (cc ? 'Editar tarjeta de crédito' : 'Editar cuenta')) + '</h2>' + I.xbtn + '</div>'
         + '<form class="ef-form' + (cc ? ' cc-mode' : '') + '" data-form="acc" data-id="' + esc(a.id || '') + '" autocomplete="off"><input type="hidden" name="kind" value="' + (cc ? 'credito' : 'cuenta') + '"><div class="ef">'
         + '<div class="ef-hero ef-kind"><div class="ef-cap">¿Qué vas a crear?</div><div class="seg2" role="group" aria-label="Tipo de cuenta"><button type="button" class="' + (cc ? '' : 'on') + '" data-act="accKind" data-v="cuenta">Cuenta o bolsillo</button><button type="button" class="' + (cc ? 'on' : '') + '" data-act="accKind" data-v="credito">Tarjeta de crédito</button></div></div>'
+        + '<div class="ef-hero cc-on ccprev" data-ccprev>' + ccFace(a, { cls: 'prev' }) + '</div>'
         + fs('Banco y nombre', '<div class="full">' + I.entPicker('ent', a.ent || '', { label: 'Banco o billetera: elígelo o escribe uno nuevo' }) + '</div>'
           + '<label class="fl full">Nombre (opcional)<input name="name" maxlength="40" value="' + esc(a.name || '') + '" placeholder="Opcional: uso el nombre del banco"></label>'
           + '<label class="fl">Pertenece a<select name="scope"><option value="personal"' + (a.scope !== 'negocio' ? ' selected' : '') + '>Personal</option><option value="negocio"' + (a.scope === 'negocio' ? ' selected' : '') + '>Negocio</option></select></label>'
@@ -425,6 +427,11 @@
         + fs('Saldo', '<label class="fl full">Saldo inicial (COP)<input name="open" data-money inputmode="numeric" value="' + (a.open && !cc ? I.group(Math.abs(a.open)) : '') + '" placeholder="0"></label>', 'cc-off')
         + fs('Cupo y deuda', '<label class="fl">Cupo total (COP)<input name="limit" data-money inputmode="numeric" value="' + (a.limit ? I.group(a.limit) : '') + '" placeholder="5.000.000"></label>'
           + '<label class="fl">Deuda actual (COP)<input name="debt" data-money inputmode="numeric" value="' + (cc && a.open ? I.group(Math.abs(a.open)) : '') + '" placeholder="0"></label>', 'cc-on')
+        + fs('Datos de la tarjeta', '<label class="fl full">Titular<input name="holder" maxlength="26" value="' + esc(a.holder || '') + '" placeholder="Como aparece en la tarjeta" autocapitalize="characters"></label>'
+          + '<label class="fl">Últimos 4 dígitos<input name="last4" inputmode="numeric" maxlength="4" value="' + esc(a.last4 || '') + '" placeholder="1234"></label>'
+          + '<label class="fl">Vence (MM/AA)<input name="exp" inputmode="numeric" maxlength="5" value="' + esc(a.exp || '') + '" placeholder="08/29"></label>'
+          + '<label class="fl full">Red<select name="net"><option value="">Sin red</option><option value="visa"' + (a.net === 'visa' ? ' selected' : '') + '>Visa</option><option value="mc"' + (a.net === 'mc' ? ' selected' : '') + '>Mastercard</option><option value="amex"' + (a.net === 'amex' ? ' selected' : '') + '>American Express</option></select></label>'
+          + '<div class="full"><div class="elbl">Color de la tarjeta</div><div class="ccsw"><label class="sw auto" title="Color del banco"><input type="radio" name="color" value=""' + (a.color ? '' : ' checked') + '><span>Auto</span></label>' + CC_COLORS.map(function (c) { return '<label class="sw" title="' + c + '"><input type="radio" name="color" value="' + c + '"' + (a.color === c ? ' checked' : '') + '><span style="--c:' + c + '"></span></label>'; }).join('') + '</div><p class="hint">Solo guardamos los últimos 4 dígitos. Nunca escribas el número completo ni el código de seguridad.</p></div>', 'cc-on')
         + fs('Fechas del extracto', dayIn('cut', 'Día de corte (1-31)', a.cut, 'Ej. 15') + dayIn('due', 'Día límite de pago (1-31)', a.due, 'Ej. 5')
           + '<p class="hint full" id="ccprev">Lo que compres hasta el corte se paga el día límite siguiente. Ej.: corte el 15 y límite el 5: una compra del 8 se paga el 5 del mes siguiente; una del 17, el 5 del mes que sigue a ese.</p>', 'cc-on')
         + fs('Cuota de manejo y pago', '<label class="fl">Cuota de manejo mensual (COP)<input name="fee" data-money inputmode="numeric" value="' + (a.fee ? I.group(a.fee) : '') + '" placeholder="0 si no tiene"></label>' + dayIn('feeDay', 'Día en que se cobra la cuota', a.feeDay, 'Ej. 5')
@@ -535,6 +542,9 @@
           var cut = dd(v.cut, 'El día de corte'), due = dd(v.due, 'El día límite de pago'), fd = dd(v.feeDay, 'El día de cobro'); if (cut < 0 || due < 0 || fd < 0) return;
           var fee = I.numOnly(v.fee); if (fee && !fd) { I.toast('Indica el día del mes en que se cobra la cuota de manejo'); return; }
           o.kind = 'credito'; o.open = -I.numOnly(v.debt); o.limit = limit; o.cut = cut; o.due = due; o.fee = fee; o.feeDay = fd; o.feeSince = fee ? (old.feeSince || curMK()) : ''; o.pay = String(v.pay || '').slice(0, 40);
+          o.holder = String(v.holder || '').trim().toUpperCase().slice(0, 26); o.last4 = String(v.last4 || '').replace(/\D/g, '').slice(0, 4); if (o.last4 && o.last4.length < 4) { I.toast('Escribe los 4 últimos dígitos'); return; }
+          o.exp = String(v.exp || '').trim(); if (o.exp && !/^(0[1-9]|1[0-2])\/\d{2}$/.test(o.exp)) { I.toast('La fecha de vencimiento va como MM/AA'); return; }
+          o.net = ['visa', 'mc', 'amex'].indexOf(v.net) >= 0 ? v.net : ''; o.color = /^#[0-9a-fA-F]{6}$/.test(v.color || '') ? v.color : '';
         }
         I.snap(); var i = F().acc.findIndex(function (a) { return a.id === id; }); if (i >= 0) F().acc[i] = o; else F().acc.push(o);
         I.closeOverlay(true); I.commit(f.dataset.id ? (cc ? 'Tarjeta actualizada' : 'Cuenta actualizada') : (cc ? 'Tarjeta creada' : 'Cuenta creada'), true);
@@ -837,6 +847,32 @@
       if (a.scope === 'personal') { I.openOverlay(ptxForm({ acc: a.id }, 'egreso')); return; }
       if (ACT.addTx) { ACT.addTx({ dataset: { type: 'egreso' } }); setTimeout(function () { var s = document.querySelector('select[name=account]'); if (s) { s.value = a.id; s.dispatchEvent(new Event('change', { bubbles: true })); } }, 60); }
     };
+    /* vista previa en vivo de la tarjeta mientras se crea o edita */
+    var ccRaf = 0;
+    function ccPrev(f) {
+      var w = f.querySelector('[data-ccprev]'); if (!w) return; var g = function (n) { var el = f.elements[n]; return el ? el.value : ''; }, col = f.querySelector('input[name=color]:checked');
+      var a = { ent: I.resolveEnt(g('ent')), name: g('name'), holder: g('holder').toUpperCase(), last4: g('last4').replace(/\D/g, '').slice(0, 4), exp: g('exp'), net: g('net'), color: col ? col.value : '' };
+      w.innerHTML = ccFace(a, { cls: 'prev' });
+    }
+    ['input', 'change', 'click'].forEach(function (ev) {
+      document.addEventListener(ev, function (e) {
+        var t = e.target; if (!t || !t.closest) return; var f = t.closest('form[data-form=acc]'); if (!f) return;
+        if (ev === 'input' && t.name === 'exp') { var d = t.value.replace(/\D/g, '').slice(0, 4); t.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d; }
+        if (ev === 'input' && t.name === 'last4') t.value = t.value.replace(/\D/g, '').slice(0, 4);
+        cancelAnimationFrame(ccRaf); ccRaf = requestAnimationFrame(function () { setTimeout(function () { ccPrev(f); }, 0); });
+      }, true);
+    });
+    /* inclinación 3D y brillo que sigue al puntero */
+    (function () {
+      var cur = null;
+      document.addEventListener('pointermove', function (e) {
+        if (e.pointerType === 'touch') return; var c = e.target.closest && e.target.closest('.ccf');
+        if (cur && cur !== c) { cur.classList.remove('hov'); cur.style.removeProperty('--rx'); cur.style.removeProperty('--ry'); }
+        cur = c; if (!c) return; var b = c.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+        c.classList.add('hov'); c.style.setProperty('--rx', ((.5 - y) * 14).toFixed(2) + 'deg'); c.style.setProperty('--ry', ((x - .5) * 18).toFixed(2) + 'deg'); c.style.setProperty('--mx', (x * 100).toFixed(1) + '%'); c.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+      }, { passive: true });
+      document.addEventListener('pointerleave', function () { if (cur) { cur.classList.remove('hov'); cur.style.removeProperty('--rx'); cur.style.removeProperty('--ry'); cur = null; } }, true);
+    })();
     ACT.accKind = function (el) {
       var f = el.closest('form'); if (!f) return; var cc = el.dataset.v === 'credito';
       f.elements.kind.value = cc ? 'credito' : 'cuenta'; f.classList.toggle('cc-mode', cc);
@@ -879,10 +915,38 @@
       if (!c.debt) return '<b class="good">✅ Paz y salvo</b> · no debes nada';
       return '<b class="good">Al día</b> · nada por pagar ahora';
     }
+
+    /* ===== tarjeta de crédito visual: color del banco, chip, número, titular, vence y red ===== */
+    function hexRgb(h) { h = String(h || '').replace('#', ''); if (h.length !== 6) return null; var n = parseInt(h, 16); return isNaN(n) ? null : [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+    function lum(c) { return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255; }
+    function hslHex(h, s, l) { s /= 100; l /= 100; var k = function (n) { return (n + h / 30) % 12; }, a = s * Math.min(l, 1 - l), f = function (n) { var v = l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return ('0' + Math.round(v * 255).toString(16)).slice(-2); }; return '#' + f(0) + f(8) + f(4); }
+    function accEnt(a) { var raw = a && a.ent ? I.resolveEnt(a.ent) : ''; return raw ? (I.entById(raw) || null) : null; }
+    function accColor(a) {
+      if (a && /^#[0-9a-fA-F]{6}$/.test(a.color || '')) return a.color;
+      var e = accEnt(a);
+      if (e) { var bg = hexRgb(e.bg), fg = hexRgb(e.fg); return (bg && lum(bg) < 0.14 && fg && lum(fg) > 0.15) ? e.fg : e.bg; }
+      if (a && a.ent) { var h = 0, v = String(a.ent); for (var i = 0; i < v.length; i++) h = (h * 31 + v.charCodeAt(i)) >>> 0; return hslHex(h % 360, 55, 46); }
+      return '#5b7cff';
+    }
+    var CC_COLORS = ['#5b7cff', '#820AD1', '#E6007E', '#CC0000', '#FF5A00', '#FDDA24', '#00A94F', '#0F7B5C', '#0A3A8C', '#1B1B1F'];
+    function ccNet(n) {
+      return n === 'visa' ? '<i class="ccf-visa">VISA</i>' : n === 'mc' ? '<i class="ccf-mc"><b></b><b></b></i>' : n === 'amex' ? '<i class="ccf-amex">AMEX</i>' : '';
+    }
+    function ccFace(a, o) {
+      o = o || {}; var col = accColor(a), rgb = hexRgb(col), lt = rgb && lum(rgb) > 0.6, e = accEnt(a);
+      var last = /^\d{4}$/.test(a.last4 || '') ? a.last4 : '••••', bank = e ? e.n : (a.ent ? I.entName(a.ent) : (a.name || 'Tu banco'));
+      return '<div class="ccf' + (lt ? ' lt' : '') + (o.cls ? ' ' + o.cls : '') + '" style="--cc:' + col + '" data-ccf>'
+        + '<span class="ccf-sh"></span><span class="ccf-gl"></span>'
+        + '<div class="ccf-t">' + lead(a, 32) + '<b class="ccf-bk">' + esc(bank) + '</b><svg class="ccf-nfc" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8.5a5 5 0 0 1 0 7M10.5 6a8.5 8.5 0 0 1 0 12M14 3.5a12 12 0 0 1 0 17"/></svg></div>'
+        + '<div class="ccf-m"><span class="ccf-chip"><i></i><i></i><i></i></span></div>'
+        + '<div class="ccf-n num">•••• •••• •••• ' + esc(last) + '</div>'
+        + '<div class="ccf-b"><div><small>Titular</small><b>' + esc(a.holder || 'NOMBRE DEL TITULAR') + '</b></div><div><small>Vence</small><b>' + esc(a.exp || 'MM/AA') + '</b></div><span class="ccf-net">' + ccNet(a.net) + '</span></div></div>';
+    }
     function cardHtml(c, d, cls) {
       var a = c.acc, nc = a.cut ? nextOcc(a.cut) : '', pc = c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good';
-      return '<article class="card sg ' + (cls || 's6') + ' rev fx-cc" style="--d:' + (d || 1) + '">'
-        + '<div class="fx-cc-top">' + lead(a, 44) + '<div class="grow"><b>' + esc(a.name) + '</b><small>Tarjeta de crédito · ' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><button class="iconbtn sm" data-act="editAcc" data-id="' + esc(a.id) + '" aria-label="Ver ' + esc(a.name) + '" data-tip="Ver tarjeta">' + ico('eye') + '</button></div>'
+      return '<article class="card sg ' + (cls || 's6') + ' rev fx-cc" style="--d:' + (d || 1) + ';--cc:' + accColor(a) + '">'
+        + '<div class="ccf-wrap" data-act="editAcc" data-id="' + esc(a.id) + '" role="button" tabindex="0" aria-label="Ver tarjeta ' + esc(a.name) + '">' + ccFace(a) + '</div>'
+        + '<div class="fx-cc-top"><div class="grow"><b>' + esc(a.name) + '</b><small>Tarjeta de crédito · ' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><button class="iconbtn sm" data-act="editAcc" data-id="' + esc(a.id) + '" aria-label="Ver ' + esc(a.name) + '" data-tip="Ver tarjeta">' + ico('eye') + '</button></div>'
         + '<div class="fx-cc-av"><span class="lbl">Cupo disponible</span><b class="num">' + cop(a.limit ? c.avail : 0) + '</b><small>' + (a.limit ? 'de ' + copRaw(a.limit) + ' · usado ' + c.util + '%' : 'Sin cupo definido') + '</small></div>'
         + (a.limit ? bar(c.util, pc) : '')
         + '<div class="fx-cc-g"><div><span>Deuda total</span><b class="num ' + (c.debt ? 'out' : '') + '">' + cop(c.debt) + '</b></div><div><span>Pagar ahora</span><b class="num ' + (c.over ? 'out' : '') + '">' + cop(c.exig) + '</b></div><div><span>Por facturar</span><b class="num">' + cop(c.unb) + '</b></div></div>'
@@ -1103,7 +1167,7 @@
       var pay = a.pay && accById(a.pay) ? accChip(accById(a.pay)) : '';
       var estado = c.state === 'zero' ? '<div class="vw-state ok">✅ Paz y salvo · no debes nada</div>' : c.state === 'mora' ? '<div class="vw-state bad">⚠️ Tienes ' + copRaw(c.over) + ' vencidos. Abónalos cuanto antes.</div>' : c.state === 'pagar' ? '<div class="vw-state warn">Debes pagar ' + copRaw(c.first.amt) + (c.first.due ? ' antes del ' + fdate(c.first.due) + ' (en ' + dleft(c.first.due) + ' d)' : '') + '</div>' : '<div class="vw-state ok">Al día · nada por pagar ahora, solo lo que está por facturar</div>';
       vwOpen(vwHead('Tarjeta de crédito')
-        + '<div class="vw-face cc"><div class="vw-face-t">' + lead(a, 48) + '<div class="grow"><b>' + esc(a.name) + '</b><small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><span class="vw-chip">' + ico('card') + '</span></div>'
+        + ccFace(a, { cls: 'big flipin' }) + '<div class="vw-face cc ccd" style="--cc:' + accColor(a) + '">'
         + '<small class="lbl">Cupo disponible</small><div class="vw-amt num">' + cop(a.limit ? c.avail : 0) + '</div>' + (a.limit ? bar(c.util, pc) + '<div class="flex sb"><small>Usado ' + c.util + '%</small><small>Cupo ' + copRaw(a.limit) + '</small></div>' : '<small>Sin cupo definido</small>') + '</div>'
         + estado
         + '<div class="vw-kp"><div><span>Deuda total</span><b class="num out">' + cop(c.debt) + '</b></div><div><span>Pagar ahora</span><b class="num">' + cop(c.exig) + '</b></div><div><span>Por facturar</span><b class="num">' + cop(c.unb) + '</b></div></div>'
