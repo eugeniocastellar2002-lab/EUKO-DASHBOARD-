@@ -726,6 +726,9 @@ function placeLens(nav,sel){
   if(!lens||!on.offsetWidth)return;
   lens.style.opacity='';lens.style.left='0';lens.style.top='0';
   lens.style.width=on.offsetWidth+'px';lens.style.height=on.offsetHeight+'px';
+  const pv=lens._p,nv=on.offsetLeft+','+on.offsetTop;
+  if(pv&&pv!==nv&&window.lgStretch){const q=pv.split(','),dx=on.offsetLeft-q[0],dy=on.offsetTop-q[1];window.lgStretch(lens,nav.id==='rail',Math.abs(dy)>Math.abs(dx)?dy:dx)}
+  lens._p=nv;
   lens.style.transform='translate3d('+on.offsetLeft+'px,'+on.offsetTop+'px,0)';
   if(!lens.classList.contains('ready'))requestAnimationFrame(()=>lens.classList.add('ready'));
 }
@@ -1810,6 +1813,59 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Tab'){ddClose(false,true)}
   else if(e.key.length===1){DDS.ty+=e.key.toLowerCase();clearTimeout(DDS.tt);DDS.tt=setTimeout(()=>DDS.ty='',600);const f=os.find(o=>o.textContent.trim().toLowerCase().startsWith(DDS.ty));if(f)ddHi(f)}
 },true);
+
+/* ===== Liquid Glass: refracción de borde (Chromium de escritorio), reflejo que sigue al puntero y lente líquida ===== */
+(function(){
+  const root=document.documentElement;
+  const isChromium=!!(window.chrome||(navigator.userAgentData&&navigator.userAgentData.brands&&navigator.userAgentData.brands.some(b=>/Chromium|Google Chrome/.test(b.brand))));
+  const desk=()=>matchMedia('(hover:hover) and (min-width:901px)').matches;
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  /* mapa de desplazamiento: en el borde empuja la muestra hacia adentro con perfil de lente convexa; en el centro es neutro */
+  function lgMap(w,h,r,bz){
+    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+    const im=x.createImageData(w,h),d=im.data,cx=w/2,cy=h/2,ax=w/2-r,ay=h/2-r;
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+      const px=i+.5-cx,py=j+.5-cy,qx=Math.abs(px)-ax,qy=Math.abs(py)-ay;
+      let nx=0,ny=0,sd;
+      if(qx>0&&qy>0){const l=Math.hypot(qx,qy);nx=Math.sign(px)*qx/l;ny=Math.sign(py)*qy/l;sd=l-r}
+      else if(qx>qy){nx=Math.sign(px);sd=qx-r}else{ny=Math.sign(py);sd=qy-r}
+      const dist=-sd,k=(j*w+i)*4;
+      let m=0;if(dist>=0&&dist<bz){const t=1-dist/bz;m=t*t*(3-2*t)*t}
+      d[k]=Math.max(0,Math.min(255,128-nx*m*127));d[k+1]=Math.max(0,Math.min(255,128-ny*m*127));d[k+2]=128;d[k+3]=255}
+    x.putImageData(im,0,0);return c.toDataURL()}
+  const jobs=[];
+  function setup(el,id,r,bz){
+    const fi=document.getElementById('lgi-'+id);if(!el||!fi)return;
+    let lw=0,lh=0,t=0;
+    const run=()=>{const w=Math.round(el.offsetWidth),h=Math.round(el.offsetHeight);if(!w||!h||(w===lw&&h===lh))return;lw=w;lh=h;
+      fi.setAttribute('width',w);fi.setAttribute('height',h);
+      const u=lgMap(w,h,r,bz);fi.setAttribute('href',u);fi.setAttributeNS('http://www.w3.org/1999/xlink','href',u)};
+    const later=()=>{clearTimeout(t);t=setTimeout(run,140)};
+    new ResizeObserver(later).observe(el);run();jobs.push(run)}
+  function enable(){
+    if(!isChromium||!desk()){root.classList.remove('lgx');return}
+    const top=document.querySelector('.top.glass'),dock=document.querySelector('.dock.glass');
+    if(!top||!dock)return;
+    if(!enable.done){enable.done=1;setup(top,'top',32,22);setup(dock,'dock',24,18)}
+    root.classList.add('lgx');jobs.forEach(f=>f())}
+  /* el reflejo sigue al puntero */
+  let raf=0,pe=null;
+  function glow(e){pe={el:e.currentTarget,x:e.clientX,y:e.clientY};if(raf)return;raf=requestAnimationFrame(()=>{raf=0;const el=pe.el,b=el.getBoundingClientRect();
+    el.style.setProperty('--lx',(pe.x-b.left).toFixed(0)+'px');el.style.setProperty('--ly',(pe.y-b.top).toFixed(0)+'px')})}
+  function bindGlow(){document.querySelectorAll('.top.glass,.dock.glass').forEach(el=>{if(el._lg)return;el._lg=1;
+    el.addEventListener('pointermove',glow,{passive:true});
+    el.addEventListener('pointerleave',()=>{el.style.removeProperty('--lx');el.style.removeProperty('--ly')},{passive:true})})}
+  /* lente líquida: el indicador se estira en el sentido del movimiento y vuelve a su forma */
+  window.lgStretch=function(lens,vertical,dist){
+    if(reduce||!lens||!lens.animate||!lens.classList.contains('ready'))return;
+    const k=Math.min(.42,.1+Math.abs(dist)/420);
+    const a=vertical?['1 1','.9 '+(1+k),'1 1']:[ '1 1',(1+k)+' .9','1 1'];
+    lens.animate([{scale:a[0]},{scale:a[1],offset:.38},{scale:a[2]}],{duration:560,easing:'cubic-bezier(.22,1,.36,1)'})};
+  const go=()=>{enable();bindGlow()};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(go,60));else setTimeout(go,60);
+  matchMedia('(min-width:901px)').addEventListener&&matchMedia('(min-width:901px)').addEventListener('change',go);
+  window.addEventListener('resize',()=>{clearTimeout(go.t);go.t=setTimeout(go,200)});
+})();
 
 /* ===== arranque ===== */
 function setDateChip(){const d=new Date(),c=$('#dchip');c.textContent=DIASL[d.getDay()]+' '+d.getDate()+' '+MES[d.getMonth()];c.dataset.a=DIASL[d.getDay()].slice(0,3);c.dataset.b=d.getDate()+' '+MES[d.getMonth()].slice(0,3)}
