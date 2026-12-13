@@ -1834,14 +1834,15 @@ document.addEventListener('keydown',e=>{
       d[k]=Math.max(0,Math.min(255,128-nx*m*127));d[k+1]=Math.max(0,Math.min(255,128-ny*m*127));d[k+2]=128;d[k+3]=255}
     x.putImageData(im,0,0);return c.toDataURL()}
   const jobs=[];
+  /* el mapa se genera a media resolución (es un degradado suave) y se actualiza en cada cuadro mientras la barra cambia de ancho,
+     así la refracción acompaña al borde y no hay salto al terminar la animación */
   function setup(el,id,r,bz){
     const fi=document.getElementById('lgi-'+id);if(!el||!fi)return;
-    let lw=0,lh=0,t=0;
+    let lw=0,lh=0;
     const run=()=>{const w=Math.round(el.offsetWidth),h=Math.round(el.offsetHeight);if(!w||!h||(w===lw&&h===lh))return;lw=w;lh=h;
       fi.setAttribute('width',w);fi.setAttribute('height',h);
-      const u=lgMap(w,h,r,bz);fi.setAttribute('href',u);fi.setAttributeNS('http://www.w3.org/1999/xlink','href',u)};
-    const later=()=>{clearTimeout(t);t=setTimeout(run,140)};
-    new ResizeObserver(later).observe(el);run();jobs.push(run)}
+      const u=lgMap(Math.max(8,w>>1),Math.max(8,h>>1),r/2,bz/2);fi.setAttribute('href',u);fi.setAttributeNS('http://www.w3.org/1999/xlink','href',u)};
+    let st=0;new ResizeObserver(()=>{run();clearTimeout(st);st=setTimeout(run,120)}).observe(el);run();jobs.push(run)}
   function enable(){
     if(!isChromium||!desk()){root.classList.remove('lgx');return}
     const top=document.querySelector('.top.glass'),dock=document.querySelector('.dock.glass');
