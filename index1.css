@@ -1929,13 +1929,13 @@ html.scr .blob,html.scr .bg *{animation-play-state:paused!important}
 /* ---------- 49. Liquid Glass v2: cristal limpio, refracción solo en el borde, reflejo que sigue al puntero ---------- */
 :root:not([data-skin]){
   --lg-bg:linear-gradient(135deg,rgba(255,255,255,.07) 0%,rgba(255,255,255,.015) 48%,rgba(255,255,255,.05) 100%);
-  --lg-tint:rgba(9,13,24,.24);
+  --lg-tint:rgba(9,13,24,.17);
   --lg-bd:transparent;
   --lg-sp:none;
   --lg-sh:inset 0 0 24px -8px rgba(255,255,255,.07),0 22px 44px -14px rgba(0,0,0,.62),0 2px 8px rgba(0,0,0,.34);
   --lg-rim:linear-gradient(135deg,rgba(255,255,255,.78) 0%,rgba(255,255,255,.16) 26%,rgba(255,255,255,.05) 55%,rgba(255,255,255,.16) 78%,rgba(255,255,255,.52) 100%);
   --lg-glow:rgba(255,255,255,.16);--lg-glow2:rgba(255,255,255,.95);
-  --lg-fx:blur(9px) saturate(185%) contrast(1.04);
+  --lg-fx:blur(4px) saturate(185%) contrast(1.04);
 }
 :root[data-theme="light"]:not([data-skin]){
   --lg-bg:linear-gradient(135deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.2) 50%,rgba(255,255,255,.42) 100%);
@@ -1943,14 +1943,14 @@ html.scr .blob,html.scr .bg *{animation-play-state:paused!important}
   --lg-sh:inset 0 0 24px -8px #fff,0 18px 40px -16px rgba(40,50,80,.32),0 2px 8px rgba(40,50,80,.12);
   --lg-rim:linear-gradient(135deg,#fff 0%,rgba(255,255,255,.4) 30%,rgba(255,255,255,.18) 55%,rgba(255,255,255,.5) 80%,#fff 100%);
   --lg-glow:rgba(255,255,255,.5);--lg-glow2:#fff;
-  --lg-fx:blur(12px) saturate(180%);
+  --lg-fx:blur(6px) saturate(180%);
 }
 @media (prefers-color-scheme:light){:root:not([data-theme]):not([data-skin]){
   --lg-bg:linear-gradient(135deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.2) 50%,rgba(255,255,255,.42) 100%);
   --lg-tint:rgba(255,255,255,0);
   --lg-sh:inset 0 0 24px -8px #fff,0 18px 40px -16px rgba(40,50,80,.32),0 2px 8px rgba(40,50,80,.12);
   --lg-rim:linear-gradient(135deg,#fff 0%,rgba(255,255,255,.4) 30%,rgba(255,255,255,.18) 55%,rgba(255,255,255,.5) 80%,#fff 100%);
-  --lg-glow:rgba(255,255,255,.5);--lg-glow2:#fff;--lg-fx:blur(12px) saturate(180%)}}
+  --lg-glow:rgba(255,255,255,.5);--lg-glow2:#fff;--lg-fx:blur(6px) saturate(180%)}}
 :root:not([data-skin]) .top.glass,:root:not([data-skin]) .dock.glass{
   background:var(--lg-bg),var(--lg-tint)!important;
   border-color:transparent!important;box-shadow:var(--lg-sh)!important;
@@ -1974,7 +1974,76 @@ html.scr .blob,html.scr .bg *{animation-play-state:paused!important}
 /* móvil: barra superior e inferior, cristal con desenfoque fuerte y tinte para que no se lea el texto de abajo */
 @media (max-width:900px){
   :root:not([data-skin]) .top.glass,:root:not([data-skin]) .dock.glass{
-    -webkit-backdrop-filter:blur(20px) saturate(190%)!important;backdrop-filter:blur(20px) saturate(190%)!important}
-  :root:not([data-skin]):not([data-theme="light"]) .top.glass,:root:not([data-skin]):not([data-theme="light"]) .dock.glass{--lg-tint:rgba(9,13,24,.34)}
+    -webkit-backdrop-filter:blur(12px) saturate(190%)!important;backdrop-filter:blur(12px) saturate(190%)!important}
+  :root:not([data-skin]):not([data-theme="light"]) .top.glass,:root:not([data-skin]):not([data-theme="light"]) .dock.glass{--lg-tint:rgba(9,13,24,.3)}
 }
 @media (prefers-reduced-motion:reduce){.lens{scale:none!important}}
+
+/* ---------- 50. tarjeta de crédito: color del banco, cara de tarjeta 3D, vista previa en el formulario ---------- */
+.fx-cc{--cc:#5b7cff}
+.fx-cc-top{gap:10px}.fx-cc-top .grow{min-width:0}.fx-cc-top b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ccf-wrap{cursor:pointer;perspective:900px;border-radius:20px;outline:0}
+.ccf-wrap:focus-visible .ccf{box-shadow:0 0 0 3px var(--mint-soft),0 18px 34px -14px rgba(0,0,0,.6)}
+.ccf{--cc:#5b7cff;--rx:0deg;--ry:0deg;--mx:30%;--my:0%;--cf:#fff;
+  position:relative;aspect-ratio:1.586;width:100%;max-width:420px;margin:0 auto;border-radius:20px;padding:15px 17px 14px;overflow:hidden;color:var(--cf);
+  display:flex;flex-direction:column;justify-content:space-between;
+  background:radial-gradient(120% 100% at 100% 0%,color-mix(in srgb,var(--cc) 70%,#fff) 0%,transparent 55%),linear-gradient(135deg,color-mix(in srgb,var(--cc) 88%,#000) 0%,color-mix(in srgb,var(--cc) 62%,#000) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(255,255,255,.12),0 18px 34px -14px rgba(0,0,0,.6);
+  transform:perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));transition:transform .45s cubic-bezier(.22,1,.36,1),box-shadow .3s;will-change:transform;user-select:none;-webkit-user-select:none}
+.ccf.hov{transition:transform .08s linear,box-shadow .3s;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(255,255,255,.14),0 26px 44px -16px rgba(0,0,0,.7)}
+.ccf.lt{--cf:#14171c;background:radial-gradient(120% 100% at 100% 0%,#fff 0%,transparent 55%),linear-gradient(135deg,color-mix(in srgb,var(--cc) 94%,#fff) 0%,color-mix(in srgb,var(--cc) 78%,#000) 100%)}
+.ccf-sh{position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.22) 44%,rgba(255,255,255,.04) 52%,transparent 62%);background-size:260% 100%;background-position:var(--mx) 0;mix-blend-mode:soft-light;opacity:.9}
+.ccf-gl{position:absolute;inset:0;pointer-events:none;background:radial-gradient(220px circle at var(--mx) var(--my),rgba(255,255,255,.28),transparent 62%);opacity:0;transition:opacity .25s}
+.ccf.hov .ccf-gl{opacity:1}
+.ccf::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 2px,transparent 2px 7px)}
+.ccf>*{position:relative}.ccf>.ccf-sh,.ccf>.ccf-gl{position:absolute}
+.ccf-t{display:flex;align-items:center;gap:10px;min-width:0}
+.ccf-t .logo-b{--s:32px!important;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.ccf-bk{flex:1;min-width:0;font-size:14.5px;font-weight:800;letter-spacing:.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.ccf.lt .ccf-bk{text-shadow:none}
+.ccf-nfc{width:26px;height:26px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;opacity:.85}
+.ccf-chip{display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr;gap:1px;width:42px;height:31px;padding:1px;border-radius:7px;background:linear-gradient(135deg,#f3dc8d,#c7a14a 55%,#f0d27a);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25),0 1px 3px rgba(0,0,0,.3);overflow:hidden}
+.ccf-chip i{background:rgba(0,0,0,.14);border-radius:1px}
+.ccf-chip i:nth-child(2){grid-row:1/4;background:rgba(255,255,255,.18)}
+.ccf-m{display:flex;align-items:center}
+.ccf-n{font-size:clamp(15px,4.6cqw,21px);letter-spacing:.14em;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.28);white-space:nowrap;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.ccf.lt .ccf-n{text-shadow:none}
+.ccf-b{display:flex;align-items:flex-end;gap:14px}
+.ccf-b>div{min-width:0}.ccf-b>div:first-child{flex:1}
+.ccf-b small{display:block;font-size:8.5px;letter-spacing:.12em;text-transform:uppercase;opacity:.72;margin-bottom:1px}
+.ccf-b b{display:block;font-size:12.5px;font-weight:700;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ccf-net{flex:none;display:grid;place-items:end;min-width:46px}
+.ccf-visa{font-style:italic;font-weight:900;font-size:21px;letter-spacing:-.02em;font-family:"Inter",system-ui,sans-serif}
+.ccf-amex{font-style:normal;font-weight:900;font-size:12px;letter-spacing:.06em;padding:3px 5px;border:1.5px solid currentColor;border-radius:4px}
+.ccf-mc{display:flex;font-style:normal}
+.ccf-mc b{width:24px;height:24px;border-radius:50%;background:#EB001B}
+.ccf-mc b+b{background:#F79E1B;margin-left:-10px;mix-blend-mode:normal;opacity:.92}
+.ccf.prev{max-width:100%}
+.ccprev{padding:10px;background:transparent!important;box-shadow:none!important;border:0!important}
+.ccf-wrap .ccf,.vw .ccf.big,.ccprev .ccf{container-type:inline-size}
+/* al abrir la tarjeta: entra girando como si la sacaras de la billetera */
+.vw .ccf.big{max-width:100%;margin:2px auto 14px}
+.ccf.flipin{animation:ccFlip .85s cubic-bezier(.22,1,.36,1) both}
+@keyframes ccFlip{0%{opacity:0;transform:perspective(900px) translateY(34px) rotateX(58deg) rotateY(-26deg) scale(.88)}
+  55%{opacity:1}
+  100%{opacity:1;transform:perspective(900px) translateY(0) rotateX(var(--rx)) rotateY(var(--ry)) scale(1)}}
+.ccf.flipin .ccf-sh{animation:ccSweep 1.3s .25s cubic-bezier(.4,0,.2,1) both}
+@keyframes ccSweep{from{background-position:130% 0}to{background-position:-30% 0}}
+.vw-face.cc.ccd{background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--cc) 30%,transparent),transparent 60%),linear-gradient(145deg,color-mix(in srgb,var(--cc) 14%,transparent),rgba(255,255,255,.04))}
+/* selector de color de la tarjeta */
+.ccsw{display:flex;flex-wrap:wrap;gap:8px}
+.ccsw .sw{position:relative;cursor:pointer}
+.ccsw .sw input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.ccsw .sw span{display:grid;place-items:center;min-width:34px;height:34px;padding:0 10px;border-radius:12px;font-size:12px;font-weight:700;background:var(--c,var(--field));border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);transition:transform .2s var(--spring),border-color .2s,box-shadow .2s}
+.ccsw .sw.auto span{background:var(--field);color:var(--fg2);box-shadow:inset 0 0 0 1px var(--line)}
+.ccsw .sw input:checked+span{border-color:var(--fg);transform:scale(1.08);box-shadow:0 0 0 3px var(--mint-soft)}
+.ccsw .sw input:focus-visible+span{outline:2px solid var(--mint);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.ccf,.ccf.flipin,.ccf.flipin .ccf-sh{animation:none!important;transition:none!important}}
+@media (hover:none){.ccf{will-change:auto}}
+.ccf-wrap{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;max-width:440px;width:100%;display:block}
+.ccf-wrap .ccf{margin:0;max-width:none}
+.ccf-wrap:hover{background:none!important}
+
+.fx-cc{--sg-a:color-mix(in srgb,var(--cc) 42%,transparent);--sg-b:color-mix(in srgb,var(--cc) 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cc) 30%,transparent),var(--sg-soft)!important}
+:root[data-theme="light"] .fx-cc{--sg-a:color-mix(in srgb,var(--cc) 30%,rgba(255,255,255,.5));--sg-b:color-mix(in srgb,var(--cc) 10%,rgba(255,255,255,.2))}
+@media (prefers-color-scheme:light){:root:not([data-theme]) .fx-cc{--sg-a:color-mix(in srgb,var(--cc) 30%,rgba(255,255,255,.5));--sg-b:color-mix(in srgb,var(--cc) 10%,rgba(255,255,255,.2))}}
