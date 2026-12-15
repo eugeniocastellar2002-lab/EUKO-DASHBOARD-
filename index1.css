@@ -2047,3 +2047,111 @@ html.scr .blob,html.scr .bg *{animation-play-state:paused!important}
 .fx-cc{--sg-a:color-mix(in srgb,var(--cc) 42%,transparent);--sg-b:color-mix(in srgb,var(--cc) 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cc) 30%,transparent),var(--sg-soft)!important}
 :root[data-theme="light"] .fx-cc{--sg-a:color-mix(in srgb,var(--cc) 30%,rgba(255,255,255,.5));--sg-b:color-mix(in srgb,var(--cc) 10%,rgba(255,255,255,.2))}
 @media (prefers-color-scheme:light){:root:not([data-theme]) .fx-cc{--sg-a:color-mix(in srgb,var(--cc) 30%,rgba(255,255,255,.5));--sg-b:color-mix(in srgb,var(--cc) 10%,rgba(255,255,255,.2))}}
+
+/* ---------- 51. cuentas con cara: tarjeta del banco, billetera de efectivo y bolsillo con billetes ---------- */
+.accg{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:6px}
+.acc-c{padding:14px!important;display:flex;flex-direction:column;gap:10px;min-width:0}
+.acc-c .ccf-wrap{max-width:none}
+.acc-c .fx-cc-top{align-items:center}.acc-c .fx-amt{font-size:15px;white-space:nowrap}
+.ccf.acs{padding:13px 15px 12px;
+  background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--cc) 38%,transparent),transparent 64%),linear-gradient(165deg,color-mix(in srgb,var(--cc) 30%,#161a23),color-mix(in srgb,var(--cc) 10%,#0b0d12));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 0 0 1px rgba(255,255,255,.1),0 18px 34px -14px rgba(0,0,0,.6)}
+:root[data-theme="light"] .ccf.acs{--cf:#1c2030;background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--cc) 34%,#fff),transparent 66%),linear-gradient(165deg,color-mix(in srgb,var(--cc) 24%,#fff),color-mix(in srgb,var(--cc) 10%,#f3f5fa))}
+.ccf.acs .ccf-t{justify-content:space-between}
+.acs-cap{font-size:11px;font-weight:700;letter-spacing:.04em;opacity:.8;white-space:nowrap}
+.acs-sc{flex:1;min-height:0;display:flex;align-items:flex-end;justify-content:center;margin:2px 0 4px}
+.acw-svg{width:100%;height:100%;max-height:100%;overflow:visible;filter:drop-shadow(0 6px 8px rgba(0,0,0,.3))}
+.acs-b{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.acs-b small{font-size:9px;letter-spacing:.12em;text-transform:uppercase;opacity:.72}
+.acs-b b{display:block;font-size:clamp(17px,6cqw,24px);font-weight:800;letter-spacing:-.01em;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+:root[data-theme="light"] .acs-b b{text-shadow:none}
+.acs-b b.neg{color:#ff8b8b}
+.wal-bills{transition:transform .5s cubic-bezier(.22,1,.36,1)}
+.ccf.acs.hov .wal-bills{transform:translateY(-5px)}
+.ccf.flipin.acs .wal-bills{animation:billsUp .9s .35s cubic-bezier(.22,1,.36,1) backwards}
+@keyframes billsUp{from{transform:translateY(46px);opacity:0}to{transform:none;opacity:1}}
+.ef-form[data-vis=cash]:not(.cc-mode) .vc-on,.ef-form[data-vis=pocket]:not(.cc-mode) .vc-on{display:none!important}
+.ccprev .ccf.acs{max-width:100%}
+@media (max-width:600px){.accg{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.ccf.flipin.acs .wal-bills{animation:none}}
+.acs-sc{margin-top:18px}
+
+/* ---------- 52. barra lateral reordenable ---------- */
+#rail .rbtn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#rail.sorting .rbtn:not(.rdrag){transition:transform .24s cubic-bezier(.22,1,.36,1),color .25s}
+#rail.sorting .rbtn.rdrag{z-index:6;transition:none!important;cursor:grabbing;background:var(--lg-glow,rgba(255,255,255,.14));box-shadow:0 14px 28px -8px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.3);color:var(--fg)}
+body.rsort .tip{display:none!important}
+body.rsort,body.rsort *{cursor:grabbing!important}
+body.rsort #rail .lens{opacity:0!important}
+
+/* ---------- 53. móvil: barra superior con búsqueda, "más" y perfil ---------- */
+@media (min-width:901px){.moremenu,#morebtn{display:none!important}}
+@media (max-width:900px){
+  .top #modebar,.top #inboxbtn,.top #hidebtn,.top #themebtn,.top #gearbtn{display:none!important}
+  #morebtn{position:relative;transition:transform .35s var(--spring),background .25s,color .25s}
+  #morebtn .mi{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;transition:transform .45s var(--spring)}
+  body.mm #morebtn{background:var(--mint);color:var(--ink);border-color:transparent}
+  body.mm #morebtn .mi{transform:rotate(90deg) scale(.92)}
+  .moremenu{position:fixed;left:12px;right:12px;z-index:75;padding:14px;border-radius:26px;display:flex;flex-direction:column;gap:12px;
+    opacity:0;visibility:hidden;pointer-events:none;transform:translate3d(0,-14px,0) scale(.95);transform-origin:100% 0;background:var(--pop-bg)!important;
+    box-shadow:0 34px 70px -24px rgba(0,0,0,.65),var(--lq-edge);
+    transition:opacity .22s var(--ease-out),transform .5s var(--ease-sheet),visibility 0s .5s}
+  .moremenu.open{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition-delay:0s}
+  .mmh{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--fg3);padding:0 4px}
+  .mmm{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:5px;border-radius:20px;background:color-mix(in srgb,var(--fg) 7%,transparent);box-shadow:inset 0 0 0 1px var(--line)}
+  .mmo{display:flex;flex-direction:column;align-items:center;gap:5px;padding:11px 4px 9px;border-radius:15px;color:var(--fg2);font-size:12.5px;font-weight:700;
+    transition:background .3s var(--spring),color .25s,transform .25s var(--spring),box-shadow .3s}
+  .mmo .i{width:21px;height:21px}
+  .mmo.on{background:var(--mint);color:var(--ink);box-shadow:0 8px 18px -8px color-mix(in srgb,var(--mint) 70%,transparent)}
+  .mmo:active,.mmt:active{transform:scale(.95)}
+  .mmg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .mmt{position:relative;display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:18px;text-align:left;color:var(--fg);
+    background:linear-gradient(150deg,color-mix(in srgb,var(--fg) 9%,transparent),color-mix(in srgb,var(--fg) 3%,transparent));box-shadow:inset 0 0 0 1px var(--line);transition:transform .25s var(--spring),background .25s}
+  .mmi{flex:none;width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,var(--mint) 18%,transparent);color:var(--mint)}
+  .mmi .i{width:20px;height:20px}
+  .mml{min-width:0;display:flex;flex-direction:column;line-height:1.2}
+  .mml b{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mml small{font-size:11.5px;color:var(--fg3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mmt[data-n]::after{content:attr(data-n);position:absolute;top:8px;right:9px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--bad);color:#fff;font-size:10.5px;font-weight:800;display:grid;place-items:center}
+  .moremenu.open .mmo,.moremenu.open .mmt{animation:mmIn .5s var(--ease-out) backwards}
+  .moremenu.open .mmo{animation-delay:calc(var(--i)*45ms + 60ms)}
+  .moremenu.open .mmt:nth-child(1){animation-delay:.17s}.moremenu.open .mmt:nth-child(2){animation-delay:.21s}.moremenu.open .mmt:nth-child(3){animation-delay:.25s}.moremenu.open .mmt:nth-child(4){animation-delay:.29s}
+  @keyframes mmIn{from{opacity:0;transform:translate3d(0,10px,0) scale(.94)}to{opacity:1;transform:none}}
+  #morebtn[data-badge]::after{content:"";width:9px;height:9px;min-width:0;padding:0;top:5px;right:5px;border-radius:50%;background:var(--bad);font-size:0}
+}
+@media (prefers-reduced-motion:reduce){.moremenu,.mmo,.mmt{transition:none!important;animation:none!important}}
+
+/* ---------- 54. móvil: sin desenfoque en cada tarjeta (era lo que parpadeaba) y overview más vistoso ---------- */
+@media (max-width:900px),(hover:none){
+  .sg:not(.hero),.card.sg{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  *{-webkit-tap-highlight-color:transparent}
+  .bg .blob{will-change:auto}
+}
+:root{--acc:#35d6a4}
+:root[data-mode="personal"]{--acc:#a595ff}
+:root[data-mode="global"]{--acc:#f2b84b}
+@media (max-width:700px){
+  .vhead{position:relative;padding-top:2px}
+  .vhead::before{content:"Negocio";display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 12px 0 10px;margin-bottom:2px;border-radius:99px;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--acc);
+    background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 34%,transparent)}
+  :root[data-mode="personal"] .vhead::before{content:"Personal"}
+  :root[data-mode="global"] .vhead::before{content:"Global"}
+  .vhead h1{font-size:clamp(27px,8.2vw,34px);line-height:1.08;letter-spacing:-.025em}
+  .vhead p,.vhead .sub{font-size:14px;color:var(--fg2);line-height:1.4}
+  /* tarjeta principal con brillo del color del modo */
+  .grid>.card.sg:first-child,.grid>.card.sg.ssh{--sg-a:color-mix(in srgb,var(--acc) 26%,transparent);--sg-b:color-mix(in srgb,var(--acc) 6%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 26%,transparent),var(--sg-soft)!important}
+  .grid>.card.sg:first-child .mid,.grid>.card.sg.ssh .mid{font-size:clamp(34px,11vw,44px);letter-spacing:-.03em}
+  /* cifras clave: carrusel horizontal con tarjetas que asoman */
+  .grid>.kpis{display:flex!important;gap:10px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;margin:0 -12px;padding:2px 12px 10px;scroll-padding:0 12px;scrollbar-width:none}
+  .grid>.kpis::-webkit-scrollbar{display:none}
+  .grid>.kpis>.kpi{flex:0 0 66%;max-width:260px;scroll-snap-align:start;grid-column:auto;min-height:118px;display:flex;flex-direction:column;justify-content:space-between}
+  .kpis .kpi .mid{font-size:clamp(22px,7vw,28px)}
+  .kpis .kpi .ico,.fx-k .ico{background:color-mix(in srgb,var(--acc) 16%,transparent)!important;color:var(--acc)!important}
+  .card .ct{display:flex;align-items:center;gap:9px}
+  .card .ct::before{content:"";flex:none;width:4px;height:16px;border-radius:3px;background:var(--acc)}
+  .grid>.card.sg{animation-duration:.5s}
+  .btn.pri{background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 92%,#fff),var(--acc));color:var(--ink)}
+}
+@media (max-width:700px){
+  .sg .li{flex-wrap:nowrap}
+  .sg .li .pill{max-width:44%;white-space:normal;line-height:1.2;font-size:11.5px;text-align:left}
+}
