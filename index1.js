@@ -20,7 +20,7 @@ const DIAS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 const DIASL=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const fdate=s=>{if(!isDate(s))return '—';const d=parse(s);return d.getDate()+' '+MES[d.getMonth()]+' '+d.getFullYear()};
 const group=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
-let HIDE=false;
+let HIDE=false;const reduced0=false;
 const copRaw=n=>{n=Number(n)||0;return (n<0?'-':'')+'$'+group(Math.abs(Math.round(n)))};
 const cop=n=>'<span class="mv">'+copRaw(n)+'</span>';
 const kfmt=n=>{n=Number(n)||0;const a=Math.abs(n);if(a>=1e6)return (n/1e6).toFixed(a>=1e7?0:1).replace('.',',')+' M';if(a>=1e3)return Math.round(n/1e3)+' k';return String(Math.round(n))};
@@ -674,6 +674,23 @@ V.agenda=function(){
 /* ===== render ===== */
 let rq=0,shown=false;
 function scheduleRender(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render(false)})}
+/* actualiza solo lo que cambió (sin reemplazar toda la pantalla): evita parpadeos y no reinicia animaciones */
+function morphKids(old,neu){
+  const o=Array.from(old.childNodes),n=Array.from(neu.childNodes),len=Math.max(o.length,n.length);
+  for(let i=0;i<len;i++){
+    const a=o[i],b=n[i];
+    if(!b){a.remove();continue}
+    if(!a){old.appendChild(b);continue}
+    if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){old.replaceChild(b,a);continue}
+    if(a.nodeType!==1){if(a.nodeValue!==b.nodeValue)a.nodeValue=b.nodeValue;continue}
+    if(a.isEqualNode(b))continue;
+    if(/^(INPUT|SELECT|TEXTAREA|CANVAS|svg|IMG|IFRAME|DETAILS)$/i.test(a.nodeName)||a.hasAttribute('data-nomorph')){old.replaceChild(b,a);continue}
+    Array.from(a.attributes).forEach(at=>{if(!b.hasAttribute(at.name))a.removeAttribute(at.name)});
+    Array.from(b.attributes).forEach(at=>{if(a.getAttribute(at.name)!==at.value)a.setAttribute(at.name,at.value)});
+    morphKids(a,b);
+  }
+}
+function morphInto(el,html){const t=document.createElement('template');t.innerHTML=html;morphKids(el,t.content)}
 function render(animate){
   const view=$('#view');
   const ae=document.activeElement;const fid=ae&&ae.id&&view.contains(ae)?ae.id:null;const pos=fid&&ae.selectionStart!=null?ae.selectionStart:null;
@@ -681,8 +698,10 @@ function render(animate){
   if(!shown){animate=true;shown=true}
   let html;calcFC();
   try{html=V[ui.view]()}catch(err){console.error(err);html='<div class="empty"><b>No se pudo mostrar esta sección</b>Tus datos siguen guardados. Recarga la página para intentarlo de nuevo.<br><button class="btn pri" data-act="reload">Recargar</button></div>'}
+  const same=!animate&&view.firstElementChild&&view.dataset.v===ui.view&&!reduced0;
   view.className='view'+(animate?' enter':'');
-  view.innerHTML=html;
+  if(same){try{morphInto(view,html)}catch(err){view.innerHTML=html}}else view.innerHTML=html;
+  view.dataset.v=ui.view;
   navUI();
   if(window.EUKOX&&EUKOX.afterRender){try{EUKOX.afterRender()}catch(e){}}
   try{applyPins();swSchedule()}catch(e){}
@@ -719,6 +738,18 @@ function buildNav(){
   dw.appendChild(qd);
   $('#rail').innerHTML='<span class="lens" aria-hidden="true"></span><span class="logo-m" style="--h:26px;margin:6px 0 8px" role="img" aria-label="EUKO"><i class="ld"></i><i class="ll"></i></span>'+panelKeys().map(k=>'<button class="rbtn" data-act="panel" data-p="'+k+'" aria-label="'+PANELS[k].label+'" aria-haspopup="dialog" aria-expanded="false">'+ico(PANELS[k].icon)+'<span class="tt">'+PANELS[k].label+'</span></button>').join('')
     +'<div class="sep"></div><button class="rbtn" id="railhide" data-act="hide"></button><button class="rbtn" data-act="settings" aria-label="Ajustes y respaldo">'+ico('gear')+'<span class="tt">Ajustes y respaldo</span></button>';
+  railApply();
+}
+/* orden personalizado de la barra lateral (se guarda en este dispositivo) */
+const RKEY='euko-rail';
+function railOrder(){try{const o=JSON.parse(localStorage.getItem(RKEY)||'[]');return Array.isArray(o)?o.filter(k=>typeof k==='string'):[]}catch(e){return[]}}
+function railKey(b){return b.dataset.p||b.dataset.act||''}
+function railApply(){
+  const rail=$('#rail');if(!rail)return;const saved=railOrder();if(!saved.length)return;
+  const btns=[...rail.querySelectorAll('.rbtn')],ix=k=>{const i=saved.indexOf(k);return i<0?1000:i};
+  const sorted=btns.map((b,i)=>[b,i]).sort((a,b)=>ix(railKey(a[0]))-ix(railKey(b[0]))||a[1]-b[1]).map(x=>x[0]);
+  const sep=rail.querySelector('.sep');sorted.forEach(b=>rail.appendChild(b));
+  if(sep){const f=sorted.findIndex(b=>!b.dataset.p);if(f>0)rail.insertBefore(sep,sorted[f]);else rail.insertBefore(sep,sorted[0])}
 }
 function placeLens(nav,sel){
   const lens=nav.querySelector('.lens'),on=nav.querySelector(sel+'.on');
@@ -1111,7 +1142,8 @@ function swSettings(){
   const side=(k,t,c)=>'<div class="swcfg"><b>'+t+'</b><label>Acción'+sel(k+'.act',{del:SW_ACT.del,pin:SW_ACT.pin,edit:SW_ACT.edit,off:SW_ACT.off},c.act)+'</label><label>Efecto'+sel(k+'.fx',SW_FX,c.fx)+'</label></div>';
   return '<div class="setsec" id="swbox"><h3>Gestos al deslizar</h3><p>Desliza una fila (movimientos, clientes, tareas) para actuar rápido. Elige qué acción y qué efecto va a cada lado: Card swipe, Swipe to pin, Peel hint o Liquid delete. En PC funciona arrastrando con el mouse o con dos dedos en el panel táctil.</p>'
    +side('l','Deslizar a la izquierda',SWC.l)+side('r','Deslizar a la derecha',SWC.r)
-   +'<div class="setrow">'+tg('on','Gestos',SWC.on)+tg('pc','En PC',SWC.pc)+tg('hint','Pista al abrir',SWC.hint)+'<button type="button" class="btn ghost" data-act="swTry">Probar gesto</button></div></div>';
+   +'<div class="setrow">'+tg('on','Gestos',SWC.on)+tg('pc','En PC',SWC.pc)+tg('hint','Pista al abrir',SWC.hint)+'<button type="button" class="btn ghost" data-act="swTry">Probar gesto</button></div>'
+   +'<h3 style="margin-top:16px">Barra lateral</h3><p>Mantén pulsado cualquier botón de la barra lateral y arrástralo para cambiarlo de lugar. El orden se guarda en este dispositivo.</p><div class="setrow"><button type="button" class="btn ghost" data-act="railReset">Restablecer orden</button></div></div>';
 }
 function settingsForm(){
   const fs=S.files.reduce((a,f)=>a+(f.size||0),0),n=S.clients.length+' clientes · '+S.transactions.length+' movimientos · '+S.tasks.length+' tareas · '+S.files.length+' soportes'+(S.files.length?' ('+fsize(fs)+')':'');
@@ -1205,6 +1237,8 @@ const ACT={
   showDemo:()=>{S.settings.hideDemo=false;save();closeOverlay(true);render(false);toast('Ejemplos visibles')},
   toggleTask:el=>{if(guardDemo())return;const t=S.tasks.find(x=>x.id===el.dataset.id);if(t){snap();t.done=!t.done;commit('')}},
   swTog:el=>{const k=el.dataset.k;SWC[k]=!SWC[k];swSave();const b=$('#swbox');if(b){const t=b.querySelector('.setrow');if(t)b.outerHTML=swSettings()}haptic('tap')},
+  moreTop:()=>moreMenu(),
+  railReset:()=>{try{localStorage.removeItem(RKEY)}catch(e){}buildNav();navUI();toast('Orden de la barra restablecido')},
   swTry:()=>{if(!PANE())closeOverlay(true);setTimeout(()=>{swHint(true)},PANE()?80:520)},
   delTask:el=>{if(guardDemo())return;snap();removeItem('tasks',el.dataset.id);if(el.dataset.close)closeOverlay(true);commit('Tarea eliminada',true)},
   moveTask:el=>{if(guardDemo())return;const t=S.tasks.find(x=>x.id===el.dataset.id);if(t){snap();t.date=today();ui.day=today();commit('Tarea movida a hoy',true)}},
@@ -1453,7 +1487,7 @@ function themeMenu(open){
   if(!m){m=document.createElement('div');m.id='thmenu';m.className='thmenu glass';m.setAttribute('role','menu');m.setAttribute('aria-label','Tema');document.body.appendChild(m)}
   if(m.classList.contains('open')){themeMenu(false);return}
   m.innerHTML=themeMenuHtml();
-  const b=$('#themebtn'),r=b.getBoundingClientRect(),w=Math.min(310,innerWidth-24);
+  let b=$('#themebtn');if(!b.offsetWidth&&$('#morebtn'))b=$('#morebtn');const r=b.getBoundingClientRect(),w=Math.min(310,innerWidth-24);
   m.style.width=w+'px';
   if(innerWidth>900){m.style.left='88px';m.style.right='auto';m.style.top='auto';m.style.bottom=Math.max(12,innerHeight-r.bottom-8)+'px';m.dataset.side='r'}
   else{m.style.left='auto';m.style.right='12px';m.style.bottom='auto';m.style.top=(r.bottom+10)+'px';m.dataset.side='b'}
@@ -1868,10 +1902,84 @@ document.addEventListener('keydown',e=>{
   window.addEventListener('resize',()=>{clearTimeout(go.t);go.t=setTimeout(go,200)});
 })();
 
+/* ===== móvil: botón "más" de la barra superior (bandeja, modo, valores, tema y ajustes) ===== */
+function moreHtml(){
+  const m=document.documentElement.getAttribute('data-mode')||'negocio',ib=$('#inboxbtn'),bd=ib&&ib.getAttribute('data-badge');
+  const modes=[['negocio','Negocio','briefcase'],['personal','Personal','person'],['global','Global','globe']];
+  const tile=(act,ic,t,sub,extra)=>'<button type="button" role="menuitem" class="mmt" data-act="'+act+'"'+(extra||'')+'><span class="mmi">'+ico(ic)+'</span><span class="mml"><b>'+t+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span></button>';
+  return '<div class="mmh">Modo de trabajo</div><div class="mmm" role="group">'+modes.map((x,i)=>'<button type="button" class="mmo'+(x[0]===m?' on':'')+'" data-act="setMode" data-v="'+x[0]+'" style="--i:'+i+'" aria-pressed="'+(x[0]===m)+'">'+ico(x[2])+'<span>'+x[1]+'</span></button>').join('')+'</div>'
+   +'<div class="mmg">'+tile('openInbox','inbox','Bandeja',bd?bd+' pendientes':'Al día',bd?' data-n="'+bd+'"':'')+tile('hide',HIDE?'eyeOff':'eye',HIDE?'Mostrar valores':'Ocultar valores','Privacidad')+tile('theme','palette','Cambiar tema','Colores y estilo')+tile('settings','gear','Ajustes','Respaldo y datos')+'</div>';
+}
+function moreMenu(open){
+  let m=$('#moremenu');const b=$('#morebtn');
+  if(open===false){if(m&&m.classList.contains('open')){m.classList.remove('open');document.body.classList.remove('mm');b&&b.setAttribute('aria-expanded','false')}return}
+  if(!m){m=document.createElement('div');m.id='moremenu';m.className='moremenu glass';m.setAttribute('role','menu');m.setAttribute('aria-label','Más opciones');document.body.appendChild(m);
+    m.addEventListener('click',e=>{if(e.target.closest('.mmt,.mmo'))setTimeout(()=>moreMenu(false),30)})}
+  if(m.classList.contains('open')){moreMenu(false);return}
+  themeMenu(false);m.innerHTML=moreHtml();
+  const r=$('.top').getBoundingClientRect();m.style.top=(r.bottom+8)+'px';
+  void m.offsetWidth;m.classList.add('open');document.body.classList.add('mm');b&&b.setAttribute('aria-expanded','true');
+}
+(function(){const ib=$('#inboxbtn'),mb=$('#morebtn');if(!ib||!mb||!window.MutationObserver)return;
+  const sync=()=>{const n=ib.getAttribute('data-badge');if(n)mb.setAttribute('data-badge',n);else mb.removeAttribute('data-badge')};
+  new MutationObserver(sync).observe(ib,{attributes:true,attributeFilter:['data-badge']});sync()})();
+document.addEventListener('pointerdown',e=>{const m=$('#moremenu');if(m&&m.classList.contains('open')&&!e.target.closest('#moremenu,#morebtn'))moreMenu(false)},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')moreMenu(false)},true);
+addEventListener('resize',()=>moreMenu(false));
+addEventListener('scroll',()=>moreMenu(false),{passive:true});
+
+/* ===== barra lateral: mantén pulsado un botón para moverlo ===== */
+(function(){
+  let st=null,block=0;
+  const rail=()=>$('#rail');
+  function start(){
+    if(!st||st.drag)return;const b=st.b,r=rail();if(!r||!b.isConnected)return;
+    st.drag=true;st.items=[...r.querySelectorAll('.rbtn')];st.i=st.items.indexOf(b);st.j=st.i;
+    st.tops=st.items.map(x=>x.offsetTop);
+    try{b.setPointerCapture(st.id)}catch(e){}
+    r.classList.add('sorting');b.classList.add('rdrag');document.body.classList.add('rsort');
+    haptic('tick');
+  }
+  function move(e){
+    if(!st)return;
+    if(!st.drag){if(Math.hypot(e.clientX-st.x,e.clientY-st.y)>7){clearTimeout(st.t);st=null}return}
+    e.preventDefault();
+    const dy=e.clientY-st.y,b=st.b,r=rail();
+    b.style.transform='translateY('+dy+'px) scale(1.12)';
+    const cur=st.tops[st.i]+dy,h=b.offsetHeight;let j=st.i;
+    st.tops.forEach((t,k)=>{if(cur+h/2>t&&cur+h/2<t+h+12)j=k;});
+    if(cur+h/2<st.tops[0])j=0;if(cur+h/2>st.tops[st.tops.length-1]+h)j=st.tops.length-1;
+    if(j!==st.j){st.j=j;st.items.forEach((x,m)=>{if(x===b)return;let to=m;if(st.i<st.j&&m>st.i&&m<=st.j)to=m-1;else if(st.j<st.i&&m>=st.j&&m<st.i)to=m+1;x.style.transform=to===m?'':'translateY('+(st.tops[to]-st.tops[m])+'px)'});haptic('tick')}
+  }
+  function end(){
+    if(!st)return;clearTimeout(st.t);const s=st;st=null;if(!s.drag)return;
+    block=Date.now();const r=rail(),b=s.b;
+    const before=s.items.map(x=>x.getBoundingClientRect().top);
+    s.items.forEach(x=>{x.style.transition='none';x.style.transform=''});
+    if(s.j!==s.i){const ref=s.items.filter(x=>x!==b)[s.j];if(s.j>=s.items.length-1&&!ref){r.appendChild(b)}else{const others=s.items.filter(x=>x!==b);if(s.j>=others.length)r.insertBefore(b,others[others.length-1].nextSibling);else r.insertBefore(b,others[s.j])}}
+    const order=[...r.querySelectorAll('.rbtn')].map(railKey),sep=r.querySelector('.sep');
+    if(sep){const all=[...r.querySelectorAll('.rbtn')],f=all.findIndex(x=>!x.dataset.p);if(f>0)r.insertBefore(sep,all[f]);else if(all[0])r.insertBefore(sep,all[0])}
+    try{localStorage.setItem(RKEY,JSON.stringify(order.concat(railOrder().filter(k=>order.indexOf(k)<0))))}catch(e){}
+    s.items.forEach((x,k)=>{const d=before[k]-x.getBoundingClientRect().top;x.style.transition='';if(d&&x.animate)x.animate([{transform:'translateY('+d+'px)'+(x===b?' scale(1.12)':'')},{transform:'none'}],{duration:260,easing:'cubic-bezier(.22,1,.36,1)'})});
+    b.classList.remove('rdrag');r.classList.remove('sorting');document.body.classList.remove('rsort');
+    try{navUI()}catch(err){}
+    if(s.j!==s.i)haptic('success');
+  }
+  document.addEventListener('pointerdown',e=>{
+    if(innerWidth<=900||(e.button&&e.button>0))return;
+    const b=e.target.closest&&e.target.closest('#rail .rbtn');if(!b)return;
+    st={b,x:e.clientX,y:e.clientY,id:e.pointerId,drag:false,t:setTimeout(start,430)};
+  },true);
+  document.addEventListener('pointermove',move,{passive:false});
+  document.addEventListener('pointerup',end,true);document.addEventListener('pointercancel',end,true);
+  document.addEventListener('click',e=>{if(Date.now()-block<350&&e.target.closest&&e.target.closest('#rail .rbtn')){e.stopPropagation();e.preventDefault()}},true);
+  document.addEventListener('contextmenu',e=>{if(st&&st.drag)e.preventDefault()});
+})();
+
 /* ===== arranque ===== */
 function setDateChip(){const d=new Date(),c=$('#dchip');c.textContent=DIASL[d.getDay()]+' '+d.getDate()+' '+MES[d.getMonth()];c.dataset.a=DIASL[d.getDay()].slice(0,3);c.dataset.b=d.getDate()+' '+MES[d.getMonth()].slice(0,3)}
 $('#i-s').innerHTML=IC.search;
-$('#gearbtn').innerHTML=ico('gear');$('#searchbtn').innerHTML=ico('search');
+$('#gearbtn').innerHTML=ico('gear');$('#searchbtn').innerHTML=ico('search');$('#morebtn').innerHTML='<svg class="i mi" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>';
 setDateChip();
 try{const t=localStorage.getItem('euko-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}
 applySkin();
