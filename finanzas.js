@@ -57,10 +57,11 @@
     else arr(r.acc).forEach(function (a) {
       if (!a || typeof a !== 'object') return; var name = str(a.name).trim().slice(0, 40); if (!name) return;
       o.acc.push({ id: uniq(a.id), name: name, scope: a.scope === 'negocio' ? 'negocio' : 'personal', ent: str(a.ent).slice(0, 40), code: normCode(a.code, 8), open: Math.round(Number(a.open)) || 0, ic: str(a.ic).slice(0, 4) || '🏦' });
+      var g = o.acc[o.acc.length - 1];
+      g.vis = ['card', 'cash', 'pocket'].indexOf(a.vis) >= 0 ? a.vis : ''; g.holder = str(a.holder).toUpperCase().slice(0, 26); g.last4 = /^\d{4}$/.test(str(a.last4)) ? str(a.last4) : ''; g.exp = /^(0[1-9]|1[0-2])\/\d{2}$/.test(str(a.exp)) ? str(a.exp) : ''; g.net = ['visa', 'mc', 'amex'].indexOf(a.net) >= 0 ? a.net : ''; g.color = /^#[0-9a-fA-F]{6}$/.test(str(a.color)) ? str(a.color) : '';
       if (a.kind === 'credito') {
         var q = o.acc[o.acc.length - 1], dd = function (v) { v = Math.round(Number(v)) || 0; return v >= 1 && v <= 31 ? v : 0; };
         q.kind = 'credito'; q.limit = Math.max(0, Math.round(Number(a.limit)) || 0); q.cut = dd(a.cut); q.due = dd(a.due); q.fee = Math.max(0, Math.round(Number(a.fee)) || 0); q.feeDay = dd(a.feeDay); q.feeSince = /^\d{4}-\d{2}$/.test(String(a.feeSince)) ? a.feeSince : ''; q.pay = str(a.pay).slice(0, 40);
-        q.holder = str(a.holder).toUpperCase().slice(0, 26); q.last4 = /^\d{4}$/.test(str(a.last4)) ? str(a.last4) : ''; q.exp = /^(0[1-9]|1[0-2])\/\d{2}$/.test(str(a.exp)) ? str(a.exp) : ''; q.net = ['visa', 'mc', 'amex'].indexOf(a.net) >= 0 ? a.net : ''; q.color = /^#[0-9a-fA-F]{6}$/.test(str(a.color)) ? str(a.color) : '';
       }
     });
     if (!has || !Array.isArray(r.cats)) o.cats = clone(DEF_CATS);
@@ -417,21 +418,23 @@
       var pays = F().acc.filter(function (x) { return !isCard(x) && x.id !== a.id; });
       function dayIn(n, l, v, ph) { return '<label class="fl">' + l + '<input name="' + n + '" type="number" min="1" max="31" inputmode="numeric" value="' + (v || '') + '" placeholder="' + ph + '"></label>'; }
       return '<div class="mh"><h2>' + (isNew ? 'Nueva cuenta, banco o tarjeta' : (cc ? 'Editar tarjeta de crédito' : 'Editar cuenta')) + '</h2>' + I.xbtn + '</div>'
-        + '<form class="ef-form' + (cc ? ' cc-mode' : '') + '" data-form="acc" data-id="' + esc(a.id || '') + '" autocomplete="off"><input type="hidden" name="kind" value="' + (cc ? 'credito' : 'cuenta') + '"><div class="ef">'
+        + '<form class="ef-form' + (cc ? ' cc-mode' : '') + '" data-vis="' + accVis(a) + '" data-form="acc" data-id="' + esc(a.id || '') + '" autocomplete="off"><input type="hidden" name="kind" value="' + (cc ? 'credito' : 'cuenta') + '"><div class="ef">'
         + '<div class="ef-hero ef-kind"><div class="ef-cap">¿Qué vas a crear?</div><div class="seg2" role="group" aria-label="Tipo de cuenta"><button type="button" class="' + (cc ? '' : 'on') + '" data-act="accKind" data-v="cuenta">Cuenta o bolsillo</button><button type="button" class="' + (cc ? 'on' : '') + '" data-act="accKind" data-v="credito">Tarjeta de crédito</button></div></div>'
-        + '<div class="ef-hero cc-on ccprev" data-ccprev>' + ccFace(a, { cls: 'prev' }) + '</div>'
+        + '<div class="ef-hero ccprev" data-ccprev>' + accFace(a, { cls: 'prev', bal: prevBal(a) }) + '</div>'
         + fs('Banco y nombre', '<div class="full">' + I.entPicker('ent', a.ent || '', { label: 'Banco o billetera: elígelo o escribe uno nuevo' }) + '</div>'
           + '<label class="fl full">Nombre (opcional)<input name="name" maxlength="40" value="' + esc(a.name || '') + '" placeholder="Opcional: uso el nombre del banco"></label>'
           + '<label class="fl">Pertenece a<select name="scope"><option value="personal"' + (a.scope !== 'negocio' ? ' selected' : '') + '>Personal</option><option value="negocio"' + (a.scope === 'negocio' ? ' selected' : '') + '>Negocio</option></select></label>'
           + '<label class="fl">Código<input name="code" maxlength="8" value="' + esc(a.code || '') + '" placeholder="Auto" autocapitalize="characters"></label>')
-        + fs('Saldo', '<label class="fl full">Saldo inicial (COP)<input name="open" data-money inputmode="numeric" value="' + (a.open && !cc ? I.group(Math.abs(a.open)) : '') + '" placeholder="0"></label>', 'cc-off')
+        + fs('Saldo', '<label class="fl full">Saldo inicial (COP)<input name="open" data-money inputmode="numeric" value="' + (a.open && !cc ? I.group(Math.abs(a.open)) : '') + '" placeholder="0"></label>'
+          + '<label class="fl full">Cómo se ve<select name="vis"><option value="">Automática</option><option value="card"' + (a.vis === 'card' ? ' selected' : '') + '>Tarjeta del banco</option><option value="cash"' + (a.vis === 'cash' ? ' selected' : '') + '>Billetera de efectivo</option><option value="pocket"' + (a.vis === 'pocket' ? ' selected' : '') + '>Bolsillo con billetes</option></select></label>', 'cc-off')
         + fs('Cupo y deuda', '<label class="fl">Cupo total (COP)<input name="limit" data-money inputmode="numeric" value="' + (a.limit ? I.group(a.limit) : '') + '" placeholder="5.000.000"></label>'
           + '<label class="fl">Deuda actual (COP)<input name="debt" data-money inputmode="numeric" value="' + (cc && a.open ? I.group(Math.abs(a.open)) : '') + '" placeholder="0"></label>', 'cc-on')
         + fs('Datos de la tarjeta', '<label class="fl full">Titular<input name="holder" maxlength="26" value="' + esc(a.holder || '') + '" placeholder="Como aparece en la tarjeta" autocapitalize="characters"></label>'
           + '<label class="fl">Últimos 4 dígitos<input name="last4" inputmode="numeric" maxlength="4" value="' + esc(a.last4 || '') + '" placeholder="1234"></label>'
           + '<label class="fl">Vence (MM/AA)<input name="exp" inputmode="numeric" maxlength="5" value="' + esc(a.exp || '') + '" placeholder="08/29"></label>'
           + '<label class="fl full">Red<select name="net"><option value="">Sin red</option><option value="visa"' + (a.net === 'visa' ? ' selected' : '') + '>Visa</option><option value="mc"' + (a.net === 'mc' ? ' selected' : '') + '>Mastercard</option><option value="amex"' + (a.net === 'amex' ? ' selected' : '') + '>American Express</option></select></label>'
-          + '<div class="full"><div class="elbl">Color de la tarjeta</div><div class="ccsw"><label class="sw auto" title="Color del banco"><input type="radio" name="color" value=""' + (a.color ? '' : ' checked') + '><span>Auto</span></label>' + CC_COLORS.map(function (c) { return '<label class="sw" title="' + c + '"><input type="radio" name="color" value="' + c + '"' + (a.color === c ? ' checked' : '') + '><span style="--c:' + c + '"></span></label>'; }).join('') + '</div><p class="hint">Solo guardamos los últimos 4 dígitos. Nunca escribas el número completo ni el código de seguridad.</p></div>', 'cc-on')
+          + '<p class="hint full">Solo guardamos los últimos 4 dígitos. Nunca escribas el número completo ni el código de seguridad.</p>', 'vc-on')
+        + fs('Color', '<div class="full"><div class="ccsw"><label class="sw auto" title="Color del banco"><input type="radio" name="color" value=""' + (a.color ? '' : ' checked') + '><span>Auto</span></label>' + CC_COLORS.map(function (c) { return '<label class="sw" title="' + c + '"><input type="radio" name="color" value="' + c + '"' + (a.color === c ? ' checked' : '') + '><span style="--c:' + c + '"></span></label>'; }).join('') + '</div></div>')
         + fs('Fechas del extracto', dayIn('cut', 'Día de corte (1-31)', a.cut, 'Ej. 15') + dayIn('due', 'Día límite de pago (1-31)', a.due, 'Ej. 5')
           + '<p class="hint full" id="ccprev">Lo que compres hasta el corte se paga el día límite siguiente. Ej.: corte el 15 y límite el 5: una compra del 8 se paga el 5 del mes siguiente; una del 17, el 5 del mes que sigue a ese.</p>', 'cc-on')
         + fs('Cuota de manejo y pago', '<label class="fl">Cuota de manejo mensual (COP)<input name="fee" data-money inputmode="numeric" value="' + (a.fee ? I.group(a.fee) : '') + '" placeholder="0 si no tiene"></label>' + dayIn('feeDay', 'Día en que se cobra la cuota', a.feeDay, 'Ej. 5')
@@ -536,15 +539,16 @@
         if (code && F().acc.some(function (a) { return a.id !== id && a.code === code; })) { I.toast('El código ' + code + ' ya existe en otra cuenta'); return; }
         if (!code) { var b = normCode(name.replace(/[^A-Za-z]/g, ''), 3) || 'BOL', n = 0; code = b; while (F().acc.some(function (a) { return a.id !== id && a.code === code; })) { n++; code = b + n; } }
         var o = { id: id, name: name, scope: scope, ent: ent, code: code, open: I.numOnly(v.open), ic: String(v.ic || (cc ? '💳' : '🏦')).slice(0, 4) };
+        o.vis = ['card', 'cash', 'pocket'].indexOf(v.vis) >= 0 ? v.vis : '';
+        o.holder = String(v.holder || '').trim().toUpperCase().slice(0, 26); o.last4 = String(v.last4 || '').replace(/\D/g, '').slice(0, 4); if (o.last4 && o.last4.length < 4) { I.toast('Escribe los 4 últimos dígitos'); return; }
+        o.exp = String(v.exp || '').trim(); if (o.exp && !/^(0[1-9]|1[0-2])\/\d{2}$/.test(o.exp)) { I.toast('La fecha de vencimiento va como MM/AA'); return; }
+        o.net = ['visa', 'mc', 'amex'].indexOf(v.net) >= 0 ? v.net : ''; o.color = /^#[0-9a-fA-F]{6}$/.test(v.color || '') ? v.color : '';
         if (cc) {
           function dd(x, l) { x = I.numOnly(x); if (x && (x < 1 || x > 31)) { I.toast(l + ' debe estar entre 1 y 31'); return -1; } return x; }
           var limit = I.numOnly(v.limit); if (!limit) { I.toast('Escribe el cupo de la tarjeta'); return; }
           var cut = dd(v.cut, 'El día de corte'), due = dd(v.due, 'El día límite de pago'), fd = dd(v.feeDay, 'El día de cobro'); if (cut < 0 || due < 0 || fd < 0) return;
           var fee = I.numOnly(v.fee); if (fee && !fd) { I.toast('Indica el día del mes en que se cobra la cuota de manejo'); return; }
           o.kind = 'credito'; o.open = -I.numOnly(v.debt); o.limit = limit; o.cut = cut; o.due = due; o.fee = fee; o.feeDay = fd; o.feeSince = fee ? (old.feeSince || curMK()) : ''; o.pay = String(v.pay || '').slice(0, 40);
-          o.holder = String(v.holder || '').trim().toUpperCase().slice(0, 26); o.last4 = String(v.last4 || '').replace(/\D/g, '').slice(0, 4); if (o.last4 && o.last4.length < 4) { I.toast('Escribe los 4 últimos dígitos'); return; }
-          o.exp = String(v.exp || '').trim(); if (o.exp && !/^(0[1-9]|1[0-2])\/\d{2}$/.test(o.exp)) { I.toast('La fecha de vencimiento va como MM/AA'); return; }
-          o.net = ['visa', 'mc', 'amex'].indexOf(v.net) >= 0 ? v.net : ''; o.color = /^#[0-9a-fA-F]{6}$/.test(v.color || '') ? v.color : '';
         }
         I.snap(); var i = F().acc.findIndex(function (a) { return a.id === id; }); if (i >= 0) F().acc[i] = o; else F().acc.push(o);
         I.closeOverlay(true); I.commit(f.dataset.id ? (cc ? 'Tarjeta actualizada' : 'Cuenta actualizada') : (cc ? 'Tarjeta creada' : 'Cuenta creada'), true);
@@ -580,6 +584,13 @@
     function persActs() {
       return '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button><button class="btn ghost" data-act="addPTx" data-type="egreso">' + ico('out') + 'Gasto</button><button class="btn pri" data-act="addPTx" data-type="ingreso">' + ico('in') + 'Ingreso</button>';
     }
+
+    function accCard(o, d) {
+      var a = o.acc;
+      return '<article class="card sg rev fx-cc acc-c" style="--d:' + (d || 1) + ';--cc:' + accColor(a) + '"><div class="ccf-wrap" data-act="editAcc" data-id="' + esc(a.id) + '" role="button" tabindex="0" aria-label="Ver ' + esc(a.name) + '">' + accFace(a, { bal: o.bal }) + '</div>'
+        + '<div class="fx-cc-top"><div class="grow"><b>' + esc(a.name) + '</b><small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><b class="fx-amt num ' + (o.bal < 0 ? 'out' : '') + '">' + cop(o.bal) + '</b></div></article>';
+    }
+    function accGrid(list, d) { return '<div class="accg">' + list.map(function (o, i) { return accCard(o, (d || 1) + i); }).join('') + '</div>'; }
     function accRow(o, big) {
       var a = o.acc;
       return '<div class="li fx-acc" data-act="editAcc" data-id="' + esc(a.id) + '" tabindex="0" role="button">' + lead(a, big ? 44 : 38) + '<div class="grow"><b>' + esc(a.name) + '</b><small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><div class="fx-amt ' + (o.bal < 0 ? 'out' : '') + '">' + cop(o.bal) + '</div></div>';
@@ -674,8 +685,8 @@
         + kpi('Negocio', I.count(tn), 'briefcase', 2, neg.length + ' bolsillo' + (neg.length === 1 ? '' : 's'))
         + kpi('Personal', I.count(tp), 'person', 3, per.length + ' bolsillo' + (per.length === 1 ? '' : 's'))
         + (cardList('all').length ? kpi('Deuda en tarjetas', I.count(debtTotal('all')), 'card', 4, cardList('all').length + ' tarjeta' + (cardList('all').length === 1 ? '' : 's'), debtTotal('all') ? 'neg' : '') : kpi('Retirado este mes', I.count(draws(curMK())), 'transfer', 4, 'Sueldo / retiros del negocio'))
-        + (showNeg ? '<article class="card sg s6 rev" style="--d:5"><h2 class="ct">Negocio</h2><div class="ul">' + (neg.length ? neg.map(function (o) { return accRow(o, true); }).join('') : empty('Sin bolsillos del negocio', '', '<button class="btn pri" data-act="addAcc">Crear bolsillo</button>')) + '</div></article>' : '')
-        + '<article class="card sg ' + (showNeg ? 's6' : 's12') + ' rev" style="--d:6"><h2 class="ct">Personal</h2><div class="ul">' + (per.length ? per.map(function (o) { return accRow(o, true); }).join('') : empty('Sin bolsillos personales', 'Crea Efectivo, Nequi, Bancolombia o el que uses.', '<button class="btn pri" data-act="addAcc">Crear bolsillo</button>')) + '</div>' + moreAcc(perOther) + '</article>'
+        + (showNeg ? '<article class="card sg s6 rev" style="--d:5"><h2 class="ct">Negocio</h2><div class="ul">' + (neg.length ? '</div>' + accGrid(neg, 1) + '<div class="ul">' : empty('Sin bolsillos del negocio', '', '<button class="btn pri" data-act="addAcc">Crear bolsillo</button>')) + '</div></article>' : '')
+        + '<article class="card sg ' + (showNeg ? 's6' : 's12') + ' rev" style="--d:6"><h2 class="ct">Personal</h2><div class="ul">' + (per.length ? '</div>' + accGrid(per, 1) + '<div class="ul">' : empty('Sin bolsillos personales', 'Crea Efectivo, Nequi, Bancolombia o el que uses.', '<button class="btn pri" data-act="addAcc">Crear bolsillo</button>')) + '</div>' + moreAcc(perOther) + '</article>'
         + cardsSection(showNeg ? 'all' : 'personal', 6)
         + (!showNeg ? '<article class="card sg s12 rev" style="--d:7"><div class="flex sb"><div><h2 class="ct">Dinero del negocio</h2><p class="sub">Solo lectura. Para recibir tu sueldo, usa «Transferir».</p></div><b class="num">' + cop(tn) + '</b></div></article>' : '')
         + '<article class="card sg s12 rev" style="--d:8"><div class="flex sb"><div><h2 class="ct">Transferencias internas</h2><p class="sub">Mover dinero entre bolsillos no cuenta como ingreso ni gasto</p></div><button class="btn sm ghost" data-act="addXfer">Nueva</button></div><div class="ul">' + (xr || empty('Aún no hay transferencias', 'Cuando te pagues el sueldo desde el negocio, regístralo aquí.', '<button class="btn pri" data-act="addXfer">' + ico('transfer') + 'Registrar transferencia</button>')) + '</div></article>'
@@ -851,8 +862,10 @@
     var ccRaf = 0;
     function ccPrev(f) {
       var w = f.querySelector('[data-ccprev]'); if (!w) return; var g = function (n) { var el = f.elements[n]; return el ? el.value : ''; }, col = f.querySelector('input[name=color]:checked');
-      var a = { ent: I.resolveEnt(g('ent')), name: g('name'), holder: g('holder').toUpperCase(), last4: g('last4').replace(/\D/g, '').slice(0, 4), exp: g('exp'), net: g('net'), color: col ? col.value : '' };
-      w.innerHTML = ccFace(a, { cls: 'prev' });
+      var id = f.dataset.id, old = id ? accById(id) : null, open = I.numOnly(g('open'));
+      var a = { id: id, kind: g('kind'), vis: g('vis'), ent: I.resolveEnt(g('ent')), name: g('name'), code: g('code'), ic: (f.querySelector('input[name=ic]:checked') || {}).value || '', holder: g('holder').toUpperCase(), last4: g('last4').replace(/\D/g, '').slice(0, 4), exp: g('exp'), net: g('net'), color: col ? col.value : '' };
+      var bal = a.kind === 'credito' ? 0 : (old ? prevBal(old) - (old.open || 0) + open : open);
+      f.dataset.vis = accVis(a); w.innerHTML = accFace(a, { cls: 'prev', bal: bal });
     }
     ['input', 'change', 'click'].forEach(function (ev) {
       document.addEventListener(ev, function (e) {
@@ -926,8 +939,13 @@
       var e = accEnt(a);
       if (e) { var bg = hexRgb(e.bg), fg = hexRgb(e.fg); return (bg && lum(bg) < 0.14 && fg && lum(fg) > 0.15) ? e.fg : e.bg; }
       if (a && a.ent) { var h = 0, v = String(a.ent); for (var i = 0; i < v.length; i++) h = (h * 31 + v.charCodeAt(i)) >>> 0; return hslHex(h % 360, 55, 46); }
-      return '#5b7cff';
+      var v = accVis(a || {}); return v === 'cash' ? '#9a6a43' : v === 'pocket' ? '#4a6fa5' : '#5b7cff';
     }
+    function accVis(a) {
+      if (!a) return 'card'; if (a.kind === 'credito') return 'card'; if (a.vis === 'card' || a.vis === 'cash' || a.vis === 'pocket') return a.vis;
+      if (a.ent) return 'card'; if (a.code === 'EFE' || a.ic === '💵' || /efectivo|caja|cash/i.test(a.name || '')) return 'cash'; return 'pocket';
+    }
+    function prevBal(a) { if (!a || !a.id) return Math.max(0, a && a.open || 0); var b = balances()[a.id]; return b ? b.bal : (a.open || 0); }
     var CC_COLORS = ['#5b7cff', '#820AD1', '#E6007E', '#CC0000', '#FF5A00', '#FDDA24', '#00A94F', '#0F7B5C', '#0A3A8C', '#1B1B1F'];
     function ccNet(n) {
       return n === 'visa' ? '<i class="ccf-visa">VISA</i>' : n === 'mc' ? '<i class="ccf-mc"><b></b><b></b></i>' : n === 'amex' ? '<i class="ccf-amex">AMEX</i>' : '';
@@ -940,8 +958,60 @@
         + '<div class="ccf-t">' + lead(a, 32) + '<b class="ccf-bk">' + esc(bank) + '</b><svg class="ccf-nfc" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8.5a5 5 0 0 1 0 7M10.5 6a8.5 8.5 0 0 1 0 12M14 3.5a12 12 0 0 1 0 17"/></svg></div>'
         + '<div class="ccf-m"><span class="ccf-chip"><i></i><i></i><i></i></span></div>'
         + '<div class="ccf-n num">•••• •••• •••• ' + esc(last) + '</div>'
-        + '<div class="ccf-b"><div><small>Titular</small><b>' + esc(a.holder || 'NOMBRE DEL TITULAR') + '</b></div><div><small>Vence</small><b>' + esc(a.exp || 'MM/AA') + '</b></div><span class="ccf-net">' + ccNet(a.net) + '</span></div></div>';
+        + '<div class="ccf-b"><div><small>Titular</small><b>' + esc(a.holder || (/prev/.test(o.cls || '') ? 'NOMBRE DEL TITULAR' : String(a.name || '').toUpperCase())) + '</b></div><div><small>Vence</small><b>' + esc(a.exp || (/prev/.test(o.cls || '') ? 'MM/AA' : '••/••')) + '</b></div><span class="ccf-net">' + ccNet(a.net) + '</span></div></div>';
     }
+
+    /* ===== billetera de efectivo y bolsillo con billetes (se llenan según el saldo) ===== */
+    var BILLS = [[100000, '#3f9d6a', '#2b7a50'], [50000, '#9a62c8', '#6f3f9c'], [20000, '#ec9a45', '#c4701f'], [10000, '#d4505a', '#a52f3a'], [5000, '#b27553', '#85503a'], [2000, '#6d97c4', '#4a729c']];
+    function billsFor(n) {
+      var out = [], r = Math.max(0, Math.floor(n || 0)), total = 0;
+      BILLS.forEach(function (b) { while (r >= b[0] && total < 400) { out.push(b); r -= b[0]; total++; } });
+      return { shown: out.slice(0, 7), count: total, rest: r };
+    }
+    var svgN = 0;
+    function billSvg(b, k, n, cx, cy, u) {
+      var ang = n > 1 ? (k - (n - 1) / 2) * (n > 4 ? 7 : 9) : 0, lift = Math.abs(k - (n - 1) / 2) * 1.8, id = u + 'b' + k;
+      var lab = '$' + (b[0] >= 1000 ? (b[0] / 1000) + '.000' : b[0]);
+      return '<g transform="translate(' + cx + ' ' + (cy + lift) + ') rotate(' + ang.toFixed(1) + ')" class="bill" style="--k:' + k + '">'
+        + '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + b[1] + '"/><stop offset="1" stop-color="' + b[2] + '"/></linearGradient></defs>'
+        + '<rect x="-62" y="-92" width="124" height="68" rx="5" fill="url(#' + id + ')" stroke="rgba(0,0,0,.28)" stroke-width="1"/>'
+        + '<rect x="-57" y="-87" width="114" height="58" rx="3" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1"/>'
+        + '<circle cx="-36" cy="-58" r="14" fill="rgba(255,255,255,.2)" stroke="rgba(255,255,255,.45)"/><path d="M-30 -44l16 -8M-30 -64l22 4" stroke="rgba(255,255,255,.35)" stroke-width="1.2" fill="none"/>'
+        + '<text x="42" y="-72" text-anchor="end" font-size="14" font-weight="800" fill="#fff" font-family="Inter,system-ui,sans-serif" style="paint-order:stroke" stroke="rgba(0,0,0,.25)" stroke-width="2">' + lab + '</text>'
+        + '<text x="-6" y="-38" font-size="6.5" font-weight="700" fill="rgba(255,255,255,.7)" letter-spacing="1.6" font-family="Inter,system-ui,sans-serif">COLOMBIA</text></g>';
+    }
+    function billsSvg(bl, cx, cy, u) { var o = ''; bl.shown.forEach(function (b, k) { o += billSvg(b, k, bl.shown.length, cx, cy, u); }); return o; }
+    function walletSvg(bal, col) {
+      var bl = billsFor(bal), n = bl.shown.length, fat = Math.min(8, n * 1.2), top = 78 - fat, u = 'w' + (++svgN);
+      var body = '<g class="wal-b"><path d="M22 ' + (top + 8) + ' q0 -10 10 -10 h156 q10 0 10 10 v' + (132 - top - 30) + ' q0 14 -14 14 h-148 q-14 0 -14 -14 z" fill="url(#' + u + 'a)" stroke="rgba(0,0,0,.3)"/>'
+        + '<path d="M30 ' + (top + 14) + ' h140" stroke="rgba(255,255,255,.22)" stroke-width="1.2" stroke-dasharray="3 3.5" fill="none"/>'
+        + '<path d="M26 ' + (top + 20) + ' h148 v' + (118 - top - 26) + ' q0 12 -12 12 h-124 q-12 0 -12 -12z" fill="none" stroke="rgba(255,255,255,.18)" stroke-dasharray="2.5 3.5"/>'
+        + '<rect x="152" y="' + (top + 24) + '" width="46" height="34" rx="9" fill="url(#' + u + 'c)" stroke="rgba(0,0,0,.3)"/><circle cx="175" cy="' + (top + 41) + '" r="5.5" fill="#e8c871" stroke="rgba(0,0,0,.35)"/></g>';
+      return '<svg class="acw-svg" viewBox="0 0 220 150" aria-hidden="true" preserveAspectRatio="xMidYMax meet"><defs><linearGradient id="' + u + 'a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="color-mix(in srgb,' + col + ' 80%,#fff)"/><stop offset="1" stop-color="color-mix(in srgb,' + col + ' 70%,#000)"/></linearGradient><linearGradient id="' + u + 'c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="color-mix(in srgb,' + col + ' 62%,#fff)"/><stop offset="1" stop-color="color-mix(in srgb,' + col + ' 52%,#000)"/></linearGradient></defs>'
+        + '<ellipse cx="110" cy="144" rx="84" ry="5" fill="rgba(0,0,0,.28)"/>'
+        + (n ? '<g class="wal-bills">' + billsSvg(bl, 110, top + 30, u) + '</g>' : '<path d="M30 ' + (top + 8) + ' h160 v14 h-160z" fill="rgba(0,0,0,.35)"/>') + body + '</svg>';
+    }
+    function pocketSvg(bal, col) {
+      var bl = billsFor(bal), n = bl.shown.length, u = 'k' + (++svgN);
+      return '<svg class="acw-svg" viewBox="0 0 220 150" aria-hidden="true" preserveAspectRatio="xMidYMax meet"><defs><linearGradient id="' + u + 'a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="color-mix(in srgb,' + col + ' 84%,#fff)"/><stop offset="1" stop-color="color-mix(in srgb,' + col + ' 70%,#000)"/></linearGradient></defs>'
+        + '<ellipse cx="110" cy="146" rx="74" ry="4.5" fill="rgba(0,0,0,.25)"/>'
+        + (n ? '<g class="wal-bills">' + billsSvg(bl, 110, 74, u) + '</g>' : '')
+        + '<g class="wal-b"><path d="M32 70 H188 V108 Q188 122 174 130 L110 146 L46 130 Q32 122 32 108 Z" fill="url(#' + u + 'a)" stroke="rgba(0,0,0,.3)"/>'
+        + '<path d="M32 70 H188" stroke="rgba(0,0,0,.25)" stroke-width="5"/><path d="M32 76 H188" stroke="rgba(255,255,255,.28)" stroke-width="1.2" stroke-dasharray="4 3"/>'
+        + '<path d="M42 84 H178 V108 Q178 117 168 123 L110 137 L52 123 Q42 117 42 108 Z" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.3" stroke-dasharray="4 3.5"/>'
+        + '<circle cx="46" cy="75" r="2.6" fill="#d9d9d9"/><circle cx="174" cy="75" r="2.6" fill="#d9d9d9"/></g></svg>';
+    }
+    function sceneFace(a, o, vis) {
+      o = o || {}; var col = accColor(a), bal = o.bal || 0, bl = billsFor(bal), name = a.name || (vis === 'cash' ? 'Efectivo' : 'Bolsillo');
+      var cap = bal <= 0 ? (vis === 'cash' ? 'Billetera vacía' : 'Bolsillo vacío') : (bl.count > 7 ? bl.count + ' billetes' : bl.count === 1 ? '1 billete' : bl.count + ' billetes');
+      return '<div class="ccf acs ' + vis + (o.cls ? ' ' + o.cls : '') + '" style="--cc:' + col + '" data-ccf data-vis="' + vis + '">'
+        + '<span class="ccf-sh"></span><span class="ccf-gl"></span>'
+        + '<div class="ccf-t"><b class="ccf-bk">' + esc(name) + '</b><small class="acs-cap">' + cap + '</small></div>'
+        + '<div class="acs-sc">' + (vis === 'cash' ? walletSvg(bal, col) : pocketSvg(bal, col)) + '</div>'
+        + '</div>';
+    }
+    /* cualquier cuenta: tarjeta, billetera o bolsillo según corresponda */
+    function accFace(a, o) { var v = accVis(a); return v === 'card' ? ccFace(a, o) : sceneFace(a, o, v); }
     function cardHtml(c, d, cls) {
       var a = c.acc, nc = a.cut ? nextOcc(a.cut) : '', pc = c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good';
       return '<article class="card sg ' + (cls || 's6') + ' rev fx-cc" style="--d:' + (d || 1) + ';--cc:' + accColor(a) + '">'
@@ -1148,7 +1218,7 @@
       var mv = accMovs(a.id, 8), list = '<div class="ul">' + mv.map(function (r) { return rowHtml(r, true); }).join('') + '</div>';
       if (isCard(a)) { vwCard(a, b, mv.length ? list : ''); return; }
       vwOpen(vwHead(a.scope === 'negocio' ? 'Cuenta del negocio' : 'Cuenta personal')
-        + '<div class="vw-face">' + '<div class="vw-face-t">' + lead(a, 48) + '<div class="grow"><b>' + esc(a.name) + '</b><small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div></div><small class="lbl">Saldo actual</small><div class="vw-amt num ' + (b.bal < 0 ? 'neg' : '') + '">' + cop(b.bal) + '</div></div>'
+        + accFace(a, { cls: 'big flipin', bal: b.bal }) + '<div class="vw-face ccd" style="--cc:' + accColor(a) + '"><small class="lbl">Saldo actual</small><div class="vw-amt num ' + (b.bal < 0 ? 'neg' : '') + '">' + cop(b.bal) + '</div></div>'
         + '<div class="vw-kp"><div><span>Saldo inicial</span><b class="num">' + cop(b.open) + '</b></div><div><span>Entradas</span><b class="num in">' + cop(b.inn) + '</b></div><div><span>Salidas</span><b class="num out">' + cop(b.out) + '</b></div></div>'
         + vwSec('Últimos movimientos', mv.length ? list : '<p class="vw-none">Aún no hay movimientos en esta cuenta.</p>')
         + vwFoot('', '<button type="button" class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button><button type="button" class="btn pri" data-act="doEditAcc" data-id="' + esc(a.id) + '">' + ico('edit') + 'Editar</button>'));
