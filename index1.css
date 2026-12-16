@@ -2242,3 +2242,72 @@ body.rsort #rail .lens{opacity:0!important}
   .grid>.card.tap.s3,.grid>.card.trio:not(:first-child){gap:0;justify-content:flex-start}
   .grid>.card.trio:first-child .big,.grid>.card.trio:first-child .mid{font-size:clamp(26px,8.4vw,34px);margin:2px 0}
 }
+
+/* ---------- 56. 2.4.1b: resumen compacto, mover cuentas, billetera/bolsillo 3D, tarjetas alineadas ---------- */
+.sumc{padding:16px 18px!important;display:flex;flex-direction:column;gap:12px}
+.sumc-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sumc-h .mid{font-size:clamp(26px,7.4vw,38px);line-height:1.05;margin:0;letter-spacing:-.02em}
+.sumc-r{display:flex;flex-wrap:wrap;gap:8px}
+.sumc-c{flex:1 1 150px;min-width:0;display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:15px;border:1px solid var(--line);background:color-mix(in srgb,var(--fg) 4.5%,transparent);color:var(--fg);text-align:left;cursor:pointer;font:inherit;transition:transform .2s var(--spring),background .2s,border-color .2s}
+.sumc-c:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}.sumc-c:active{transform:scale(.97)}
+.sumc-c.on{border-color:var(--acc,var(--mint));background:color-mix(in srgb,var(--acc,var(--mint)) 14%,transparent)}
+.sumc-i{flex:none;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--acc,#35d6a4) 16%,transparent);color:var(--acc,#35d6a4)}
+.sumc-i svg{width:17px;height:17px}
+.sumc-c.bad .sumc-i{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.sumc-t{min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.sumc-t small{font-size:11px;color:var(--fg2);font-weight:600;letter-spacing:.02em}
+.sumc-t b{font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sumc-c.bad .sumc-t b{color:var(--bad)}
+.sumc-t em{font-style:normal;font-size:11px;color:var(--fg3)}
+.fx-accs,.fx-ccs,#fx-biz{scroll-margin-top:96px}
+.pulse{animation:pulseCard 1.1s ease-out}
+@keyframes pulseCard{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc,#35d6a4) 55%,transparent)}100%{box-shadow:0 0 0 18px transparent}}
+/* mover cuentas */
+.accg .acc-c{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.accg.sorting{scroll-snap-type:none!important}
+.acc-c.adrag{position:relative;z-index:30;transition:none!important;box-shadow:0 26px 50px -16px rgba(0,0,0,.7)!important;cursor:grabbing;animation:none!important}
+.acc-c.aover{outline:2px dashed var(--acc,#35d6a4);outline-offset:3px}
+/* billetera y bolsillo en 3D leve */
+.acs-sc{perspective:620px}
+.acw-svg{transform-origin:50% 90%;transform:rotateX(11deg) rotateY(-12deg);animation:walSway 8s ease-in-out infinite;filter:drop-shadow(0 8px 8px rgba(0,0,0,.32))}
+@keyframes walSway{0%,100%{transform:rotateX(11deg) rotateY(-14deg)}50%{transform:rotateX(6deg) rotateY(9deg)}}
+.acs .wal-bills{animation:billsUp 1.1s .15s cubic-bezier(.22,1,.36,1) backwards}
+.ccf.acs.hov .wal-bills{transform:translateY(-9px)}
+.coin{filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+@media (prefers-reduced-motion:reduce){.acw-svg,.acs .wal-bills{animation:none}}
+.acs .acs-cap{font-size:10.5px;opacity:.75}
+/* tarjetas: espacios y límites regulares */
+.ccf{padding:16px 18px 15px}
+.ccf-t{min-height:32px;gap:9px}
+.ccf-n{text-align:left;font-size:clamp(14px,5.1cqw,20px);letter-spacing:.1em;overflow:hidden;text-overflow:clip;max-width:100%}
+.ccf-b{gap:12px;align-items:flex-end}
+.ccf-b>div:first-child{flex:1 1 auto;min-width:0}.ccf-b>div+div{flex:none}
+.ccf-b b{font-size:clamp(10.5px,3.1cqw,13px);letter-spacing:.05em}
+.ccf-b small{font-size:8px}
+.ccf-net{min-width:0;display:flex;align-items:flex-end;justify-content:flex-end}
+.acc-c .ccf{padding:12px 14px}
+.acc-c .ccf-t{min-height:26px}
+.acc-c .ccf-n{font-size:clamp(12.5px,4.6cqw,16px);letter-spacing:.09em}
+.acc-c .ccf-b b{font-size:clamp(10px,3.6cqw,12px)}
+.acc-c .ccf-b small{display:block;font-size:7.5px;margin-bottom:0}
+@media (max-width:700px){.sumc-t b{font-size:15px}.sumc-c{flex-basis:130px;padding:8px 10px}}
+.ccf-b{min-height:30px}
+.ccf-net{height:26px;align-self:flex-end}
+.ccf-net .ccf-visa{font-size:19px;line-height:1}
+.ccf-net .ccf-mc b{width:22px;height:22px}
+.acc-c .ccf-b{min-height:26px}.acc-c .ccf-net{height:22px}.acc-c .ccf-net .ccf-visa{font-size:16px}.acc-c .ccf-net .ccf-mc b{width:19px;height:19px}.acc-c .ccf-net .ccf-mc b+b{margin-left:-8px}
+.acc-c .fx-cc-top small{font-size:12.5px;color:var(--fg2)}
+.acs-sc{margin:0 0 2px}
+.acc-c .ccf.acs{padding:11px 13px 8px}
+@media (max-width:700px){
+  .sumc{padding:13px 14px!important;gap:10px}
+  .sumc-h{flex-wrap:nowrap;align-items:center}
+  .sumc-h .lbl{font-size:13px}.sumc-h .mid{font-size:clamp(22px,6.4vw,28px)}
+  .sumc-r{flex-wrap:nowrap;gap:6px}
+  .sumc-c{flex:1 1 0;padding:8px 9px;border-radius:13px}
+  .sumc-i,.sumc-t em{display:none}
+  .sumc-t small{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sumc-t b{font-size:13.5px}
+}
+.acc-c .fx-cc-top{align-items:center;justify-content:space-between;gap:10px}
+.acc-c .fx-cc-top .grow{flex:1 1 auto;min-width:0}
+.acc-c .fx-cc-top .fx-amt{flex:none;margin-left:auto;text-align:right}
