@@ -267,6 +267,11 @@
       if (a && a.ent) { var h = I.logoHtml(a.ent, size || 40); if (h) return h; }
       return tile(a ? a.ic : '🏦', size);
     }
+    function sumCard(title, total, chips) {
+      return '<article class="card sg s12 rev sumc" style="--d:1"><div class="sumc-h"><span class="lbl">' + title + '</span><b class="mid num">' + total + '</b></div><div class="sumc-r n' + chips.length + '">'
+        + chips.map(function (c) { return '<button type="button" class="sumc-c' + (c.bad ? ' bad' : '') + '" data-act="fxGo" data-t="' + c.t + '"><span class="sumc-i">' + ico(c.ic) + '</span><span class="sumc-t"><small>' + c.l + '</small><b class="num">' + c.v + '</b><em>' + c.s + '</em></span></button>'; }).join('') + '</div></article>';
+    }
+    ACT.fxGo = function (el) { var t = document.querySelector(el.dataset.t); if (t) { t.scrollIntoView({ behavior: 'smooth', block: 'start' }); t.classList.remove('pulse'); void t.offsetWidth; t.classList.add('pulse'); } };
     function kpi(label, val, icon, d, sub, cls) {
       return '<div class="card sg s3 rev fx-k ' + (cls || '') + '" style="--d:' + d + ';padding:16px"><div class="flex sb"><span class="lbl">' + label + '</span><span style="color:var(--fg2)">' + ico(icon) + '</span></div><div class="mid">' + val + '</div>' + (sub ? '<div class="fx-sub">' + sub + '</div>' : '') + '</div>';
     }
@@ -622,10 +627,46 @@
       while (j >= 0 && j < A.length && !(A[j].scope === a.scope && !isCard(A[j]) && isShown(bal[A[j].id]))) j += d;
       if (j < 0 || j >= A.length) return; A.splice(i, 1); A.splice(j, 0, a); orgRefresh();
     };
+    /* ===== mantener presionada una cuenta fijada para moverla (2.4.1b) ===== */
+    (function () {
+      var st = null, sup = 0;
+      function tm(e) { if (st && st.on) e.preventDefault(); }
+      document.addEventListener('touchmove', tm, { passive: false });
+      document.addEventListener('click', function (e) { if (Date.now() < sup && e.target.closest && e.target.closest('.accg')) { e.stopPropagation(); e.preventDefault(); } }, true);
+      document.addEventListener('pointerdown', function (e) {
+        var c = e.target.closest && e.target.closest('.accg .acc-c'); if (!c || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        var g = c.parentNode; st = { c: c, g: g, x: e.clientX, y: e.clientY, on: false, id: e.pointerId, tid: setTimeout(function () { start(); }, 420) };
+      });
+      function start() {
+        if (!st) return; var c = st.c, r = c.getBoundingClientRect(); st.on = true; st.r = r; c.classList.add('adrag'); st.g.classList.add('sorting');
+        try { c.setPointerCapture(st.id); } catch (_) {} if (navigator.vibrate) { try { navigator.vibrate(12); } catch (_) {} }
+        st.sx = st.x; st.sy = st.y; st.sl = st.g.scrollLeft; st.over = null;
+      }
+      document.addEventListener('pointermove', function (e) {
+        if (!st) return;
+        if (!st.on) { if (Math.abs(e.clientX - st.x) > 8 || Math.abs(e.clientY - st.y) > 8) { clearTimeout(st.tid); st = null; } return; }
+        var g = st.g, gr = g.getBoundingClientRect();
+        if (e.clientX > gr.right - 40) g.scrollLeft += 12; else if (e.clientX < gr.left + 40) g.scrollLeft -= 12;
+        st.c.style.transform = 'translate(' + (e.clientX - st.sx + (g.scrollLeft - st.sl)) + 'px,' + (e.clientY - st.sy) + 'px) scale(1.04)';
+        var best = null, bd = 1e9; [].forEach.call(g.children, function (k) { if (k === st.c) return; var r = k.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY); if (d < bd) { bd = d; best = k; } });
+        if (st.over !== best) { if (st.over) st.over.classList.remove('aover'); st.over = best; if (best) best.classList.add('aover'); }
+      });
+      function end(cancel) {
+        if (!st) return; clearTimeout(st.tid); var s0 = st; st = null; if (!s0.on) return;
+        s0.c.classList.remove('adrag'); s0.c.style.transform = ''; s0.g.classList.remove('sorting'); sup = Date.now() + 400;
+        var t = s0.over; if (t) t.classList.remove('aover'); if (cancel || !t) return;
+        var A = F().acc, a = accById(s0.c.dataset.aid), b = accById(t.dataset.aid); if (!a || !b || a === b) return;
+        var ids = [].map.call(s0.g.children, function (k) { return k.dataset.aid; }), ia = ids.indexOf(a.id), ib = ids.indexOf(b.id);
+        A.splice(A.indexOf(a), 1); var pos = A.indexOf(b); A.splice(ia < ib ? pos + 1 : pos, 0, a);
+        I.save(); I.render(false);
+      }
+      document.addEventListener('pointerup', function () { end(false); });
+      document.addEventListener('pointercancel', function () { end(true); });
+    })();
     function accCard(o, d) {
       var a = o.acc;
-      return '<article class="card sg rev fx-cc acc-c" style="--d:' + (d || 1) + ';--cc:' + accColor(a) + '"><div class="ccf-wrap" data-act="editAcc" data-id="' + esc(a.id) + '" role="button" tabindex="0" aria-label="Ver ' + esc(a.name) + '">' + accFace(a, { bal: o.bal }) + '</div>'
-        + '<div class="fx-cc-top"><div class="grow"><b>' + esc(a.name) + '</b><small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><b class="fx-amt num ' + (o.bal < 0 ? 'out' : '') + '">' + cop(o.bal) + '</b><button type="button" class="iconbtn sm fx-unfix" data-act="fixAcc" data-id="' + esc(a.id) + '" data-v="0" aria-label="Quitar ' + esc(a.name) + ' de Cuentas" data-tip="Quitar de Cuentas">' + ico('x') + '</button></div></article>';
+      return '<article class="card sg rev fx-cc acc-c" data-aid="' + esc(a.id) + '" style="--d:' + (d || 1) + ';--cc:' + accColor(a) + '"><div class="ccf-wrap" data-act="editAcc" data-id="' + esc(a.id) + '" role="button" tabindex="0" aria-label="Ver ' + esc(a.name) + '">' + accFace(a, { bal: o.bal }) + '</div>'
+        + '<div class="fx-cc-top"><div class="grow">' + (accVis(a) === 'card' ? '<b>' + esc(a.name) + '</b>' : '') + '<small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><b class="fx-amt num ' + (o.bal < 0 ? 'out' : '') + '">' + cop(o.bal) + '</b></div></article>';
     }
     function accGrid(list, d) { return '<div class="accg">' + list.map(function (o, i) { return accCard(o, (d || 1) + i); }).join('') + '</div>'; }
     function accRow(o, big) {
@@ -719,14 +760,14 @@
       var showNeg = mode === 'global';
       return head('Bolsillos', 'Dónde está tu dinero: negocio y personal, cada uno por separado', '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button><button class="btn ghost" data-act="addAcc" data-k="credito">' + ico('card') + 'Nueva tarjeta</button><button class="btn pri" data-act="addAcc">' + ico('plus') + 'Nueva cuenta o banco</button>')
         + '<div class="grid">'
-        + kpi('Total en bolsillos', I.count(tn + tp), 'wallet', 1, '')
-        + kpi('Negocio', I.count(tn), 'briefcase', 2, neg.length + ' bolsillo' + (neg.length === 1 ? '' : 's'))
-        + kpi('Personal', I.count(tp), 'person', 3, per.length + ' bolsillo' + (per.length === 1 ? '' : 's'))
-        + (cardList('all').length ? kpi('Deuda en tarjetas', I.count(debtTotal('all')), 'card', 4, cardList('all').length + ' tarjeta' + (cardList('all').length === 1 ? '' : 's'), debtTotal('all') ? 'neg' : '') : kpi('Retirado este mes', I.count(draws(curMK())), 'transfer', 4, 'Sueldo / retiros del negocio'))
-        + (showNeg ? '<article class="card sg s6 rev fx-accs" style="--d:5"><div class="flex sb"><h2 class="ct">Negocio</h2><button class="btn sm ghost" data-act="accOrg">' + ico('gear') + 'Organizar</button></div>' + (neg.length ? accGrid(neg, 1) : empty('Sin bolsillos fijados', 'Fija los que quieras ver aquí.', '<button class="btn pri" data-act="accOrg">Elegir cuentas</button>')) + moreAcc(negOther, 'Más cuentas del negocio') + '</article>' : '')
-        + '<article class="card sg ' + (showNeg ? 's6' : 's12') + ' rev fx-accs" style="--d:6"><div class="flex sb"><h2 class="ct">Personal</h2><button class="btn sm ghost" data-act="accOrg">' + ico('gear') + 'Organizar</button></div>' + (per.length ? accGrid(per, 1) : empty('Sin cuentas fijadas', 'Fija Efectivo, Nequi, Bancolombia o las que uses.', '<button class="btn pri" data-act="accOrg">Elegir cuentas</button>')) + moreAcc(perOther, 'Más cuentas') + '</article>'
+        + sumCard('Total en bolsillos', I.count(tn + tp), [
+          showNeg ? { l: 'Negocio', v: cop(tn), s: neg.length + (neg.length === 1 ? ' cuenta' : ' cuentas'), ic: 'briefcase', t: '#fx-neg' } : { l: 'Negocio', v: cop(tn), s: 'Solo lectura', ic: 'briefcase', t: '#fx-biz' },
+          { l: 'Personal', v: cop(tp), s: per.length + (per.length === 1 ? ' cuenta' : ' cuentas'), ic: 'person', t: '#fx-per' }
+        ].concat(cardList('all').length ? [{ l: 'Deuda en tarjetas', v: cop(debtTotal('all')), s: cardList('all').length + (cardList('all').length === 1 ? ' tarjeta' : ' tarjetas'), ic: 'card', t: '#fx-cards', bad: debtTotal('all') > 0 }] : []))
+        + (showNeg ? '<article id="fx-neg" class="card sg s6 rev fx-accs" style="--d:5"><div class="flex sb"><h2 class="ct">Negocio</h2><button class="btn sm ghost" data-act="accOrg">' + ico('gear') + 'Organizar</button></div>' + (neg.length ? accGrid(neg, 1) : empty('Sin bolsillos fijados', 'Fija los que quieras ver aquí.', '<button class="btn pri" data-act="accOrg">Elegir cuentas</button>')) + moreAcc(negOther, 'Más cuentas del negocio') + '</article>' : '')
+        + '<article id="fx-per" class="card sg ' + (showNeg ? 's6' : 's12') + ' rev fx-accs" style="--d:6"><div class="flex sb"><h2 class="ct">Personal</h2><button class="btn sm ghost" data-act="accOrg">' + ico('gear') + 'Organizar</button></div>' + (per.length ? accGrid(per, 1) : empty('Sin cuentas fijadas', 'Fija Efectivo, Nequi, Bancolombia o las que uses.', '<button class="btn pri" data-act="accOrg">Elegir cuentas</button>')) + moreAcc(perOther, 'Más cuentas') + '</article>'
         + cardsSection(showNeg ? 'all' : 'personal', 6)
-        + (!showNeg ? '<article class="card sg s12 rev" style="--d:7"><div class="flex sb"><div><h2 class="ct">Dinero del negocio</h2><p class="sub">Solo lectura. Para recibir tu sueldo, usa «Transferir».</p></div><b class="num">' + cop(tn) + '</b></div></article>' : '')
+        + (!showNeg ? '<article id="fx-biz" class="card sg s12 rev" style="--d:7"><div class="flex sb"><div><h2 class="ct">Dinero del negocio</h2><p class="sub">Solo lectura. Para recibir tu sueldo, usa «Transferir».</p></div><b class="num">' + cop(tn) + '</b></div></article>' : '')
         + '<article class="card sg s12 rev" style="--d:8"><div class="flex sb"><div><h2 class="ct">Transferencias internas</h2><p class="sub">Mover dinero entre bolsillos no cuenta como ingreso ni gasto</p></div><button class="btn sm ghost" data-act="addXfer">Nueva</button></div><div class="ul">' + (xr || empty('Aún no hay transferencias', 'Cuando te pagues el sueldo desde el negocio, regístralo aquí.', '<button class="btn pri" data-act="addXfer">' + ico('transfer') + 'Registrar transferencia</button>')) + '</div></article>'
         + '</div>';
     };
@@ -1003,37 +1044,57 @@
     function billsFor(n) {
       var out = [], r = Math.max(0, Math.floor(n || 0)), total = 0;
       BILLS.forEach(function (b) { while (r >= b[0] && total < 400) { out.push(b); r -= b[0]; total++; } });
-      return { shown: out.slice(0, 7), count: total, rest: r };
+      var c1 = Math.floor(r / 1000); r -= c1 * 1000; var c5 = Math.floor(r / 500); r -= c5 * 500;
+      return { shown: out.slice(0, 6), count: total, coins: c1 + c5, c1: c1, c5: c5, rest: r };
     }
     var svgN = 0;
-    function billSvg(b, k, n, cx, cy) {
-      var m = (n - 1) / 2, ang = n > 1 ? (k - m) * (n > 4 ? 6 : 8) : 0, lab = '$' + (b[0] >= 1000 ? (b[0] / 1000) + '.000' : b[0]);
-      return '<g transform="translate(' + cx + ' ' + (cy + Math.abs(k - m) * 1.5) + ') rotate(' + ang.toFixed(1) + ')" class="bill" style="--k:' + k + '">'
-        + '<rect x="-52" y="-78" width="104" height="56" rx="6" fill="' + b[1] + '" stroke="rgba(0,0,0,.22)"/>'
-        + '<rect x="-47" y="-73" width="94" height="46" rx="3.5" fill="none" stroke="rgba(255,255,255,.35)"/>'
-        + '<text x="0" y="-44" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" font-family="Inter,system-ui,sans-serif">' + lab + '</text></g>';
+    function billSvg(b, k, n, cx, base) {
+      var m = (n - 1) / 2, d = k - m, ang = n > 1 ? d * 5.5 : 0, lab = '$' + (b[0] >= 1000 ? (b[0] / 1000) + '.000' : b[0]), rise = 54 - Math.abs(d) * 3;
+      return '<g transform="translate(' + (cx + d * 9).toFixed(1) + ' ' + base + ') rotate(' + ang.toFixed(1) + ')" class="bill">'
+        + '<rect x="-48" y="' + (-rise) + '" width="96" height="' + (rise + 20) + '" rx="5" fill="' + b[1] + '" stroke="rgba(0,0,0,.25)"/>'
+        + '<rect x="-43" y="' + (-rise + 5) + '" width="86" height="' + (rise - 10) + '" rx="3" fill="none" stroke="rgba(255,255,255,.38)"/>'
+        + '<circle cx="-28" cy="' + (-rise / 2 - 1) + '" r="' + Math.min(9, rise / 4) + '" fill="rgba(255,255,255,.2)"/>'
+        + '<text x="14" y="' + (-rise / 2 + 6) + '" text-anchor="middle" font-size="14" font-weight="800" fill="#fff" font-family="Inter,system-ui,sans-serif">' + lab + '</text></g>';
     }
-    function billsSvg(bl, cx, cy) { var o = ''; bl.shown.forEach(function (b, k) { o += billSvg(b, k, bl.shown.length, cx, cy); }); return o; }
+    function billsSvg(bl, cx, base) { var o = ''; bl.shown.forEach(function (b, k) { o += billSvg(b, k, bl.shown.length, cx, base); }); return o; }
+    function coinSvg(cx, cy, v) {
+      var g = v === 1000, o = g ? '#e3c35e' : '#cfd5dc', i = g ? '#c9d0d8' : '#d9b85a', r = g ? 12 : 10.5;
+      return '<g class="coin"><circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + o + '" stroke="rgba(0,0,0,.3)"/><circle cx="' + cx + '" cy="' + cy + '" r="' + (r - 4.2) + '" fill="' + i + '" stroke="rgba(0,0,0,.18)"/><text x="' + cx + '" y="' + (cy + 2.6) + '" text-anchor="middle" font-size="6.6" font-weight="800" fill="rgba(0,0,0,.62)" font-family="Inter,system-ui,sans-serif">' + v + '</text></g>';
+    }
+    function coinsSvg(bl, x, y) { return (bl.c5 ? coinSvg(x + 22, y + 3, 500) : '') + (bl.c1 ? coinSvg(x, y, 1000) : ''); }
     function walletSvg(bal, col) {
-      var bl = billsFor(bal), n = Math.min(5, bl.shown.length); bl.shown = bl.shown.slice(0, n); var top = 74 - Math.min(10, n * 2);
-      return '<svg class="acw-svg" viewBox="0 0 220 150" aria-hidden="true" preserveAspectRatio="xMidYMax meet">'
-        + (n ? '<g class="wal-bills">' + billsSvg(bl, 110, top + 22) + '</g>' : '')
-        + '<rect x="24" y="' + top + '" width="172" height="' + (136 - top) + '" rx="14" fill="color-mix(in srgb,' + col + ' 78%,#000)"/>'
-        + '<rect x="24" y="' + (top + 10) + '" width="172" height="' + (126 - top) + '" rx="14" fill="' + col + '"/>'
-        + '<rect x="150" y="' + (top + 34) + '" width="46" height="30" rx="10" fill="color-mix(in srgb,' + col + ' 70%,#000)"/><circle cx="167" cy="' + (top + 49) + '" r="5" fill="#f0d27a"/>'
+      var bl = billsFor(bal), n = bl.shown.length, dp = 8 + Math.min(22, Math.round(bl.count * 1.1)), dy = Math.round(dp * .55);
+      var fx = 34, fy = 74, fw = 150, fh = 62, rx = fx + fw;
+      return '<svg class="acw-svg" viewBox="22 6 206 148" aria-hidden="true" preserveAspectRatio="xMidYMax meet">'
+        + '<ellipse cx="' + (112 + dp / 2) + '" cy="150" rx="86" ry="5" fill="rgba(0,0,0,.28)"/>'
+        + '<polygon points="' + fx + ',' + fy + ' ' + rx + ',' + fy + ' ' + (rx + dp) + ',' + (fy - dy) + ' ' + (fx + dp) + ',' + (fy - dy) + '" fill="color-mix(in srgb,' + col + ' 38%,#000)"/>'
+        + (n ? '<g class="wal-bills">' + billsSvg(bl, 110 + dp / 2, fy + 6 - dy / 2) + '</g>' : '')
+        + '<polygon points="' + rx + ',' + fy + ' ' + (rx + dp) + ',' + (fy - dy) + ' ' + (rx + dp) + ',' + (fy + fh - dy) + ' ' + rx + ',' + (fy + fh) + '" fill="color-mix(in srgb,' + col + ' 62%,#000)"/>'
+        + '<rect x="' + fx + '" y="' + fy + '" width="' + fw + '" height="' + fh + '" rx="12" fill="' + col + '"/>'
+        + '<rect x="' + fx + '" y="' + fy + '" width="' + fw + '" height="14" rx="12" fill="rgba(255,255,255,.12)"/>'
+        + '<rect x="' + (fx + 7) + '" y="' + (fy + 7) + '" width="' + (fw - 14) + '" height="' + (fh - 14) + '" rx="8" fill="none" stroke="rgba(255,255,255,.32)" stroke-dasharray="4 3.5"/>'
+        + '<rect x="' + (rx - 44) + '" y="' + (fy + 20) + '" width="52" height="24" rx="9" fill="color-mix(in srgb,' + col + ' 66%,#000)"/><circle cx="' + (rx - 28) + '" cy="' + (fy + 32) + '" r="4.6" fill="#f0d27a"/>'
+        + coinsSvg(bl, fx + 24, fy + fh - 14)
         + '</svg>';
     }
     function pocketSvg(bal, col) {
-      var bl = billsFor(bal), n = Math.min(5, bl.shown.length); bl.shown = bl.shown.slice(0, n);
-      return '<svg class="acw-svg" viewBox="0 0 220 150" aria-hidden="true" preserveAspectRatio="xMidYMax meet">'
-        + (n ? '<g class="wal-bills">' + billsSvg(bl, 110, 80) + '</g>' : '')
-        + '<path d="M34 76 H186 V112 Q186 126 172 132 L110 146 L48 132 Q34 126 34 112 Z" fill="' + col + '"/>'
-        + '<path d="M34 76 H186" stroke="rgba(0,0,0,.28)" stroke-width="6"/>'
-        + '<path d="M46 90 H174 V111 Q174 119 165 124 L110 137 L55 124 Q46 119 46 111 Z" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1.4" stroke-dasharray="4 3.5"/></svg>';
+      var bl = billsFor(bal), n = bl.shown.length, dp = 8 + Math.min(20, Math.round(bl.count * 1.0)), dy = Math.round(dp * .5);
+      var x0 = 44, x1 = 184, y0 = 70;
+      return '<svg class="acw-svg" viewBox="22 6 206 148" aria-hidden="true" preserveAspectRatio="xMidYMax meet">'
+        + '<ellipse cx="' + (114 + dp / 2) + '" cy="152" rx="76" ry="4.5" fill="rgba(0,0,0,.28)"/>'
+        + '<polygon points="' + x0 + ',' + y0 + ' ' + x1 + ',' + y0 + ' ' + (x1 + dp) + ',' + (y0 - dy) + ' ' + (x0 + dp) + ',' + (y0 - dy) + '" fill="color-mix(in srgb,' + col + ' 36%,#000)"/>'
+        + (n ? '<g class="wal-bills">' + billsSvg(bl, 114 + dp / 2, y0 + 6 - dy / 2) + '</g>' : '')
+        + '<path d="M' + x1 + ' ' + y0 + ' L' + (x1 + dp) + ' ' + (y0 - dy) + ' V' + (y0 + 38 - dy) + ' L' + x1 + ' ' + (y0 + 46) + 'Z" fill="color-mix(in srgb,' + col + ' 62%,#000)"/>'
+        + '<path d="M' + x0 + ' ' + y0 + ' H' + x1 + ' V' + (y0 + 46) + ' Q' + x1 + ' ' + (y0 + 68) + ' ' + (x1 - 22) + ' ' + (y0 + 76) + ' L114 ' + (y0 + 90) + ' L' + (x0 + 22) + ' ' + (y0 + 76) + ' Q' + x0 + ' ' + (y0 + 68) + ' ' + x0 + ' ' + (y0 + 46) + 'Z" fill="' + col + '"/>'
+        + '<path d="M' + x0 + ' ' + y0 + ' H' + x1 + '" stroke="rgba(0,0,0,.3)" stroke-width="7"/>'
+        + '<path d="M' + (x0 + 10) + ' ' + (y0 + 14) + ' H' + (x1 - 10) + ' V' + (y0 + 46) + ' Q' + (x1 - 10) + ' ' + (y0 + 63) + ' ' + (x1 - 28) + ' ' + (y0 + 70) + ' L114 ' + (y0 + 82) + ' L' + (x0 + 28) + ' ' + (y0 + 70) + ' Q' + (x0 + 10) + ' ' + (y0 + 63) + ' ' + (x0 + 10) + ' ' + (y0 + 46) + 'Z" fill="none" stroke="rgba(255,255,255,.42)" stroke-width="1.4" stroke-dasharray="4 3.5"/>'
+        + '<circle cx="' + (x0 + 8) + '" cy="' + (y0 + 8) + '" r="3" fill="#d9c27a"/><circle cx="' + (x1 - 8) + '" cy="' + (y0 + 8) + '" r="3" fill="#d9c27a"/>'
+        + coinsSvg(bl, x0 + 30, y0 + 56)
+        + '</svg>';
     }
     function sceneFace(a, o, vis) {
       o = o || {}; var col = accColor(a), bal = o.bal || 0, bl = billsFor(bal), name = a.name || (vis === 'cash' ? 'Efectivo' : 'Bolsillo');
-      var cap = bal <= 0 ? (vis === 'cash' ? 'Billetera vacía' : 'Bolsillo vacío') : (bl.count > 7 ? bl.count + ' billetes' : bl.count === 1 ? '1 billete' : bl.count + ' billetes');
+      var cap = bal <= 0 ? (vis === 'cash' ? 'Billetera vacía' : 'Bolsillo vacío') : (bl.count ? (bl.count === 1 ? '1 billete' : bl.count + ' billetes') + (bl.coins ? ' · ' + bl.coins + (bl.coins === 1 ? ' moneda' : ' monedas') : '') : (bl.coins ? bl.coins + (bl.coins === 1 ? ' moneda' : ' monedas') : 'Menos de $500'));
       return '<div class="ccf acs ' + vis + (o.cls ? ' ' + o.cls : '') + '" style="--cc:' + col + '" data-ccf data-vis="' + vis + '">'
         + '<div class="ccf-t"><b class="ccf-bk">' + esc(name) + '</b><small class="acs-cap">' + cap + '</small></div>'
         + '<div class="acs-sc">' + (vis === 'cash' ? walletSvg(bal, col) : pocketSvg(bal, col)) + '</div>'
@@ -1056,7 +1117,7 @@
     }
     function cardsSection(scope, d) {
       var l = cardList(scope), b = balances(); if (!l.length) return '';
-      return '<article class="card sg s12 rev fx-ccs" style="--d:' + (d || 6) + '"><div class="flex sb wrap"><div><h2 class="ct">Tarjetas de crédito</h2><p class="sub">Gastar consume el cupo · abonar lo restaura · deuda total ' + copRaw(debtTotal(scope)) + '</p></div><button class="btn sm ghost" data-act="addAcc" data-k="credito">' + ico('plus') + 'Nueva tarjeta</button></div><div class="grid fx-ccg">'
+      return '<article id="fx-cards" class="card sg s12 rev fx-ccs" style="--d:' + (d || 6) + '"><div class="flex sb wrap"><div><h2 class="ct">Tarjetas de crédito</h2><p class="sub">Gastar consume el cupo · abonar lo restaura · deuda total ' + copRaw(debtTotal(scope)) + '</p></div><button class="btn sm ghost" data-act="addAcc" data-k="credito">' + ico('plus') + 'Nueva tarjeta</button></div><div class="grid fx-ccg">'
         + l.map(function (a, i) { return cardHtml(cardInfo(a.id, b[a.id]), 1 + i, 's6'); }).join('') + '</div></article>';
     }
 
