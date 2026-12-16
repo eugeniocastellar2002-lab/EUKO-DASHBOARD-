@@ -2155,3 +2155,90 @@ body.rsort #rail .lens{opacity:0!important}
   .sg .li{flex-wrap:nowrap}
   .sg .li .pill{max-width:44%;white-space:normal;line-height:1.2;font-size:11.5px;text-align:left}
 }
+
+/* ---------- 55. 2.4.1: caras más simples, organizar cuentas, carruseles y widgets compactos ---------- */
+.ccf{background:linear-gradient(150deg,color-mix(in srgb,var(--cc) 92%,#fff),color-mix(in srgb,var(--cc) 74%,#000));box-shadow:0 10px 22px -12px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.14);border-radius:18px}
+.ccf.lt{background:linear-gradient(150deg,color-mix(in srgb,var(--cc) 96%,#fff),color-mix(in srgb,var(--cc) 82%,#000))}
+.ccf::after,.ccf-sh,.ccf-gl,.ccf-nfc{display:none!important}
+.ccf.hov{box-shadow:0 14px 26px -12px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.18)}
+.ccf-chip{width:34px;height:25px;border-radius:6px;box-shadow:none;background:linear-gradient(135deg,#efd78a,#c9a54e)}
+.ccf-chip i{display:none}
+.ccf-bk{text-shadow:none}.ccf-n{text-shadow:none;letter-spacing:.12em}
+.ccf.acs{background:linear-gradient(160deg,color-mix(in srgb,var(--cc) 26%,#171b25),color-mix(in srgb,var(--cc) 9%,#0d1016));box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),0 10px 22px -14px rgba(0,0,0,.55)}
+:root[data-theme="light"] .ccf.acs{background:linear-gradient(160deg,color-mix(in srgb,var(--cc) 20%,#fff),color-mix(in srgb,var(--cc) 8%,#f4f6fb));box-shadow:inset 0 0 0 1px rgba(0,0,0,.06),0 10px 22px -16px rgba(20,30,60,.35)}
+.acw-svg{filter:none}
+.acs-sc{margin-top:6px}
+.acc-c .ccf{aspect-ratio:1.85;border-radius:16px;padding:11px 14px 11px}
+.acc-c .ccf .ccf-m{display:none}
+.acc-c .ccf-n{font-size:clamp(13px,4.2cqw,17px)}
+.acc-c .ccf-t .logo-b{--s:26px!important}
+.acc-c .ccf-b small{display:none}.acc-c .ccf-b b{font-size:11.5px}
+.acc-c{padding:11px!important;gap:8px}
+.acc-c .fx-cc-top b:first-child{font-size:14px}
+.acc-c .fx-amt{font-size:14.5px}
+.fx-unfix{flex:none;opacity:.55;width:28px;height:28px}.fx-unfix:hover{opacity:1}
+.fx-unfix svg{width:14px;height:14px}
+.fx-fix{flex:none;height:30px;padding:0 10px;font-size:12px}
+.fx-accs .flex.sb{margin-bottom:10px}
+.fx-more .li .fx-amt{margin-left:auto}
+/* organizador */
+.org-h{margin:0 0 12px}
+.org-s{margin-bottom:16px}.org-s>.flex{margin-bottom:8px;gap:8px;flex-wrap:wrap}
+.org-b{display:inline-flex;gap:6px;flex-wrap:wrap}
+.org-r{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line)}
+.org-n{display:flex;align-items:center;gap:10px;flex:1;min-width:0}.org-n .grow{min-width:0}
+.org-n b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.org-n small{color:var(--fg2);font-size:12px}
+.org-r:not(.on) .org-n{opacity:.6}
+.org-sw{flex:none;width:42px;height:26px;border-radius:99px;border:0;padding:3px;background:var(--field);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;transition:background .25s}
+.org-sw i{display:block;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .28s cubic-bezier(.34,1.4,.5,1)}
+.org-sw[aria-checked=true]{background:#2bc79a}.org-sw[aria-checked=true] i{transform:translateX(16px)}
+.org-r .iconbtn[disabled]{opacity:.25;pointer-events:none}
+/* móvil: carruseles y widgets compactos */
+@media (max-width:700px){
+  .accg,.fx-ccg{display:flex!important;gap:10px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;margin:0 -14px;padding:2px 14px 8px;scroll-padding:0 14px;scrollbar-width:none;overscroll-behavior-x:contain}
+  .accg::-webkit-scrollbar,.fx-ccg::-webkit-scrollbar{display:none}
+  .accg>.acc-c{flex:0 0 72%;max-width:280px;scroll-snap-align:start}
+  .fx-ccg>.card{flex:0 0 88%;scroll-snap-align:start;grid-column:auto!important}
+  /* listas largas: caja con su propio scroll en vez de alargar la página */
+  .card>.ul{max-height:318px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 22px),transparent);mask-image:linear-gradient(#000 calc(100% - 22px),transparent)}
+  .card>.ul::-webkit-scrollbar{display:none}
+  .card>.ul:not(:has(>:nth-child(5))){max-height:none;-webkit-mask-image:none;mask-image:none;overflow:visible}
+  .grid{gap:10px}
+  .card.sg{padding:14px!important}
+  .kpi.sg{padding:13px!important}
+  .grid>.kpis>.kpi{min-height:100px}
+  .card .ct{font-size:15px}
+  .chartbox{height:170px!important}
+}
+.fx-cc-top small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:700px){
+  .empty{padding:18px 8px}.empty b{font-size:15px}.empty .btn{margin-top:10px}
+  .acc-c .fx-cc-top{gap:8px}
+}
+@media (max-width:700px){
+  .card>.tbl{max-height:330px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 24px),transparent);mask-image:linear-gradient(#000 calc(100% - 24px),transparent)}
+  .card>.tbl::-webkit-scrollbar{display:none}
+  .tr.rc{padding:8px 4px;gap:2px 10px}
+  .tr.rc .c-sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+}
+@media (max-width:700px){
+  .grid:has(>.kpi){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .grid:has(>.kpi)>*{grid-column:1/-1}
+  .grid:has(>.kpi)>.kpi{grid-column:auto;padding:12px 13px!important;min-height:0}
+  .grid:has(>.kpi)>.kpi.hero,.grid:has(>.kpi)>.kpi:first-child{grid-column:1/-1}
+  .grid>.kpi .mid{font-size:clamp(20px,6.4vw,26px)}
+  .tr.cl,.tr.tx{padding:8px 4px;gap:3px 10px}
+  .tr.cl .c-sub,.tr.tx .c-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tr.tx .iconbtn,.tr.cl .iconbtn{width:34px;height:34px}
+  .filters,.fbar{gap:8px}
+}
+@media (max-width:700px){
+  .grid>.card.tap.s3,.grid>.card.trio:not(:first-child){grid-column:span 6!important;padding:12px 13px!important;min-height:0}
+  .grid>.card.trio:first-child{grid-column:1/-1!important}
+  .grid>.card.tap .big,.grid>.card.tap .mid,.grid>.card.trio .big,.grid>.card.trio .mid{font-size:clamp(22px,7vw,28px)}
+}
+@media (max-width:700px){
+  .grid>.card.tap.s3 .big,.grid>.card.tap.s3 .mid,.grid>.card.trio:not(:first-child) .big,.grid>.card.trio:not(:first-child) .mid{font-size:clamp(17px,5.3vw,22px);margin:2px 0;white-space:nowrap}
+  .grid>.card.tap.s3,.grid>.card.trio:not(:first-child){gap:0;justify-content:flex-start}
+  .grid>.card.trio:first-child .big,.grid>.card.trio:first-child .mid{font-size:clamp(26px,8.4vw,34px);margin:2px 0}
+}
