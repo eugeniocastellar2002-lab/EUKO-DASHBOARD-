@@ -591,7 +591,8 @@ function filtTx(){
 function txFbar(){const a=[];if(ui.txQ.trim())a.push(['txQ','Búsqueda: '+ui.txQ.trim()]);if(ui.txMonth!=='todos')a.push(['txMonth',mlong(ui.txMonth)]);if(ui.txCat!=='todos')a.push(['txCat','Categoría: '+ui.txCat]);if(ui.txStatus!=='todos')a.push(['txStatus','Estado: '+ui.txStatus]);if(ui.txEnt!=='todos')a.push(['txEnt','Cuenta: '+(ui.txEnt==='_none'?'Sin entidad':entName(ui.txEnt))]);return fbarHtml(a)}
 function txSum(list){
   const inc=list.filter(x=>x.type==='ingreso'&&x.status!=='Pendiente').reduce((a,b)=>a+b.amount,0),exp=list.filter(x=>x.type==='egreso'&&x.status!=='Pendiente').reduce((a,b)=>a+b.amount,0);
-  return [['Ingresos',inc,'in'],['Egresos',exp,'out'],['Balance',inc-exp,'wallet']].map(k=>'<div class="card sg s4 trio" style="padding:16px"><div class="flex sb"><span class="lbl">'+k[0]+'</span><span style="color:var(--fg2)">'+ico(k[2])+'</span></div><div class="mid num">'+cop(k[1])+'</div></div>').join('');
+  const ch=(k,l,v,ic,t)=>'<button type="button" class="sumc-c'+(ui.txType===t?' on':'')+(t==='egreso'?' bad':'')+'" '+drillA('movimientos',{txType:ui.txType===t?'todos':t})+' aria-pressed="'+(ui.txType===t)+'"><span class="sumc-i">'+ico(ic)+'</span><span class="sumc-t"><small>'+l+'</small><b class="num">'+cop(v)+'</b></span></button>';
+  return '<article class="card sg s12 rev sumc" style="--d:1"><div class="sumc-h"><span class="lbl">Balance</span><b class="mid num">'+cop(inc-exp)+'</b></div><div class="sumc-r n2">'+ch(0,'Ingresos',inc,'in','ingreso')+ch(1,'Egresos',exp,'out','egreso')+'</div></article>'
 }
 function txList(list){
   const rows=list.slice(0,ui.lim.t),d=D();
