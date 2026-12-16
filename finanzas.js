@@ -58,7 +58,7 @@
       if (!a || typeof a !== 'object') return; var name = str(a.name).trim().slice(0, 40); if (!name) return;
       o.acc.push({ id: uniq(a.id), name: name, scope: a.scope === 'negocio' ? 'negocio' : 'personal', ent: str(a.ent).slice(0, 40), code: normCode(a.code, 8), open: Math.round(Number(a.open)) || 0, ic: str(a.ic).slice(0, 4) || '🏦' });
       var g = o.acc[o.acc.length - 1];
-      g.vis = ['card', 'cash', 'pocket'].indexOf(a.vis) >= 0 ? a.vis : ''; g.holder = str(a.holder).toUpperCase().slice(0, 26); g.last4 = /^\d{4}$/.test(str(a.last4)) ? str(a.last4) : ''; g.exp = /^(0[1-9]|1[0-2])\/\d{2}$/.test(str(a.exp)) ? str(a.exp) : ''; g.net = ['visa', 'mc', 'amex'].indexOf(a.net) >= 0 ? a.net : ''; g.color = /^#[0-9a-fA-F]{6}$/.test(str(a.color)) ? str(a.color) : '';
+      if (a.fx === 1 || a.fx === 0) g.fx = a.fx; g.vis = ['card', 'cash', 'pocket'].indexOf(a.vis) >= 0 ? a.vis : ''; g.holder = str(a.holder).toUpperCase().slice(0, 26); g.last4 = /^\d{4}$/.test(str(a.last4)) ? str(a.last4) : ''; g.exp = /^(0[1-9]|1[0-2])\/\d{2}$/.test(str(a.exp)) ? str(a.exp) : ''; g.net = ['visa', 'mc', 'amex'].indexOf(a.net) >= 0 ? a.net : ''; g.color = /^#[0-9a-fA-F]{6}$/.test(str(a.color)) ? str(a.color) : '';
       if (a.kind === 'credito') {
         var q = o.acc[o.acc.length - 1], dd = function (v) { v = Math.round(Number(v)) || 0; return v >= 1 && v <= 31 ? v : 0; };
         q.kind = 'credito'; q.limit = Math.max(0, Math.round(Number(a.limit)) || 0); q.cut = dd(a.cut); q.due = dd(a.due); q.fee = Math.max(0, Math.round(Number(a.fee)) || 0); q.feeDay = dd(a.feeDay); q.feeSince = /^\d{4}-\d{2}$/.test(String(a.feeSince)) ? a.feeSince : ''; q.pay = str(a.pay).slice(0, 40);
@@ -203,10 +203,13 @@
         f.acc.push({ id: 'a-e-' + e.id, name: e.n, scope: 'personal', ent: e.id, code: t, open: 0, ic: '🏦' });
       });
     }
-    function moreAcc(list) {
+    function moreAcc(list, title) {
       if (!list.length) return '';
-      return '<details class="fx-more"><summary>Otras cuentas disponibles (' + list.length + ')</summary><div class="ul">' + list.map(function (o) { return accRow(o, false); }).join('') + '</div></details>';
+      return '<details class="fx-more"><summary>' + (title || 'Más cuentas') + ' (' + list.length + ')</summary><div class="ul">' + list.map(function (o) {
+        var a = o.acc; return '<div class="li fx-acc" data-act="editAcc" data-id="' + esc(a.id) + '" tabindex="0" role="button">' + lead(a, 36) + '<div class="grow"><b>' + esc(a.name) + '</b><small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><div class="fx-amt ' + (o.bal < 0 ? 'out' : '') + '">' + cop(o.bal) + '</div><button type="button" class="btn sm ghost fx-fix" data-act="fixAcc" data-id="' + esc(a.id) + '" data-v="1" aria-label="Fijar ' + esc(a.name) + ' en Cuentas">' + ico('plus') + 'Fijar</button></div>';
+      }).join('') + '</div></details>';
     }
+    function isShown(o) { var a = o.acc; return isCard(a) || a.fx === 1 ? true : a.fx === 0 ? false : isAct(o); }
     function isCard(a) { return !!a && a.kind === 'credito'; }
     function isAct(o) { var a = o.acc; return isCard(a) || !/^a-e-/.test(a.id) || !!a.open || !!o.inn || !!o.out || !!o.bal; }
     function accOptGroups(accs, sel, label) {
@@ -585,10 +588,44 @@
       return '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button><button class="btn ghost" data-act="addPTx" data-type="egreso">' + ico('out') + 'Gasto</button><button class="btn pri" data-act="addPTx" data-type="ingreso">' + ico('in') + 'Ingreso</button>';
     }
 
+    /* ===== fijar / quitar / ordenar cuentas (2.4.1) ===== */
+    function orgRows(scope) {
+      var bal = balances(), all = F().acc.filter(function (a) { return a.scope === scope && !isCard(a); });
+      return all.map(function (a, i) {
+        var o = bal[a.id], on = isShown(o), peers = all.filter(function (q) { return isShown(bal[q.id]); }), k = peers.indexOf(a);
+        return '<div class="org-r' + (on ? ' on' : '') + '"><button type="button" class="org-sw" role="switch" aria-checked="' + on + '" data-act="orgTog" data-id="' + esc(a.id) + '" aria-label="' + (on ? 'Quitar ' : 'Fijar ') + esc(a.name) + '"><i></i></button>'
+          + '<div class="org-n">' + lead(a, 30) + '<div class="grow"><b>' + esc(a.name) + '</b><small>' + cop(o.bal) + '</small></div></div>'
+          + (on ? '<button type="button" class="iconbtn sm" data-act="orgMove" data-id="' + esc(a.id) + '" data-d="-1"' + (k <= 0 ? ' disabled' : '') + ' aria-label="Subir">' + ico('up') + '</button><button type="button" class="iconbtn sm" data-act="orgMove" data-id="' + esc(a.id) + '" data-d="1"' + (k >= peers.length - 1 ? ' disabled' : '') + ' aria-label="Bajar">' + ico('down') + '</button>' : '') + '</div>';
+      }).join('');
+    }
+    function orgInner() {
+      var sc = mode === 'global' ? ['negocio', 'personal'] : ['personal'];
+      return sc.map(function (k) {
+        var n = F().acc.filter(function (a) { return a.scope === k && !isCard(a); }).length;
+        return '<div class="org-s"><div class="flex sb"><b>' + (k === 'negocio' ? 'Negocio' : 'Personal') + '</b><span class="org-b"><button type="button" class="btn sm ghost" data-act="orgAll" data-s="' + k + '" data-v="1">Todas</button><button type="button" class="btn sm ghost" data-act="orgAll" data-s="' + k + '" data-v="0">Ninguna</button><button type="button" class="btn sm ghost" data-act="orgAll" data-s="' + k + '" data-v="">Automático</button></span></div>' + (n ? orgRows(k) : '<p class="sub">Aún no hay cuentas.</p>') + '</div>';
+      }).join('');
+    }
+    function orgRefresh() { var e = document.getElementById('accorg'); if (e) { var y = e.parentNode.scrollTop; e.innerHTML = orgInner(); e.parentNode.scrollTop = y; } I.save(); I.render(false); }
+    ACT.accOrg = function () {
+      I.openOverlay('<div class="mh"><h2>Cuentas en pantalla</h2>' + I.xbtn + '</div><p class="sub org-h">Activa las que quieres ver como tarjetas en Cuentas. Las demás quedan en «Más cuentas». «Automático» muestra solo las que tienen movimiento.</p><div id="accorg">' + orgInner() + '</div>');
+    };
+    ACT.fixAcc = function (el) {
+      var a = accById(el.dataset.id); if (!a) return; I.snap(); a.fx = el.dataset.v === '1' ? 1 : 0;
+      I.commit(a.fx ? a.name + ' fijada en Cuentas' : a.name + ' quitada de Cuentas', true);
+    };
+    ACT.orgTog = function (el) { var a = accById(el.dataset.id); if (!a) return; var o = balances()[a.id]; a.fx = isShown(o) ? 0 : 1; orgRefresh(); };
+    ACT.orgAll = function (el) {
+      F().acc.forEach(function (a) { if (a.scope === el.dataset.s && !isCard(a)) { if (el.dataset.v === '') delete a.fx; else a.fx = +el.dataset.v; } }); orgRefresh();
+    };
+    ACT.orgMove = function (el) {
+      var A = F().acc, a = accById(el.dataset.id); if (!a) return; var bal = balances(), d = +el.dataset.d, i = A.indexOf(a), j = i + d;
+      while (j >= 0 && j < A.length && !(A[j].scope === a.scope && !isCard(A[j]) && isShown(bal[A[j].id]))) j += d;
+      if (j < 0 || j >= A.length) return; A.splice(i, 1); A.splice(j, 0, a); orgRefresh();
+    };
     function accCard(o, d) {
       var a = o.acc;
       return '<article class="card sg rev fx-cc acc-c" style="--d:' + (d || 1) + ';--cc:' + accColor(a) + '"><div class="ccf-wrap" data-act="editAcc" data-id="' + esc(a.id) + '" role="button" tabindex="0" aria-label="Ver ' + esc(a.name) + '">' + accFace(a, { bal: o.bal }) + '</div>'
-        + '<div class="fx-cc-top"><div class="grow"><b>' + esc(a.name) + '</b><small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><b class="fx-amt num ' + (o.bal < 0 ? 'out' : '') + '">' + cop(o.bal) + '</b></div></article>';
+        + '<div class="fx-cc-top"><div class="grow"><b>' + esc(a.name) + '</b><small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><b class="fx-amt num ' + (o.bal < 0 ? 'out' : '') + '">' + cop(o.bal) + '</b><button type="button" class="iconbtn sm fx-unfix" data-act="fixAcc" data-id="' + esc(a.id) + '" data-v="0" aria-label="Quitar ' + esc(a.name) + ' de Cuentas" data-tip="Quitar de Cuentas">' + ico('x') + '</button></div></article>';
     }
     function accGrid(list, d) { return '<div class="accg">' + list.map(function (o, i) { return accCard(o, (d || 1) + i); }).join('') + '</div>'; }
     function accRow(o, big) {
@@ -597,7 +634,7 @@
     }
     I.V['p-resumen'] = function () {
       var ck = curMK(), pm = persMonth(ck), prev = persMonth(monthsBack(2)[0]), sv = pm.inc - pm.exp, rate = pm.inc ? Math.round(sv / pm.inc * 100) : 0;
-      var bal = balances(), accs = Object.keys(bal).map(function (k) { return bal[k]; }).filter(function (o) { return o.acc.scope === 'personal' && isAct(o); });
+      var bal = balances(), accs = Object.keys(bal).map(function (k) { return bal[k]; }).filter(function (o) { return o.acc.scope === 'personal' && isShown(o); });
       var cats = spendByCat(ck), total = sum(cats, function (c) { return c.v; });
       var ms = monthsBack(6).map(function (k) { var p = persMonth(k); return { key: k, inc: p.inc, exp: p.exp }; });
       var bud = F().cats.filter(function (c) { return F().bud[c.id]; }).map(function (c) { var sp = (cats.filter(function (x) { return x.id === c.id; })[0] || { v: 0 }).v, lim = F().bud[c.id]; return { c: c, sp: sp, lim: lim, p: Math.round(sp / lim * 100) }; }).sort(function (a, b) { return b.p - a.p; });
@@ -674,8 +711,9 @@
     /* ----- Bolsillos ----- */
     I.V['p-cuentas'] = function () {
       var bal = balances(), all = Object.keys(bal).map(function (k) { return bal[k]; });
-      var neg = all.filter(function (o) { return o.acc.scope === 'negocio' && !isCard(o.acc); }), per = all.filter(function (o) { return o.acc.scope === 'personal' && !isCard(o.acc) && isAct(o); }), perOther = all.filter(function (o) { return o.acc.scope === 'personal' && !isCard(o.acc) && !isAct(o); });
-      var tn = sum(neg, function (o) { return o.bal; }), tp = sum(per, function (o) { return o.bal; });
+      var negAll = all.filter(function (o) { return o.acc.scope === 'negocio' && !isCard(o.acc); }), perAll = all.filter(function (o) { return o.acc.scope === 'personal' && !isCard(o.acc); });
+      var neg = negAll.filter(isShown), negOther = negAll.filter(function (o) { return !isShown(o); }), per = perAll.filter(isShown), perOther = perAll.filter(function (o) { return !isShown(o); });
+      var tn = sum(negAll, function (o) { return o.bal; }), tp = sum(perAll, function (o) { return o.bal; });
       var xs = F().xf.slice().sort(function (a, b) { return b.date.localeCompare(a.date); }).slice(0, 8);
       var xr = xs.map(function (x) { var r = rowsAll('personal').filter(function (q) { return q.k === 'x' && q.id === x.id; })[0]; return r ? rowHtml(r, true) : ''; }).join('');
       var showNeg = mode === 'global';
@@ -685,8 +723,8 @@
         + kpi('Negocio', I.count(tn), 'briefcase', 2, neg.length + ' bolsillo' + (neg.length === 1 ? '' : 's'))
         + kpi('Personal', I.count(tp), 'person', 3, per.length + ' bolsillo' + (per.length === 1 ? '' : 's'))
         + (cardList('all').length ? kpi('Deuda en tarjetas', I.count(debtTotal('all')), 'card', 4, cardList('all').length + ' tarjeta' + (cardList('all').length === 1 ? '' : 's'), debtTotal('all') ? 'neg' : '') : kpi('Retirado este mes', I.count(draws(curMK())), 'transfer', 4, 'Sueldo / retiros del negocio'))
-        + (showNeg ? '<article class="card sg s6 rev" style="--d:5"><h2 class="ct">Negocio</h2><div class="ul">' + (neg.length ? '</div>' + accGrid(neg, 1) + '<div class="ul">' : empty('Sin bolsillos del negocio', '', '<button class="btn pri" data-act="addAcc">Crear bolsillo</button>')) + '</div></article>' : '')
-        + '<article class="card sg ' + (showNeg ? 's6' : 's12') + ' rev" style="--d:6"><h2 class="ct">Personal</h2><div class="ul">' + (per.length ? '</div>' + accGrid(per, 1) + '<div class="ul">' : empty('Sin bolsillos personales', 'Crea Efectivo, Nequi, Bancolombia o el que uses.', '<button class="btn pri" data-act="addAcc">Crear bolsillo</button>')) + '</div>' + moreAcc(perOther) + '</article>'
+        + (showNeg ? '<article class="card sg s6 rev fx-accs" style="--d:5"><div class="flex sb"><h2 class="ct">Negocio</h2><button class="btn sm ghost" data-act="accOrg">' + ico('gear') + 'Organizar</button></div>' + (neg.length ? accGrid(neg, 1) : empty('Sin bolsillos fijados', 'Fija los que quieras ver aquí.', '<button class="btn pri" data-act="accOrg">Elegir cuentas</button>')) + moreAcc(negOther, 'Más cuentas del negocio') + '</article>' : '')
+        + '<article class="card sg ' + (showNeg ? 's6' : 's12') + ' rev fx-accs" style="--d:6"><div class="flex sb"><h2 class="ct">Personal</h2><button class="btn sm ghost" data-act="accOrg">' + ico('gear') + 'Organizar</button></div>' + (per.length ? accGrid(per, 1) : empty('Sin cuentas fijadas', 'Fija Efectivo, Nequi, Bancolombia o las que uses.', '<button class="btn pri" data-act="accOrg">Elegir cuentas</button>')) + moreAcc(perOther, 'Más cuentas') + '</article>'
         + cardsSection(showNeg ? 'all' : 'personal', 6)
         + (!showNeg ? '<article class="card sg s12 rev" style="--d:7"><div class="flex sb"><div><h2 class="ct">Dinero del negocio</h2><p class="sub">Solo lectura. Para recibir tu sueldo, usa «Transferir».</p></div><b class="num">' + cop(tn) + '</b></div></article>' : '')
         + '<article class="card sg s12 rev" style="--d:8"><div class="flex sb"><div><h2 class="ct">Transferencias internas</h2><p class="sub">Mover dinero entre bolsillos no cuenta como ingreso ni gasto</p></div><button class="btn sm ghost" data-act="addXfer">Nueva</button></div><div class="ul">' + (xr || empty('Aún no hay transferencias', 'Cuando te pagues el sueldo desde el negocio, regístralo aquí.', '<button class="btn pri" data-act="addXfer">' + ico('transfer') + 'Registrar transferencia</button>')) + '</div></article>'
@@ -954,7 +992,6 @@
       o = o || {}; var col = accColor(a), rgb = hexRgb(col), lt = rgb && lum(rgb) > 0.6, e = accEnt(a);
       var last = /^\d{4}$/.test(a.last4 || '') ? a.last4 : '••••', bank = e ? e.n : (a.ent ? I.entName(a.ent) : (a.name || 'Tu banco'));
       return '<div class="ccf' + (lt ? ' lt' : '') + (o.cls ? ' ' + o.cls : '') + '" style="--cc:' + col + '" data-ccf>'
-        + '<span class="ccf-sh"></span><span class="ccf-gl"></span>'
         + '<div class="ccf-t">' + lead(a, 32) + '<b class="ccf-bk">' + esc(bank) + '</b><svg class="ccf-nfc" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8.5a5 5 0 0 1 0 7M10.5 6a8.5 8.5 0 0 1 0 12M14 3.5a12 12 0 0 1 0 17"/></svg></div>'
         + '<div class="ccf-m"><span class="ccf-chip"><i></i><i></i><i></i></span></div>'
         + '<div class="ccf-n num">•••• •••• •••• ' + esc(last) + '</div>'
@@ -969,43 +1006,35 @@
       return { shown: out.slice(0, 7), count: total, rest: r };
     }
     var svgN = 0;
-    function billSvg(b, k, n, cx, cy, u) {
-      var ang = n > 1 ? (k - (n - 1) / 2) * (n > 4 ? 7 : 9) : 0, lift = Math.abs(k - (n - 1) / 2) * 1.8, id = u + 'b' + k;
-      var lab = '$' + (b[0] >= 1000 ? (b[0] / 1000) + '.000' : b[0]);
-      return '<g transform="translate(' + cx + ' ' + (cy + lift) + ') rotate(' + ang.toFixed(1) + ')" class="bill" style="--k:' + k + '">'
-        + '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + b[1] + '"/><stop offset="1" stop-color="' + b[2] + '"/></linearGradient></defs>'
-        + '<rect x="-62" y="-92" width="124" height="68" rx="5" fill="url(#' + id + ')" stroke="rgba(0,0,0,.28)" stroke-width="1"/>'
-        + '<rect x="-57" y="-87" width="114" height="58" rx="3" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1"/>'
-        + '<circle cx="-36" cy="-58" r="14" fill="rgba(255,255,255,.2)" stroke="rgba(255,255,255,.45)"/><path d="M-30 -44l16 -8M-30 -64l22 4" stroke="rgba(255,255,255,.35)" stroke-width="1.2" fill="none"/>'
-        + '<text x="42" y="-72" text-anchor="end" font-size="14" font-weight="800" fill="#fff" font-family="Inter,system-ui,sans-serif" style="paint-order:stroke" stroke="rgba(0,0,0,.25)" stroke-width="2">' + lab + '</text>'
-        + '<text x="-6" y="-38" font-size="6.5" font-weight="700" fill="rgba(255,255,255,.7)" letter-spacing="1.6" font-family="Inter,system-ui,sans-serif">COLOMBIA</text></g>';
+    function billSvg(b, k, n, cx, cy) {
+      var m = (n - 1) / 2, ang = n > 1 ? (k - m) * (n > 4 ? 6 : 8) : 0, lab = '$' + (b[0] >= 1000 ? (b[0] / 1000) + '.000' : b[0]);
+      return '<g transform="translate(' + cx + ' ' + (cy + Math.abs(k - m) * 1.5) + ') rotate(' + ang.toFixed(1) + ')" class="bill" style="--k:' + k + '">'
+        + '<rect x="-52" y="-78" width="104" height="56" rx="6" fill="' + b[1] + '" stroke="rgba(0,0,0,.22)"/>'
+        + '<rect x="-47" y="-73" width="94" height="46" rx="3.5" fill="none" stroke="rgba(255,255,255,.35)"/>'
+        + '<text x="0" y="-44" text-anchor="middle" font-size="15" font-weight="800" fill="#fff" font-family="Inter,system-ui,sans-serif">' + lab + '</text></g>';
     }
-    function billsSvg(bl, cx, cy, u) { var o = ''; bl.shown.forEach(function (b, k) { o += billSvg(b, k, bl.shown.length, cx, cy, u); }); return o; }
+    function billsSvg(bl, cx, cy) { var o = ''; bl.shown.forEach(function (b, k) { o += billSvg(b, k, bl.shown.length, cx, cy); }); return o; }
     function walletSvg(bal, col) {
-      var bl = billsFor(bal), n = bl.shown.length, fat = Math.min(8, n * 1.2), top = 78 - fat, u = 'w' + (++svgN);
-      var body = '<g class="wal-b"><path d="M22 ' + (top + 8) + ' q0 -10 10 -10 h156 q10 0 10 10 v' + (132 - top - 30) + ' q0 14 -14 14 h-148 q-14 0 -14 -14 z" fill="url(#' + u + 'a)" stroke="rgba(0,0,0,.3)"/>'
-        + '<path d="M30 ' + (top + 14) + ' h140" stroke="rgba(255,255,255,.22)" stroke-width="1.2" stroke-dasharray="3 3.5" fill="none"/>'
-        + '<path d="M26 ' + (top + 20) + ' h148 v' + (118 - top - 26) + ' q0 12 -12 12 h-124 q-12 0 -12 -12z" fill="none" stroke="rgba(255,255,255,.18)" stroke-dasharray="2.5 3.5"/>'
-        + '<rect x="152" y="' + (top + 24) + '" width="46" height="34" rx="9" fill="url(#' + u + 'c)" stroke="rgba(0,0,0,.3)"/><circle cx="175" cy="' + (top + 41) + '" r="5.5" fill="#e8c871" stroke="rgba(0,0,0,.35)"/></g>';
-      return '<svg class="acw-svg" viewBox="0 0 220 150" aria-hidden="true" preserveAspectRatio="xMidYMax meet"><defs><linearGradient id="' + u + 'a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="color-mix(in srgb,' + col + ' 80%,#fff)"/><stop offset="1" stop-color="color-mix(in srgb,' + col + ' 70%,#000)"/></linearGradient><linearGradient id="' + u + 'c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="color-mix(in srgb,' + col + ' 62%,#fff)"/><stop offset="1" stop-color="color-mix(in srgb,' + col + ' 52%,#000)"/></linearGradient></defs>'
-        + '<ellipse cx="110" cy="144" rx="84" ry="5" fill="rgba(0,0,0,.28)"/>'
-        + (n ? '<g class="wal-bills">' + billsSvg(bl, 110, top + 30, u) + '</g>' : '<path d="M30 ' + (top + 8) + ' h160 v14 h-160z" fill="rgba(0,0,0,.35)"/>') + body + '</svg>';
+      var bl = billsFor(bal), n = Math.min(5, bl.shown.length); bl.shown = bl.shown.slice(0, n); var top = 74 - Math.min(10, n * 2);
+      return '<svg class="acw-svg" viewBox="0 0 220 150" aria-hidden="true" preserveAspectRatio="xMidYMax meet">'
+        + (n ? '<g class="wal-bills">' + billsSvg(bl, 110, top + 22) + '</g>' : '')
+        + '<rect x="24" y="' + top + '" width="172" height="' + (136 - top) + '" rx="14" fill="color-mix(in srgb,' + col + ' 78%,#000)"/>'
+        + '<rect x="24" y="' + (top + 10) + '" width="172" height="' + (126 - top) + '" rx="14" fill="' + col + '"/>'
+        + '<rect x="150" y="' + (top + 34) + '" width="46" height="30" rx="10" fill="color-mix(in srgb,' + col + ' 70%,#000)"/><circle cx="167" cy="' + (top + 49) + '" r="5" fill="#f0d27a"/>'
+        + '</svg>';
     }
     function pocketSvg(bal, col) {
-      var bl = billsFor(bal), n = bl.shown.length, u = 'k' + (++svgN);
-      return '<svg class="acw-svg" viewBox="0 0 220 150" aria-hidden="true" preserveAspectRatio="xMidYMax meet"><defs><linearGradient id="' + u + 'a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="color-mix(in srgb,' + col + ' 84%,#fff)"/><stop offset="1" stop-color="color-mix(in srgb,' + col + ' 70%,#000)"/></linearGradient></defs>'
-        + '<ellipse cx="110" cy="146" rx="74" ry="4.5" fill="rgba(0,0,0,.25)"/>'
-        + (n ? '<g class="wal-bills">' + billsSvg(bl, 110, 74, u) + '</g>' : '')
-        + '<g class="wal-b"><path d="M32 70 H188 V108 Q188 122 174 130 L110 146 L46 130 Q32 122 32 108 Z" fill="url(#' + u + 'a)" stroke="rgba(0,0,0,.3)"/>'
-        + '<path d="M32 70 H188" stroke="rgba(0,0,0,.25)" stroke-width="5"/><path d="M32 76 H188" stroke="rgba(255,255,255,.28)" stroke-width="1.2" stroke-dasharray="4 3"/>'
-        + '<path d="M42 84 H178 V108 Q178 117 168 123 L110 137 L52 123 Q42 117 42 108 Z" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.3" stroke-dasharray="4 3.5"/>'
-        + '<circle cx="46" cy="75" r="2.6" fill="#d9d9d9"/><circle cx="174" cy="75" r="2.6" fill="#d9d9d9"/></g></svg>';
+      var bl = billsFor(bal), n = Math.min(5, bl.shown.length); bl.shown = bl.shown.slice(0, n);
+      return '<svg class="acw-svg" viewBox="0 0 220 150" aria-hidden="true" preserveAspectRatio="xMidYMax meet">'
+        + (n ? '<g class="wal-bills">' + billsSvg(bl, 110, 80) + '</g>' : '')
+        + '<path d="M34 76 H186 V112 Q186 126 172 132 L110 146 L48 132 Q34 126 34 112 Z" fill="' + col + '"/>'
+        + '<path d="M34 76 H186" stroke="rgba(0,0,0,.28)" stroke-width="6"/>'
+        + '<path d="M46 90 H174 V111 Q174 119 165 124 L110 137 L55 124 Q46 119 46 111 Z" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1.4" stroke-dasharray="4 3.5"/></svg>';
     }
     function sceneFace(a, o, vis) {
       o = o || {}; var col = accColor(a), bal = o.bal || 0, bl = billsFor(bal), name = a.name || (vis === 'cash' ? 'Efectivo' : 'Bolsillo');
       var cap = bal <= 0 ? (vis === 'cash' ? 'Billetera vacía' : 'Bolsillo vacío') : (bl.count > 7 ? bl.count + ' billetes' : bl.count === 1 ? '1 billete' : bl.count + ' billetes');
       return '<div class="ccf acs ' + vis + (o.cls ? ' ' + o.cls : '') + '" style="--cc:' + col + '" data-ccf data-vis="' + vis + '">'
-        + '<span class="ccf-sh"></span><span class="ccf-gl"></span>'
         + '<div class="ccf-t"><b class="ccf-bk">' + esc(name) + '</b><small class="acs-cap">' + cap + '</small></div>'
         + '<div class="acs-sc">' + (vis === 'cash' ? walletSvg(bal, col) : pocketSvg(bal, col)) + '</div>'
         + '</div>';
@@ -1094,7 +1123,7 @@
 
     I.V['p-resumen'] = function () {
       var ck = curMK(), pk = monthsBack(2)[0], pm = persMonth(ck), prev = persMonth(pk), sv = pm.inc - pm.exp, psv = prev.inc - prev.exp;
-      var bal = balances(), accs = Object.keys(bal).map(function (k) { return bal[k]; }).filter(function (o) { return o.acc.scope === 'personal' && !isCard(o.acc) && isAct(o); });
+      var bal = balances(), accs = Object.keys(bal).map(function (k) { return bal[k]; }).filter(function (o) { return o.acc.scope === 'personal' && !isCard(o.acc) && isShown(o); });
       var cats = spendByCat(ck), ms = monthsBack(6).map(function (k) { var p = persMonth(k); return { key: k, inc: p.inc, exp: p.exp }; });
       var pend = F().ptx.filter(function (x) { return x.status === 'Pendiente' && x.type === 'egreso'; }), pendSum = sum(pend, function (x) { return x.amount; });
       var bud = F().cats.filter(function (c) { return F().bud[c.id]; }).map(function (c) { var sp = (cats.filter(function (x) { return x.id === c.id; })[0] || { v: 0 }).v, lim = F().bud[c.id]; return { c: c, sp: sp, lim: lim, p: Math.round(sp / lim * 100) }; }).sort(function (a, b) { return b.p - a.p; });
