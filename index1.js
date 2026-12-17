@@ -183,7 +183,7 @@ function sanitize(r){
   const arr=v=>Array.isArray(v)?v:[];
   const ic=mk(),it=mk(),ik=mk();
   arr(r.clients).forEach(c=>{if(!c||typeof c!=='object')return;const name=str(c.name).trim();if(!name)return;
-    o.clients.push({id:ic(c.id),name,phone:str(c.phone),email:str(c.email),plan:str(c.plan),fee:num(c.fee),status:STATUS_C.indexOf(c.status)>=0?c.status:'Activo',joined:dt(c.joined)||today(),nextPay:dt(c.nextPay),notes:str(c.notes),payEntity:str(c.payEntity).slice(0,40),photo:okPhoto(c.photo),alias:str(c.alias).trim().slice(0,40),code:str(c.code).trim().slice(0,24)})});
+    o.clients.push({id:ic(c.id),name,phone:str(c.phone),email:str(c.email),plan:str(c.plan),fee:num(c.fee),status:STATUS_C.indexOf(c.status)>=0?c.status:'Activo',joined:dt(c.joined)||today(),nextPay:dt(c.nextPay),notes:str(c.notes),payEntity:str(c.payEntity).slice(0,40),photo:okPhoto(c.photo),alias:str(c.alias).trim().slice(0,40),code:str(c.code).trim().slice(0,24),acct:str(c.acct).slice(0,40),acctM:c.acctM?1:0})});
   arr(r.transactions).forEach(x=>{if(!x||typeof x!=='object')return;const amount=num(x.amount);if(!amount||(x.type!=='ingreso'&&x.type!=='egreso'))return;
     o.transactions.push({id:it(x.id),type:x.type,date:dt(x.date)||today(),amount,category:str(x.category).trim()||'Otros',concept:str(x.concept),clientId:str(x.clientId),status:x.status==='Pendiente'?'Pendiente':'Completado',method:METHODS.indexOf(x.method)>=0?x.method:'',entity:str(x.entity).slice(0,40),installments:Math.min(60,num(x.installments)),code:str(x.code).slice(0,24),account:str(x.account).slice(0,40)})});
   arr(r.tasks).forEach(t=>{if(!t||typeof t!=='object')return;const text=str(t.text).trim();if(!text)return;
@@ -573,6 +573,7 @@ V.clientes=function(){
   const kp=[['Total',d.clients.length,'users',{clientStatus:'todos'},'n'],['Activos',cnt('Activo'),'check',{clientStatus:'Activo'},'n'],['Pendientes',cnt('Pendiente'),'clock',{clientStatus:'Pendiente'},'n'],['Ingreso recurrente',mrr,'wallet',null,'cop']];
   return head('Clientes',d.clients.length+(d.clients.length===1?' cliente registrado':' clientes registrados')+' · cuotas recurrentes de '+cop(mrr)+' al mes','<button class="btn ghost" data-act="export" data-k="clients">'+ico('download')+'Exportar</button><button class="btn pri" data-act="addClient">'+ico('plus')+'Nuevo cliente</button>')
   +demoBanner()
+  +(window.EUKOX&&EUKOX.cobroStrip?EUKOX.cobroStrip():'')
   +'<div class="grid" style="margin-bottom:14px">'
     +kp.map((k,i)=>'<div class="card sg s3 tap rev" style="--d:'+(i+1)+';padding:16px"'+(k[3]?tapA('clientes',Object.assign({clientPlan:'todos',clientQ:''},k[3]),'Filtrar: '+k[0]):tapA('reportes',{},'Ver reportes'))+'><div class="flex sb"><span class="lbl">'+k[0]+'</span><span style="color:var(--fg2)">'+ico(k[2])+'</span></div><div class="mid">'+count(k[1],k[4])+'</div></div>').join('')
   +'</div>'
@@ -692,6 +693,10 @@ function morphKids(old,neu){
   }
 }
 function morphInto(el,html){const t=document.createElement('template');t.innerHTML=html;morphKids(el,t.content)}
+/* ajusta el tamaño de los números grandes para que nunca se corten ni se corran (2.4.2) */
+function fitNums(){document.querySelectorAll('.big,.mid,.vw-amt,.cob-n,.mini b').forEach(el=>{if(!el.offsetParent)return;el.style.fontSize='';const w=el.clientWidth;if(!w)return;const cs=parseFloat(getComputedStyle(el).fontSize);let fs=cs;while(el.scrollWidth>w+1&&fs>cs*.6){fs-=1;el.style.fontSize=fs+'px'}})}
+let fitT=0;function fitNumsSoon(){clearTimeout(fitT);fitT=setTimeout(()=>{fitNums();setTimeout(fitNums,950)},60)}
+addEventListener('resize',fitNumsSoon);
 function render(animate){
   const view=$('#view');
   const ae=document.activeElement;const fid=ae&&ae.id&&view.contains(ae)?ae.id:null;const pos=fid&&ae.selectionStart!=null?ae.selectionStart:null;
@@ -705,6 +710,7 @@ function render(animate){
   view.dataset.v=ui.view;
   navUI();
   if(window.EUKOX&&EUKOX.afterRender){try{EUKOX.afterRender()}catch(e){}}
+  fitNumsSoon();
   try{applyPins();swSchedule()}catch(e){}
   if(animate)runCounts();
   if(fid){const el=document.getElementById(fid);if(el){el.focus({preventScroll:true});if(pos!=null&&el.setSelectionRange)try{el.setSelectionRange(pos,pos)}catch(e){}}}
@@ -987,7 +993,7 @@ function calHtml(){
    +'<div class="pn-kpis" style="margin-top:14px">'+pnK('Ingresos',cop(ti),'')+pnK('Egresos',cop(te),'')+pnK('Cobros',cb+' · '+cop(cs),'')+'</div><p class="pn-line" style="margin-top:10px">Toca un día para abrirlo en Gestión diaria.</p>';
 }
 function panelHtml(p){
-  const body=window.EUKOX&&EUKOX.panels&&EUKOX.panels[p]?EUKOX.panels[p]():p==='cobros'?cobrosHtml():p==='metas'?metasHtml():p==='respaldo'?respaldoHtml():p==='cuentas'?cuentasHtml():calHtml();
+  const pre=window.EUKOX&&EUKOX.panelPre&&EUKOX.panelPre[p]?EUKOX.panelPre[p]():'';const body=pre+(window.EUKOX&&EUKOX.panels&&EUKOX.panels[p]?EUKOX.panels[p]():p==='cobros'?cobrosHtml():p==='metas'?metasHtml():p==='respaldo'?respaldoHtml():p==='cuentas'?cuentasHtml():calHtml());
   return '<div data-panel="'+p+'"><div class="mh"><h2>'+PANELS[p].label+'</h2>'+xbtn+'</div>'+body+'</div>';
 }
 function openPanel(p){
@@ -1081,7 +1087,7 @@ function clientForm(c,demoView){
     +'<label class="fl">Estado<select name="status">'+STATUS_C.map(s=>'<option'+((c.status||'Activo')===s?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'
     +'<label class="fl">Fecha de ingreso<input name="joined" type="date" value="'+(c.joined||today())+'"></label>'
     +'<label class="fl full">Próximo pago<input name="nextPay" type="date" value="'+(c.nextPay||'')+'"></label>'
-    +entPicker('payEntity',c.payEntity,{label:'Medio de pago habitual del cliente',ph:'Escribe: Nequi, Bancolombia, Daviplata…'}))
+    +(!demoView&&window.EUKOX&&EUKOX.cobroField?EUKOX.cobroField(c,isNew):'')+entPicker('payEntity',c.payEntity,{label:'Medio de pago habitual del cliente',ph:'Escribe: Nequi, Bancolombia, Daviplata…'}))
   +fsec('Notas','<label class="fl full">Notas<textarea name="notes" maxlength="1000" placeholder="Preferencias, acuerdos, observaciones…">'+esc(c.notes)+'</textarea></label>')
   +(demoView?'':'<section class="vw-sec fsec nohead">'+filesBox('Comprobante de pago')+'</section>')+'</div>'
   +'<div class="mf">'+(isNew?'<span></span>':'<button type="button" class="btn ghost danger" data-act="delClient" data-id="'+esc(c.id)+'">'+ico('trash')+'Eliminar</button>')
@@ -1254,7 +1260,7 @@ const ACT={
     if(demoOn())return guardDemo();
     const c=S.clients.find(x=>x.id===el.dataset.id);if(!c){toast('No se encontró el cliente');return}
     const t=today(),next=nextPayFor(c);snap();
-    S.transactions.push({id:uid(),type:'ingreso',date:t,amount:+c.fee||0,category:'Membresías',concept:'Membresía '+(c.plan||''),clientId:c.id,method:c.payEntity?'Transferencia':'',entity:c.payEntity||'',installments:0,status:'Completado'});
+    S.transactions.push({id:uid(),type:'ingreso',date:t,amount:+c.fee||0,category:'Membresías',concept:'Membresía '+(c.plan||''),clientId:c.id,method:c.payEntity?'Transferencia':'',entity:c.payEntity||'',account:(window.EUKOX&&EUKOX.cobro&&EUKOX.cobro.clientAcct?EUKOX.cobro.clientAcct(c.id):'')||undefined,installments:0,status:'Completado'});
     c.nextPay=next;c.status='Activo';
     if(!(+c.fee))toast('Pago registrado en $0: define la cuota del cliente');else{}
     if(!curPanel||(PANE()&&curSide!=='R'))closeOverlay(true);commit('Pago registrado. Próximo cobro: '+fdate(next),true);
@@ -1366,7 +1372,7 @@ document.addEventListener('submit',async e=>{
     const old=S.clients.find(c=>c.id===f.dataset.id)||{},cid=f.dataset.id||uid();
     const sb=f.querySelector('[type=submit]');if(sb)sb.disabled=true;
     const metas=draft.length?await flushDraft('client:'+cid):[];
-    snap();upsert('clients',Object.assign({},old,{id:cid,name,phone:str(v.phone),email:str(v.email),plan:str(v.plan),fee:numOnly(v.fee),status:STATUS_C.indexOf(v.status)>=0?v.status:'Activo',joined:v.joined||today(),nextPay:v.nextPay||'',notes:str(v.notes),payEntity:resolveEnt(v.payEntity).slice(0,40),photo:okPhoto(v.photo),alias:str(v.alias).slice(0,40),code:str(v.code).slice(0,24)}));
+    snap();upsert('clients',Object.assign({},old,{id:cid,name,phone:str(v.phone),email:str(v.email),plan:str(v.plan),fee:numOnly(v.fee),status:STATUS_C.indexOf(v.status)>=0?v.status:'Activo',joined:v.joined||today(),nextPay:v.nextPay||'',notes:str(v.notes),payEntity:resolveEnt(v.payEntity).slice(0,40),photo:okPhoto(v.photo),alias:str(v.alias).slice(0,40),code:str(v.code).slice(0,24)},window.EUKOX&&EUKOX.cobroSave?EUKOX.cobroSave(v,old):{}));
     S.files.push(...metas);
     closeOverlay(true);commit(f.dataset.id?'Cliente actualizado':'Cliente agregado',true);
   }else if(k==='tx'){
