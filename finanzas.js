@@ -373,20 +373,7 @@
     function empty(t, s, btn) { return '<div class="empty"><b>' + t + '</b>' + (s || '') + (btn ? '<br>' + btn : '') + '</div>'; }
     function bars(ms) {
       if (!ms.some(function (m) { return m.inc || m.exp; })) return empty('Sin datos todavía', 'Cuando registres ingresos y gastos verás cómo se mueven mes a mes.');
-      var W = 380, H = 200, pl = 40, pr = 6, pt = 10, pb = 24, mx = I.kfmt ? 0 : 0, i;
-      var top = Math.max(1, Math.max.apply(null, ms.map(function (m) { return Math.max(m.inc, m.exp); })));
-      var p10 = Math.pow(10, Math.floor(Math.log10(top))), f = top / p10; mx = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p10;
-      var gw = (W - pl - pr) / ms.length, bw = Math.min(15, gw * .3), y = function (v) { return pt + (H - pt - pb) * (1 - v / mx); };
-      var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Ingresos y gastos por mes"><defs><linearGradient id="fxgi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--g-in1)"/><stop offset="1" stop-color="var(--g-in2)"/></linearGradient><linearGradient id="fxge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--g-ex1)"/><stop offset="1" stop-color="var(--g-ex2)"/></linearGradient></defs>';
-      for (i = 0; i <= 4; i++) { var v = mx / 4 * i, yy = y(v); s += '<line class="gridl" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + yy + '" y2="' + yy + '"/><text class="mv" x="' + (pl - 8) + '" y="' + (yy + 3) + '" text-anchor="end">' + I.kfmt(v) + '</text>'; }
-      ms.forEach(function (m, i) {
-        var cx = pl + gw * i + gw / 2, hi = (H - pt - pb) * m.inc / mx, he = (H - pt - pb) * m.exp / mx;
-        s += '<g class="bar-g" tabindex="0" data-tip="' + esc(I.mlong(m.key) + '\nIngresos ' + copRaw(m.inc) + '\nGastos ' + copRaw(m.exp) + '\nBalance ' + copRaw(m.inc - m.exp)) + '"><rect class="hit" x="' + (cx - gw / 2) + '" y="' + pt + '" width="' + gw + '" height="' + (H - pt - pb) + '"/>'
-          + '<rect class="b" style="--i:' + i + '" x="' + (cx - bw - 1.5) + '" y="' + (H - pb - hi) + '" width="' + bw + '" height="' + Math.max(hi, 1) + '" rx="5" fill="url(#fxgi)"/>'
-          + '<rect class="b" style="--i:' + (i + .5) + '" x="' + (cx + 1.5) + '" y="' + (H - pb - he) + '" width="' + bw + '" height="' + Math.max(he, 1) + '" rx="5" fill="url(#fxge)"/>'
-          + '<text x="' + cx + '" y="' + (H - 6) + '" text-anchor="middle">' + I.mlabel(m.key) + '</text></g>';
-      });
-      return s + '</svg>';
+      return I.candles(ms, function (m) { return ' data-tip="' + esc(I.mlong(m.key) + '\nIngresos ' + copRaw(m.inc) + '\nGastos ' + copRaw(m.exp) + '\nBalance ' + copRaw(m.inc - m.exp)) + '"'; }, 'Ingresos y gastos por mes');
     }
     function catLine(c) { return c ? '<span class="fx-cat">' + esc(c.ic) + ' ' + esc(c.name) + '</span>' : '<span class="fx-cat">🧩 Sin categoría</span>'; }
 
@@ -580,7 +567,7 @@
       I.snap(); F().ptx = F().ptx.filter(function (x) { return x.id !== el.dataset.id; }); I.dropFilesOf('ptx:' + el.dataset.id); I.closeOverlay(true); I.commit('Movimiento eliminado', true);
     };
     ACT.payPTx = function (el) { var x = F().ptx.filter(function (t) { return t.id === el.dataset.id; })[0]; if (!x) return; I.snap(); x.status = 'Completado'; x.paidAt = today(); I.commit(x.type === 'ingreso' ? 'Marcado como cobrado' : 'Marcado como pagado', true); };
-    ACT.addXfer = function () { I.closeQuick(); I.openOverlay(xferForm({})); };
+    ACT.addXfer = function (el) { I.closeQuick(); I.openOverlay(xferForm({ from: el && el.dataset && el.dataset.from || '' })); };
     ACT.editXfer = function (el) { var x = F().xf.filter(function (t) { return t.id === el.dataset.id; })[0]; if (x) I.openOverlay(xferForm(x)); };
     ACT.delXfer = function (el) {
       if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = 'Toca de nuevo para confirmar'; return; }
@@ -767,9 +754,14 @@
       document.addEventListener('pointercancel', function () { end(true); });
     })();
     function accCard(o, d) {
-      var a = o.acc;
-      return '<article class="card sg rev fx-cc acc-c" data-aid="' + esc(a.id) + '" style="--d:' + (d || 1) + ';--cc:' + accColor(a) + '"><div class="ccf-wrap" data-act="editAcc" data-id="' + esc(a.id) + '" role="button" tabindex="0" aria-label="Ver ' + esc(a.name) + '">' + accFace(a, { bal: o.bal }) + '</div>'
-        + '<div class="fx-cc-top"><div class="grow">' + (accVis(a) === 'card' ? '<b>' + esc(a.name) + '</b>' : '') + '<small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><b class="fx-amt num ' + (o.bal < 0 ? 'out' : '') + '">' + cop(o.bal) + '</b></div></article>';
+      var a = o.acc, v = accVis(a), nm = a.name || (v === 'cash' ? 'Efectivo' : v === 'pocket' ? 'Bolsillo' : 'Cuenta');
+      var ent = a.ent ? I.entName(a.ent) : '', sub = (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code);
+      var inn = o.inn || 0, out = o.out || 0;
+      return '<article class="card sg rev wgt acc-c" data-aid="' + esc(a.id) + '" data-act="editAcc" data-id="' + esc(a.id) + '" role="button" tabindex="0" aria-label="Ver ' + esc(nm) + '" style="--d:' + (d || 1) + ';--cc:' + accColor(a) + '">'
+        + '<div class="wgt-p"><div class="wgt-h"><span class="wgt-l">' + lead(a, 26) + '</span><span class="wgt-t"><b>' + esc(nm) + '</b><small>' + (ent ? esc(ent) + ' · ' : '') + sub + '</small></span></div>'
+        + '<div class="wgt-amt num ' + (o.bal < 0 ? 'out' : '') + '">' + cop(o.bal) + '</div>'
+        + '<div class="wgt-chips"><span class="wgt-ch in">' + ico('in') + I.kfmt(inn) + '</span><span class="wgt-ch out">' + ico('out') + I.kfmt(out) + '</span></div></div>'
+        + '<div class="wgt-b"><button type="button" class="wgt-btn" data-act="addXfer" data-from="' + esc(a.id) + '">' + ico('transfer') + '<span>Transferir</span></button><button type="button" class="wgt-btn" data-act="editAcc" data-id="' + esc(a.id) + '">' + ico('eye') + '<span>Ver</span></button></div></article>';
     }
     function accGrid(list, d) { return '<div class="accg">' + list.map(function (o, i) { return accCard(o, (d || 1) + i); }).join('') + '</div>'; }
     function accRow(o, big) {
@@ -1192,33 +1184,32 @@
         + '<filter id="' + u + 'sh" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="5"/></filter></defs>';
     }
     function walletSvg(bal, col) {
-      var u = 'w' + (++SVN) + '-', bl = billsFor(bal), n = bl.shown.length, dp = 4 + Math.min(16, Math.round(Math.sqrt(bl.count) * 4)), L = 36, R = 262, T = 92, B = 190, bk = shade(col, -.42), ft = shade(col, .16), fm = col, fb = shade(col, -.3), st = '#f2e3bd';
-      var bx = L + dp, bt = 62 - dp * .55;
+      var u = 'w' + (++SVN) + '-', bl = billsFor(bal), n = bl.shown.length, dp = 3 + Math.min(11, Math.round(Math.sqrt(bl.count) * 3));
+      var ft = shade(col, .12), fm = col, fb = shade(col, -.34), bk = shade(col, -.5), st = shade(col, .5);
+      var X0 = 44, X1 = 256, YT = 84, YB = 194, sc = 34, cx = 150;
+      var fp = 'M' + X0 + ' ' + (YT + 24) + ' Q' + X0 + ' ' + YT + ' ' + (X0 + 24) + ' ' + YT + ' H' + (cx - sc) + ' A' + sc + ' ' + sc + ' 0 0 0 ' + (cx + sc) + ' ' + YT + ' H' + (X1 - 24) + ' Q' + X1 + ' ' + YT + ' ' + X1 + ' ' + (YT + 24) + ' V' + (YB - 24) + ' Q' + X1 + ' ' + YB + ' ' + (X1 - 24) + ' ' + YB + ' H' + (X0 + 24) + ' Q' + X0 + ' ' + YB + ' ' + X0 + ' ' + (YB - 24) + ' Z';
+      var ins = 'M' + (X0 + 9) + ' ' + (YT + 26) + ' Q' + (X0 + 9) + ' ' + (YT + 9) + ' ' + (X0 + 26) + ' ' + (YT + 9) + ' H' + (cx - sc - 4) + ' A' + (sc + 4) + ' ' + (sc + 4) + ' 0 0 0 ' + (cx + sc + 4) + ' ' + (YT + 9) + ' H' + (X1 - 26) + ' Q' + (X1 - 9) + ' ' + (YT + 9) + ' ' + (X1 - 9) + ' ' + (YT + 26) + ' V' + (YB - 26) + ' Q' + (X1 - 9) + ' ' + (YB - 9) + ' ' + (X1 - 26) + ' ' + (YB - 9) + ' H' + (X0 + 26) + ' Q' + (X0 + 9) + ' ' + (YB - 9) + ' ' + (X0 + 9) + ' ' + (YB - 26) + ' Z';
       return '<svg class="acw-svg" viewBox="0 0 300 214" aria-hidden="true" preserveAspectRatio="xMidYMax meet">' + sceneDefs(u, col, 1)
-        + '<defs><linearGradient id="' + u + 'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + ft + '"/><stop offset=".35" stop-color="' + fm + '"/><stop offset="1" stop-color="' + fb + '"/></linearGradient>'
-        + '<linearGradient id="' + u + 'k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + shade(col, -.25) + '"/><stop offset="1" stop-color="' + bk + '"/></linearGradient>'
-        + '<linearGradient id="' + u + 'hl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>'
-        + '<radialGradient id="' + u + 'sn" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff0b0"/><stop offset=".55" stop-color="#d6ae4a"/><stop offset="1" stop-color="#8a6a1c"/></radialGradient>'
-        + '<clipPath id="' + u + 'cf"><rect x="' + L + '" y="' + T + '" width="' + (R - L) + '" height="' + (B - T) + '" rx="17"/></clipPath></defs>'
-        + '<ellipse cx="' + (150 + dp / 2) + '" cy="199" rx="124" ry="9" fill="#000" fill-opacity=".42" filter="url(#' + u + 'sh)"/>'
-        /* respaldo (interior) */
-        + '<rect x="' + bx + '" y="' + bt + '" width="' + (R - L) + '" height="' + (B - bt - 14) + '" rx="17" fill="url(#' + u + 'k)"/>'
-        + '<rect x="' + (bx + 7) + '" y="' + (bt + 6) + '" width="' + (R - L - 14) + '" height="22" rx="10" fill="#120d09" fill-opacity=".85"/>'
-        + '<path d="M' + (bx + 14) + ' ' + (bt + 7) + ' H' + (bx + R - L - 14) + '" stroke="#fff" stroke-opacity=".12" stroke-width="1.2"/>'
-        /* billetes */
-        + (n ? '<g class="wal-bills">' + billsSvg(bl, bx + (R - L) / 2, T + 20 - dp * .15, u) + '</g>' : '')
-        /* frente */
-        + '<rect x="' + L + '" y="' + T + '" width="' + (R - L) + '" height="' + (B - T) + '" rx="17" fill="url(#' + u + 'f)"/>'
-        + '<g clip-path="url(#' + u + 'cf)"><rect x="' + L + '" y="' + T + '" width="' + (R - L) + '" height="' + (B - T) + '" filter="url(#' + u + 'gr)" opacity=".5"/>'
-        + '<rect x="' + L + '" y="' + T + '" width="' + (R - L) + '" height="' + (B - T) + '" fill="url(#' + u + 'hl)"/>'
-        + '<rect x="' + L + '" y="' + T + '" width="' + (R - L) + '" height="5" fill="#fff" fill-opacity=".14"/><rect x="' + L + '" y="' + (T + 5) + '" width="' + (R - L) + '" height="2.4" fill="#000" fill-opacity=".22"/>'
-        + '<path d="M' + L + ' ' + (T + 52) + ' Q150 ' + (T + 58) + ' ' + R + ' ' + (T + 52) + '" fill="none" stroke="#000" stroke-opacity=".12" stroke-width="2"/></g>'
-        + '<rect x="' + (L + 8) + '" y="' + (T + 14.5) + '" width="' + (R - L - 16) + '" height="' + (B - T - 22) + '" rx="11" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="1.3" stroke-dasharray="5 3.6"/>'
-        + '<rect x="' + (L + 8) + '" y="' + (T + 13.5) + '" width="' + (R - L - 16) + '" height="' + (B - T - 22) + '" rx="11" fill="none" stroke="' + st + '" stroke-opacity=".85" stroke-width="1.3" stroke-dasharray="5 3.6"/>'
-        /* correa y botón de presión */
-        + '<path d="M' + (R - 52) + ' ' + (T + 34) + ' H' + (R + 0) + ' V' + (T + 62) + ' H' + (R - 52) + ' Q' + (R - 62) + ' ' + (T + 48) + ' ' + (R - 52) + ' ' + (T + 34) + 'Z" fill="' + shade(col, -.16) + '" stroke="#000" stroke-opacity=".25" stroke-width=".8"/>'
-        + '<path d="M' + (R - 50) + ' ' + (T + 38) + ' H' + (R - 4) + ' M' + (R - 50) + ' ' + (T + 58) + ' H' + (R - 4) + '" stroke="' + st + '" stroke-opacity=".6" stroke-width="1" stroke-dasharray="3 2.6"/>'
-        + '<circle cx="' + (R - 36) + '" cy="' + (T + 48) + '" r="8.5" fill="url(#' + u + 'sn)" stroke="#6d5214" stroke-opacity=".6" stroke-width=".8"/><circle cx="' + (R - 36) + '" cy="' + (T + 48) + '" r="4.2" fill="none" stroke="#7a5d18" stroke-opacity=".7" stroke-width="1"/>'
+        + '<defs><linearGradient id="' + u + 'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + ft + '"/><stop offset=".4" stop-color="' + fm + '"/><stop offset="1" stop-color="' + fb + '"/></linearGradient>'
+        + '<linearGradient id="' + u + 'k" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="' + shade(col, -.3) + '"/><stop offset="1" stop-color="' + bk + '"/></linearGradient>'
+        + '<pattern id="' + u + 'cr" width="30" height="21" patternUnits="userSpaceOnUse"><g fill="none" stroke="#000" stroke-opacity=".2" stroke-width="1"><rect x="1.5" y="1.5" width="26" height="8" rx="3.5"/><rect x="-13.5" y="11.5" width="26" height="8" rx="3.5"/><rect x="16.5" y="11.5" width="26" height="8" rx="3.5"/></g><g fill="#fff" fill-opacity=".09"><rect x="3" y="2.5" width="23" height="3" rx="1.5"/><rect x="-12" y="12.5" width="23" height="3" rx="1.5"/><rect x="18" y="12.5" width="23" height="3" rx="1.5"/></g></pattern>'
+        + '<linearGradient id="' + u + 'hl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+        + '<clipPath id="' + u + 'cf"><path d="' + fp + '"/></clipPath></defs>'
+        + '<ellipse cx="' + (150 + dp / 2) + '" cy="200" rx="116" ry="8" fill="#000" fill-opacity=".45" filter="url(#' + u + 'sh)"/>'
+        /* lomo / grosor */
+        + '<path d="' + fp + '" transform="translate(' + dp + ' ' + -Math.round(dp * .45) + ')" fill="url(#' + u + 'k)" stroke="#000" stroke-opacity=".3" stroke-width=".8"/>'
+        + '<path d="M' + (X0 + 20 + dp) + ' ' + (YT - Math.round(dp * .45) + 1) + ' H' + (cx - sc + dp) + ' M' + (cx + sc + dp) + ' ' + (YT - Math.round(dp * .45) + 1) + ' H' + (X1 - 20 + dp) + '" stroke="#fff" stroke-opacity=".16" stroke-width="1"/>'
+        /* billetes asomando por la ranura */
+        + (n ? '<g class="wal-bills">' + billsSvg(bl, 150 + dp / 2, YT + 34, u) + '</g>' : '')
+        /* frente de cuero con textura tipo cocodrilo */
+        + '<path d="' + fp + '" fill="url(#' + u + 'f)"/>'
+        + '<g clip-path="url(#' + u + 'cf)"><rect x="' + X0 + '" y="' + YT + '" width="' + (X1 - X0) + '" height="' + (YB - YT) + '" fill="url(#' + u + 'cr)"/>'
+        + '<rect x="' + X0 + '" y="' + YT + '" width="' + (X1 - X0) + '" height="' + (YB - YT) + '" filter="url(#' + u + 'gr)" opacity=".4"/>'
+        + '<rect x="' + X0 + '" y="' + YT + '" width="' + (X1 - X0) + '" height="' + (YB - YT) + '" fill="url(#' + u + 'hl)"/>'
+        + '<path d="' + fp + '" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2.2"/></g>'
+        + '<path d="' + fp + '" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="1"/>'
+        + '<path d="' + ins + '" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="1.1" stroke-dasharray="4 3" transform="translate(0 1)"/>'
+        + '<path d="' + ins + '" fill="none" stroke="' + st + '" stroke-opacity=".62" stroke-width="1.1" stroke-dasharray="4 3"/>'
         + coinsSvg(bl, 70, 190, u)
         + '</svg>';
     }
@@ -1265,17 +1256,13 @@
     /* cualquier cuenta: tarjeta, billetera o bolsillo según corresponda */
     function accFace(a, o) { var v = accVis(a); return v === 'card' ? ccFace(a, o) : sceneFace(a, o, v); }
     function cardHtml(c, d, cls) {
-      var a = c.acc, nc = a.cut ? nextOcc(a.cut) : '', pc = c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good';
-      return '<article class="card sg ' + (cls || 's6') + ' rev fx-cc" style="--d:' + (d || 1) + ';--cc:' + accColor(a) + '">'
-        + '<div class="ccf-wrap" data-act="editAcc" data-id="' + esc(a.id) + '" role="button" tabindex="0" aria-label="Ver tarjeta ' + esc(a.name) + '">' + ccFace(a) + '</div>'
-        + '<div class="fx-cc-top"><div class="grow"><b>' + esc(a.name) + '</b><small>Tarjeta de crédito · ' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · ' + esc(a.code) + '</small></div><button class="iconbtn sm" data-act="editAcc" data-id="' + esc(a.id) + '" aria-label="Ver ' + esc(a.name) + '" data-tip="Ver tarjeta">' + ico('eye') + '</button></div>'
-        + '<div class="fx-cc-av"><span class="lbl">Cupo disponible</span><b class="num">' + cop(a.limit ? c.avail : 0) + '</b><small>' + (a.limit ? 'de ' + copRaw(a.limit) + ' · usado ' + c.util + '%' : 'Sin cupo definido') + '</small></div>'
-        + (a.limit ? bar(c.util, pc) : '')
-        + '<div class="fx-cc-g"><div><span>Deuda total</span><b class="num ' + (c.debt ? 'out' : '') + '">' + cop(c.debt) + '</b></div><div><span>Pagar ahora</span><b class="num ' + (c.over ? 'out' : '') + '">' + cop(c.exig) + '</b></div><div><span>Por facturar</span><b class="num">' + cop(c.unb) + '</b></div></div>'
-        + '<p class="fx-cc-n fx-cc-due">' + dueLine(c) + '</p>'
-        + '<div class="fx-cc-dt"><span>' + ico('clock') + (nc ? 'Próximo corte ' + fdate(nc) + ' · en ' + dleft(nc) + ' d' : 'Sin fecha de corte') + '</span>' + (c.nextUnb && c.nextUnb.due ? '<span>' + ico('clock') + 'Lo por facturar se paga el ' + fdate(c.nextUnb.due) + '</span>' : '') + '</div>'
-        + (c.debt && c.rec ? '<p class="fx-cc-n">Pago justo recomendado: ' + copRaw(c.rec) + ' (' + c.recPct + '% de tu deuda) para verte responsable ante el banco.</p>' : '')
-        + '<div class="fx-cc-b"><button class="btn sm pri" data-act="ccAbonar" data-id="' + esc(a.id) + '" data-v="rec">' + ico('transfer') + 'Abonar</button><button class="btn sm ghost" data-act="ccSpend" data-id="' + esc(a.id) + '">' + ico('out') + 'Gastar</button>' + (c.debt ? '<button class="btn sm ghost" data-act="ccAbonar" data-id="' + esc(a.id) + '" data-v="tot">Pagar todo</button>' : '') + '</div></article>';
+      var a = c.acc, nc = a.cut ? nextOcc(a.cut) : '', pc = c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good', last = /^\d{4}$/.test(a.last4 || '') ? a.last4 : '••••';
+      return '<article class="card sg ' + (cls || 's6') + ' rev wgt wgt-cc fx-cc" data-act="editAcc" data-id="' + esc(a.id) + '" role="button" tabindex="0" aria-label="Ver tarjeta ' + esc(a.name) + '" style="--d:' + (d || 1) + ';--cc:' + accColor(a) + '">'
+        + '<div class="wgt-p"><div class="wgt-h"><span class="wgt-l">' + lead(a, 26) + '</span><span class="wgt-t"><b>' + esc(a.name) + '</b><small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · •••• ' + esc(last) + '</small></span></div>'
+        + '<small class="wgt-k">Cupo disponible</small><div class="wgt-amt num">' + cop(a.limit ? c.avail : 0) + '</div>'
+        + (a.limit ? '<div class="wgt-bar ' + pc + '"><i style="width:' + Math.min(100, c.util) + '%"></i></div>' : '')
+        + '<div class="wgt-chips"><span class="wgt-ch ' + (c.debt ? 'out' : 'in') + '">' + (c.debt ? 'Deuda ' + I.kfmt(c.debt) : 'Sin deuda') + '</span>' + (a.limit ? '<span class="wgt-ch">' + c.util + '% usado</span>' : '') + (nc ? '<span class="wgt-ch">' + ico('clock') + fdate(nc) + '</span>' : '') + '</div></div>'
+        + '<div class="wgt-b"><button type="button" class="wgt-btn" data-act="ccAbonar" data-id="' + esc(a.id) + '" data-v="rec">' + ico('transfer') + '<span>Abonar</span></button><button type="button" class="wgt-btn" data-act="ccSpend" data-id="' + esc(a.id) + '">' + ico('out') + '<span>Gastar</span></button></div></article>';
     }
     function cardsSection(scope, d) {
       var l = cardList(scope), b = balances(); if (!l.length) return '';
