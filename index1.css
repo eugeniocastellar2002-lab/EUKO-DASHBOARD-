@@ -2311,3 +2311,58 @@ body.rsort #rail .lens{opacity:0!important}
 .acc-c .fx-cc-top{align-items:center;justify-content:space-between;gap:10px}
 .acc-c .fx-cc-top .grow{flex:1 1 auto;min-width:0}
 .acc-c .fx-cc-top .fx-amt{flex:none;margin-left:auto;text-align:right}
+
+/* ---------- 57. 2.4.2: cuentas de cobro ---------- */
+form:not([data-uso=negocio]):not([data-uso=ambas]) .cob-on,form.cc-mode .cob-on{display:none!important}
+.cobg{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:12px}
+.cob-c{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;padding:13px 14px;border-radius:18px;cursor:pointer;color:var(--fg);border:1px solid var(--line);background:linear-gradient(160deg,color-mix(in srgb,var(--cc) 16%,transparent),color-mix(in srgb,var(--cc) 4%,transparent));transition:transform .25s var(--spring),border-color .2s}
+.cob-c:hover{border-color:color-mix(in srgb,var(--cc) 55%,var(--line))}.cob-c:active{transform:scale(.98)}
+.cob-c:focus-visible{outline:2px solid var(--cc);outline-offset:2px}
+.cob-h{display:flex;align-items:center;gap:11px;min-width:0}.cob-h .grow{min-width:0}
+.cob-h b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cob-h small{display:block;color:var(--fg2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cob-n{flex:none;font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.cob-bar{height:6px;border-radius:9px;background:color-mix(in srgb,var(--fg) 9%,transparent);overflow:hidden}
+.cob-bar i{display:block;height:100%;border-radius:9px;background:var(--cc);transition:width .6s var(--spring)}
+.cob-c.full .cob-bar i{background:var(--warn,#f2b84b)}
+.cob-f{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--fg2)}.cob-f b{color:var(--fg);font-size:12.5px;white-space:nowrap}
+.cob-act{display:inline-flex;gap:8px;flex-wrap:wrap}
+.fx-cobs .sub{margin:2px 0 0;font-size:12.5px;color:var(--fg2)}
+.cobs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 0 12px;padding:2px 1px 4px;scroll-snap-type:x proximity}.cobs::-webkit-scrollbar{display:none}
+.cobs-c{all:unset;box-sizing:border-box;flex:none;display:flex;align-items:center;gap:9px;padding:7px 13px 7px 8px;border-radius:99px;border:1px solid var(--line);background:linear-gradient(120deg,color-mix(in srgb,var(--cc) 15%,transparent),transparent);cursor:pointer;color:var(--fg);scroll-snap-align:start}
+.cobs-c span{display:flex;flex-direction:column;line-height:1.15}.cobs-c b{font-size:13px}.cobs-c small{font-size:11.5px;color:var(--fg2)}
+.cob-info{border:1px solid var(--line);border-radius:16px;padding:12px 14px;background:color-mix(in srgb,var(--fg) 3.5%,transparent)}
+.cob-i{display:flex;align-items:center;gap:11px}.cob-i b{display:block;font-size:15px}.cob-i small{color:var(--fg2);font-size:12px}
+.cob-i.big b{font-size:18px}
+.cob-d{margin:10px 0 0;display:grid;gap:1px}
+.cob-d>div{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px dashed var(--line)}.cob-d>div:last-child{border-bottom:0}
+.cob-d dt{color:var(--fg2);font-size:12.5px}.cob-d dd{margin:0;font-weight:700;font-size:13.5px;text-align:right;overflow-wrap:anywhere}
+.cob-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cob-cl{max-height:260px;overflow-y:auto}
+@media (max-width:700px){
+  .cobg{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px -14px 0;padding:2px 14px 6px;scrollbar-width:none;gap:10px}.cobg::-webkit-scrollbar{display:none}
+  .cobg>.cob-c{flex:0 0 78%;max-width:300px;scroll-snap-align:start}
+}
+
+/* ---------- 58. 2.4.2: tipografía y números (móvil y PC) ---------- */
+.big,.mid,.vw-amt,.cob-n,.mini b,.mv,.fx-amt,.sumc-t b{font-variant-numeric:lining-nums proportional-nums;font-feature-settings:"lnum" 1,"pnum" 1,"tnum" 0;font-kerning:normal}
+.big,.mid{white-space:nowrap;overflow-wrap:normal;overflow:hidden;text-overflow:clip;letter-spacing:-.022em}
+.sumc-h .mid{flex:1 1 auto;min-width:0;text-align:right}
+.mv{white-space:nowrap}
+@media (max-width:700px){
+  body{font-size:15px;line-height:1.48}
+  .lbl{font-size:12.5px;letter-spacing:.015em}
+  .li small,.tr small,.sub{font-size:13px}
+  .li b,.tr b{font-size:15px}
+  .btn{font-size:14.5px}
+  .big{font-size:clamp(26px,8.2vw,34px)}
+  .mid{font-size:clamp(19px,5.8vw,25px)}
+  .vhead h1{font-size:clamp(26px,8vw,32px);letter-spacing:-.025em}
+  .tr.rc .amt,.tr.tx .amt,.amt{font-size:15.5px;white-space:nowrap}
+  .card .ct,h2.ct{font-size:16px}
+  .pill{font-size:12px}
+}
+/* 59 · escenas billetera/bolsillo más altas y completas */
+.acc-c .ccf.acs,.ccf.acs{aspect-ratio:1.42}
+.acs-sc{margin:0;align-items:center}
+.acw-svg{width:100%;height:100%;transform:rotateX(7deg) rotateY(-9deg)}
+@media (max-width:700px){.acc-c .ccf.acs,.ccf.acs{aspect-ratio:1.36}}
