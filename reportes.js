@@ -478,6 +478,10 @@
     }
     async function exportTx(k, id) {
       var r = lookup(k, id); if (!r) { I.toast('No se encontró la transacción'); return; }
+      if (k === 'n' && window.EUKOX && EUKOX.cobro) {
+        var tx0 = S.transactions.filter(function (t) { return t.id === id; })[0], ca = tx0 && (EUKOX.cobro.acc(tx0.account) || (tx0.clientId && EUKOX.cobro.acc(EUKOX.cobro.clientAcct(tx0.clientId))));
+        if (ca) { r.rows.push(['Cuenta de depósito', ca.name]); ca.rows.forEach(function (rw) { if (rw[0] !== 'Banco') r.rows.push(rw); }); }
+      }
       var LG = await logos(), d = new PDF(), M = 40, W = d.W - M * 2, isIn = r.type === 'Ingreso', neutral = !isIn && r.type !== 'Egreso' && r.type !== 'Gasto';
       var col = isIn ? '#12a566' : neutral ? '#2f7be0' : '#e5483b', soft = isIn ? '#e6f6ee' : neutral ? '#e8f0fc' : '#fdeceb';
       pdfHeader(d, LG, 'Comprobante de transacción', r.scope, (r.code || 'SIN CÓDIGO'));
@@ -515,6 +519,26 @@
       pdfFinish(d, LG);
       download(d.build(), 'EUKO-comprobante-' + (r.code || id) + '.pdf'); I.toast('Comprobante PDF generado');
     }
+    async function payPdf(aid, cid) {
+      var ca = window.EUKOX && EUKOX.cobro ? EUKOX.cobro.acc(aid) : null; if (!ca) { I.toast('Esa cuenta no está disponible'); return; }
+      var c = cid ? S.clients.filter(function (x) { return x.id === cid; })[0] : null, LG = await logos(), d = new PDF(), M = 40, W = d.W - M * 2;
+      pdfHeader(d, LG, 'Datos de pago', 'Negocio', (c && c.code) || ca.a.code || 'EUKO');
+      var y = 146, col = '#12a566', hh = 112;
+      d.shadowBox(M, y, W, hh, 18); d.clip(M, y, W, hh, 18); d.rect(M, y, 8, hh, { fill: col }); d.circle(M + W - 20, y + 10, 90, { fill: col, a: 0.07 }); d.unclip();
+      if (c && c.fee) { d.text(M + 30, y + 30, 'CUOTA MENSUAL', 8.5, { b: 1, c: '#6b7585' }); d.text(M + 30, y + 74, copRaw(c.fee), 34, { b: 1, c: col }); d.text(M + 30, y + 96, d.fit(c.name + (c.plan ? '  ·  Plan ' + c.plan : ''), 11, W - 60), 11, { c: '#374151' }); }
+      else { d.text(M + 30, y + 30, 'CUENTA PARA TRANSFERIR', 8.5, { b: 1, c: '#6b7585' }); d.text(M + 30, y + 70, d.fit(ca.name, 26, W - 60, true), 26, { b: 1, c: '#0f172a' }); d.text(M + 30, y + 94, ca.a.tipo || 'Cuenta de cobro', 11, { c: '#374151' }); }
+      y += hh + 16;
+      var rh = 34, bh = 46 + ca.rows.length * rh;
+      d.shadowBox(M, y, W, bh, 16); d.rect(M + 16, y + 16, 3.5, 12, { fill: col, r: 1.7 }); d.text(M + 26, y + 26, 'Transfiere a esta cuenta', 11.5, { b: 1, c: '#0f172a' });
+      ca.rows.forEach(function (row, i) { var yy = y + 40 + i * rh; if (i % 2 === 0) d.rect(M + 8, yy, W - 16, rh, { fill: '#f5f7fa', r: 8 }); d.text(M + 22, yy + 21, row[0], 9.5, { c: '#6b7585' }); d.text(M + W - 22, yy + 21, d.fit(row[1], 13, W - 170, true), 13, { b: 1, c: '#0f172a', align: 'right' }); });
+      y += bh + 18;
+      d.rect(M, y, W, 44, { fill: '#0a0a0b', r: 10 });
+      d.text(M + 16, y + 19, 'Cuando hagas el pago, envíanos el comprobante para registrarlo.', 8.8, { c: '#e5e9ef' });
+      d.text(M + 16, y + 33, 'Verifica el titular y el número antes de confirmar la transferencia.', 8, { c: '#aab3c0' });
+      pdfFinish(d, LG);
+      download(d.build(), 'EUKO-datos-de-pago-' + String((c ? c.name : ca.name) || 'cuenta').replace(/[^\w\-]+/g, '_').slice(0, 30) + '.pdf'); I.toast('PDF de pago generado');
+    }
+    ACT.cobPdf = function (el) { payPdf(el.dataset.a, el.dataset.c).catch(function (e) { console.error(e); I.toast('No se pudo generar el PDF'); }); };
     ACT.expRow = function (el) { exportTx(el.dataset.k, el.dataset.id).catch(function (e) { console.error(e); I.toast('No se pudo generar el comprobante'); }); };
   });
 })();
