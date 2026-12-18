@@ -209,10 +209,19 @@
     }
     function yAxis(W, H, pl, pr, pt, pb, mx, neg, fmt) {
       var s = '', i; fmt = fmt || kfmt;
-      for (i = 0; i <= 4; i++) { var v = neg + (mx - neg) / 4 * i, yy = pt + (H - pt - pb) * (1 - (v - neg) / (mx - neg)); s += '<line class="gridl" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + yy + '" y2="' + yy + '"/><text class="mv" x="' + (pl - 8) + '" y="' + (yy + 3) + '" text-anchor="end">' + fmt(v) + '</text>'; }
+      for (i = 0; i <= 4; i++) { var v = neg + (mx - neg) / 4 * i, yy = pt + (H - pt - pb) * (1 - (v - neg) / (mx - neg)); s += '<line class="gridl" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + yy + '" y2="' + yy + '"/><text class="mv" x="' + (W - pr + 7) + '" y="' + (yy + 3) + '" text-anchor="start">' + fmt(v) + '</text>'; }
       return s;
     }
     function barsChart(R, series, label) {
+      if (series.length === 2 && series[0].k === 'inc' && series[1].k === 'exp') {
+        return I.candles(R.months, function (m) {
+          var tx = (m.lbl || I.mlong(m.key)) + '\n' + series.map(function (q) { return q.l + ' ' + copRaw(m[q.k]); }).join('\n');
+          return (m.lbl ? '' : drill(R.scope, m.key)) + tip(tx, m.lbl ? '' : 'Toca otra vez para ver los movimientos');
+        }, label, window.matchMedia('(max-width:700px)').matches ? 430 : 720, 260);
+      }
+      return barsChartG(R, series, label);
+    }
+    function barsChartG(R, series, label) {
       var W = 720, H = 250, pl = 46, pr = 10, pt = 12, pb = 26, id = 'rb' + (++uid), ms = R.months, n = ms.length;
       var all = []; ms.forEach(function (m) { series.forEach(function (s) { all.push(m[s.k]); }); });
       var mx = niceMax(Math.max(1, Math.max.apply(null, all))), gw = (W - pl - pr) / n, bw = Math.min(22, gw * (series.length > 1 ? .3 : .5));
@@ -228,7 +237,7 @@
     }
     function smooth(p) { var d = 'M' + p[0][0] + ' ' + p[0][1], i; for (i = 0; i < p.length - 1; i++) { var a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c; d += ' C' + (b[0] + (c[0] - a[0]) / 6) + ' ' + (b[1] + (c[1] - a[1]) / 6) + ',' + (c[0] - (e[0] - b[0]) / 6) + ' ' + (c[1] - (e[1] - b[1]) / 6) + ',' + c[0] + ' ' + c[1]; } return d; }
     function linesChart(R, series, label, o) {
-      o = o || {}; var W = 720, H = 250, pl = 50, pr = 14, pt = 14, pb = 26, id = 'rl' + (++uid), ms = R.months, n = ms.length, fmt = o.fmt || kfmt;
+      o = o || {}; var W = window.matchMedia('(max-width:700px)').matches ? 430 : 720, H = 250, pl = 10, pr = 54, pt = 14, pb = 26, id = 'rl' + (++uid), ms = R.months, n = ms.length, fmt = o.fmt || kfmt;
       var vals = []; ms.forEach(function (m) { series.forEach(function (s) { vals.push(pctN(m[s.k])); }); });
       var lo = Math.min(0, Math.min.apply(null, vals)), hi = Math.max.apply(null, vals), mx = hi <= 0 ? 1 : niceMax(hi), mn = lo < 0 ? -niceMax(-lo) : 0;
       var step = n > 1 ? (W - pl - pr) / (n - 1) : 0, X = function (i) { return n > 1 ? pl + step * i : (W + pl - pr) / 2; }, Y = function (v) { return pt + (H - pt - pb) * (1 - (v - mn) / (mx - mn)); };
@@ -236,7 +245,9 @@
       if (mn < 0) s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="var(--fg3)" stroke-width="1" stroke-dasharray="4 4" opacity=".6"/>';
       series.forEach(function (q, j) {
         var pts = ms.map(function (m, i) { return [X(i), Y(pctN(m[q.k]))]; });
-        if (n > 1) { if (q.area) s += '<path d="' + smooth(pts) + ' L' + X(n - 1) + ' ' + Y(Math.max(0, mn)) + ' L' + X(0) + ' ' + Y(Math.max(0, mn)) + 'Z" fill="url(#' + id + j + ')"/>'; s += '<path d="' + smooth(pts) + '" fill="none" stroke="' + q.c + '" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'; }
+        if (n > 1) { if (q.area) s += '<path d="' + smooth(pts) + ' L' + X(n - 1) + ' ' + Y(Math.max(0, mn)) + ' L' + X(0) + ' ' + Y(Math.max(0, mn)) + 'Z" fill="url(#' + id + j + ')"/>'; s += '<path d="' + smooth(pts) + '" fill="none" stroke="' + q.c + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 5px ' + q.c + ')"/>'; }
+        var ly = pts[n - 1][1], lv = o.pct ? Math.round(pctN(ms[n - 1][q.k])) + '%' : kfmt(pctN(ms[n - 1][q.k]));
+        s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + ly + '" y2="' + ly + '" stroke="' + q.c + '" stroke-opacity=".55" stroke-dasharray="3 4"/><rect x="' + (W - pr + 2) + '" y="' + (ly - 8.5) + '" width="' + (pr - 4) + '" height="17" rx="5.5" fill="' + q.c + '"/><text x="' + (W - pr + 2 + (pr - 4) / 2) + '" y="' + (ly + 3.6) + '" text-anchor="middle" class="tagt">' + lv + '</text>';
       });
       var every = n > 8 ? 2 : 1, hw = Math.max(step, 30);
       ms.forEach(function (m, i) {
