@@ -2576,3 +2576,35 @@ svg.trade .bar-g:hover .hit,svg.trade .bar-g.act .hit{fill:color-mix(in srgb,var
   svg.chart{max-width:100%;height:auto}
 }
 .v.num{white-space:nowrap;overflow:hidden;max-width:100%}
+/* 68 · filas de actividad y movimientos: todo dentro del recuadro */
+.fx-acts{display:contents}
+@media (max-width:700px){
+  .li.fx-row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;column-gap:10px;row-gap:5px;align-items:center;padding:10px 4px}
+  .li.fx-row>:first-child{grid-row:1/span 1}
+  .li.fx-row .grow{grid-column:2;grid-row:1;min-width:0}
+  .li.fx-row .fx-amt{grid-column:3;grid-row:1;text-align:right;white-space:nowrap;font-size:15px}
+  .li.fx-row .fx-tag,.li.fx-row .pill{grid-column:2;grid-row:2;justify-self:start}
+  .li.fx-row .fx-acts{display:flex;gap:6px;grid-column:3;grid-row:2;justify-self:end;align-items:center}
+  .li.fx-row .fx-acts .iconbtn{width:28px;height:28px;margin:0}
+  .li.fx-row .fx-acts .iconbtn svg{width:15px;height:15px}
+  .tr.rc .c-sub{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
+  .tr.rc .c-sub>span:not(.pill){min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .tr.rc .c-sub .pill,.tr.rc .c-sub .st,.tr.tx .c-sub .pill{flex:none}
+}
+@media (max-width:700px){.sumc-h .mid{font-size:clamp(20px,7.2vw,30px)}.sumc-h{gap:10px;align-items:center}}
+@media (max-width:700px){.grid>.card.sg:first-child .sumc-h .mid,.grid>.card.sg.ssh .sumc-h .mid,.sumc.card .sumc-h .mid{font-size:clamp(21px,7.4vw,30px)}}
+/* 69 · opciones: barra de búsqueda + menú y perfil pegados a la esquina derecha */
+@media (max-width:700px){
+  .top,.top.glass{right:12px!important;display:flex!important;align-items:center;justify-content:flex-start}
+  .top #searchbtn{flex:1 1 auto;width:auto;min-width:0;height:38px;border-radius:999px;justify-content:flex-start;gap:9px;padding:0 14px;transform-origin:left center;transform:scaleX(.2) translateX(-20px);color:var(--fg2);font-size:14px;font-weight:500}
+  .top #searchbtn::after{content:"Buscar…";white-space:nowrap;color:var(--fg3)}
+  .top #searchbtn svg{flex:none}
+  html.top-open .top #searchbtn{transform:none}
+  .top #morebtn,.top #profilebtn{flex:none}
+  .top #profilebtn{padding:0;overflow:hidden}
+  .top #profilebtn>span:not(.pf-av):not([class*=av]){display:none}
+}
+@media (max-width:700px){.top #searchbtn{display:flex!important;flex-direction:row;align-items:center;place-items:unset;line-height:1}.top #searchbtn::after{flex:none;font-size:14px}}
+@media (max-width:700px){.top #searchbtn{align-items:center!important;align-content:center!important;padding:0 14px!important;box-sizing:border-box}.top #searchbtn svg{margin:0!important;position:static!important}.top #searchbtn::after{position:static!important;margin:0!important;transform:none!important;line-height:38px}}
+/* 70 · pantallas angostas (320px): ninguna columna se sale */
+@media (max-width:900px){.ssh,body.pf .ssh,body.pp .ssh{grid-template-columns:minmax(0,1fr)!important}.ssh>*{min-width:0}.ssh-r{min-width:0;gap:8px}.ssh-r span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ssh-r b{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
