@@ -138,7 +138,7 @@
       { id: 'p-mov', label: 'Gastos e ingresos', short: 'Dinero', icon: 'swap' },
       { id: 'p-cuentas', label: 'Bolsillos', short: 'Cuentas', icon: 'wallet' },
       { id: 'p-presup', label: 'Presupuesto', short: 'Topes', icon: 'target' },
-      { id: 'p-diag', label: 'Diagnóstico', short: 'Salud', icon: 'pulse' }
+      { id: 'p-reporte', label: 'Reportes', short: 'Reportes', icon: 'chart' }
     ];
     var VGLOB = [
       { id: 'g-resumen', label: 'Vista global', short: 'Global', icon: 'globe' },
@@ -318,8 +318,12 @@
     function cobCard(a, tot) {
       var cs = cobClients(a.id), act = cs.filter(cActive), n = act.length, mon = act.reduce(function (t, c) { return t + (+c.fee || 0); }, 0), pct = a.cap > 0 ? Math.min(100, Math.round(n / a.cap * 100)) : (tot ? Math.round(n / tot * 100) : 0);
       var full = a.cap > 0 && n >= a.cap, num = a.num ? '••' + String(a.num).replace(/\D/g, '').slice(-4) : '';
-      return '<button type="button" class="cob-c' + (full ? ' full' : '') + '" data-act="cobView" data-id="' + esc(a.id) + '" style="--cc:' + accColor(a) + '"><div class="cob-h">' + lead(a, 38) + '<div class="grow"><b>' + esc(a.name) + '</b><small>' + (a.tipo ? esc(a.tipo) : 'Cuenta') + (num ? ' · ' + num : '') + (a.scope !== 'negocio' ? ' · compartida' : '') + '</small></div><span class="cob-n num">' + n + '</span></div>'
-        + '<div class="cob-bar"><i style="width:' + Math.max(n ? 6 : 0, pct) + '%"></i></div><div class="cob-f"><span>' + (a.cap > 0 ? n + ' de ' + a.cap + ' clientes' : (n === 1 ? '1 cliente' : n + ' clientes')) + (full ? ' · llena' : '') + '</span><b class="num">' + copRaw(mon) + '/mes</b></div></button>';
+      return '<article class="card sg rev wgt wgt-cob' + (full ? ' full' : '') + '" data-act="cobView" data-id="' + esc(a.id) + '" role="button" tabindex="0" aria-label="Ver clientes de ' + esc(a.name) + '" style="--cc:' + accColor(a) + '">'
+        + '<div class="wgt-p"><div class="wgt-h"><span class="wgt-l">' + lead(a, 26) + '</span><span class="wgt-t"><b>' + esc(a.name) + '</b><small>' + (a.tipo ? esc(a.tipo) : 'Cuenta') + (num ? ' · ' + num : '') + (a.scope !== 'negocio' ? ' · compartida' : '') + '</small></span></div>'
+        + '<small class="wgt-k">Clientes asignados</small><div class="wgt-amt num">' + n + (a.cap > 0 ? '<span class="wgt-of"> / ' + a.cap + '</span>' : '') + '</div>'
+        + '<div class="wgt-bar ' + (full ? 'bad' : pct >= 80 ? 'warn' : 'good') + '"><i style="width:' + Math.max(n ? 6 : 0, pct) + '%"></i></div>'
+        + '<div class="wgt-chips"><span class="wgt-ch in">' + copRaw(mon) + '/mes</span>' + (full ? '<span class="wgt-ch out">Llena</span>' : '') + '</div></div>'
+        + '<div class="wgt-b"><button type="button" class="wgt-btn" data-act="cobView" data-id="' + esc(a.id) + '">' + ico('eye') + '<span>Clientes</span></button><button type="button" class="wgt-btn" data-act="cobCopy" data-a="' + esc(a.id) + '">' + ico('copy') + '<span>Copiar</span></button></div></article>';
     }
     function cobSection(d) {
       var l = cobList(); if (!l.length) return '';
