@@ -1166,7 +1166,7 @@
         + '<rect x="2" y="' + (-H + 7) + '" width="5" height="' + (H - 14) + '" rx="1.5" fill="url(#' + id + 'h)" fill-opacity=".55"/>'
         + '<path d="M11 ' + (-H + 8) + ' V' + -8 + '" stroke="#fff" stroke-opacity=".35" stroke-dasharray="1.6 1.6" stroke-width=".8"/>'
         + '<text x="37" y="' + (-H / 2 + 6) + '" text-anchor="middle" font-size="' + (lab.length > 6 ? 13.5 : 15.5) + '" font-weight="800" fill="#fff" stroke="rgba(0,0,0,.25)" stroke-width=".5" paint-order="stroke" font-family="Inter,system-ui,sans-serif" letter-spacing="-.2">' + lab + '</text>'
-        + '<text x="37" y="' + (-H + 15) + '" text-anchor="middle" font-size="5.6" font-weight="700" fill="#fff" fill-opacity=".8" letter-spacing=".9" font-family="Inter,system-ui,sans-serif">PESOS COLOMBIANOS</text>'
+        + '<text x="37" y="' + (-H + 15) + '" text-anchor="middle" font-size="5.6" font-weight="700" fill="#fff" fill-opacity=".8" letter-spacing="1.4" font-family="Inter,system-ui,sans-serif">COP</text>'
         + '<text x="' + (-W / 2 + 8) + '" y="' + (-H + 12) + '" font-size="6.4" font-weight="800" fill="#fff" fill-opacity=".85" font-family="Inter,system-ui,sans-serif">' + (val / 1000) + '</text>'
         + '<text x="' + (W / 2 - 8) + '" y="' + -9 + '" text-anchor="end" font-size="4.6" fill="#fff" fill-opacity=".6" font-family="ui-monospace,Menlo,monospace" letter-spacing=".6">A' + (7 + k) + '3914' + (k * 3 + 2) + 'C</text>'
         + '</g>';
