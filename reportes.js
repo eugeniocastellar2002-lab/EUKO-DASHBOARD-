@@ -239,7 +239,7 @@
     }
     function smooth(p) { var d = 'M' + p[0][0] + ' ' + p[0][1], i; for (i = 0; i < p.length - 1; i++) { var a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c; d += ' C' + (b[0] + (c[0] - a[0]) / 6) + ' ' + (b[1] + (c[1] - a[1]) / 6) + ',' + (c[0] - (e[0] - b[0]) / 6) + ' ' + (c[1] - (e[1] - b[1]) / 6) + ',' + c[0] + ' ' + c[1]; } return d; }
     function linesChart(R, series, label, o) {
-      o = o || {};
+      o = o || {}; var W = window.matchMedia('(max-width:700px)').matches ? 430 : 720, H = 250, pl = 10, pr = 54, pt = 14, pb = 26, id = 'rl' + (++uid), ms = R.months, n = ms.length, fmt = o.fmt || kfmt;
       var vals = []; ms.forEach(function (m) { series.forEach(function (s) { vals.push(pctN(m[s.k])); }); });
       var lo = Math.min(0, Math.min.apply(null, vals)), hi = Math.max.apply(null, vals), mx = hi <= 0 ? 1 : niceMax(hi), mn = lo < 0 ? -niceMax(-lo) : 0;
       var step = n > 1 ? (W - pl - pr) / (n - 1) : 0, X = function (i) { return n > 1 ? pl + step * i : (W + pl - pr) / 2; }, Y = function (v) { return pt + (H - pt - pb) * (1 - (v - mn) / (mx - mn)); };
