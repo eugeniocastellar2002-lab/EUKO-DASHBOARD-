@@ -2396,7 +2396,6 @@ button,input,select,textarea{font-family:inherit}
   .brand .bn{font-size:14px}
   .top .iconbtn{width:36px;height:36px}
   .top,.dockwrap{transition:transform .38s cubic-bezier(.22,1,.36,1),opacity .3s}
-  html.hd-top .top{transform:translateY(calc(-100% - 24px));opacity:0;pointer-events:none}
   html.hd-dock .dockwrap{transform:translateY(calc(100% + 24px));opacity:0}
   html.hd-dock .dock{pointer-events:none}
   .vhead h1{font-size:clamp(18px,5.4vw,22px)}
@@ -2465,3 +2464,67 @@ svg.trade .bar-g:hover .hit,svg.trade .bar-g.act .hit{fill:rgba(139,108,255,.12)
 .pf-menu .pf-item:last-child::after{display:none}
 .pf-menu .pf-item svg{width:20px;height:20px;opacity:.9}
 @media (max-width:700px){.pf-menu{width:min(300px,calc(100vw - 24px))}}
+
+/* 64 · logo en el encabezado (móvil), barra superior oculta y gráficas adaptativas */
+.vlogo{display:none}
+@media (max-width:700px){
+  .vhead::before{display:none!important}
+  .vhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .vhead>div:first-of-type{flex:1 1 auto;min-width:0}
+  .vlogo{display:grid;place-items:center;position:relative;flex:none;width:44px;height:36px;border-radius:12px;background:transparent;-webkit-tap-highlight-color:transparent;color:var(--fg)}
+  .vlogo .logo-m{--h:21px;transition:transform .4s cubic-bezier(.22,1,.36,1)}
+  .vlogo::after{content:"";position:absolute;inset:0;border-radius:14px;pointer-events:none;box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 55%,transparent);opacity:0}
+  .vlogo.go .logo-m{animation:lgo .85s cubic-bezier(.22,1,.36,1)}
+  .vlogo.go::after{animation:lgr .75s ease-out}
+  .vlogo[aria-expanded=true] .logo-m{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--acc) 70%,transparent))}
+  @keyframes lgo{0%{transform:scale(1) rotate(0)}22%{transform:scale(.78) rotate(-8deg)}58%{transform:scale(1.2) rotate(7deg)}80%{transform:scale(.96) rotate(-2deg)}100%{transform:scale(1) rotate(0)}}
+  @keyframes lgr{0%{opacity:.9;box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 55%,transparent)}100%{opacity:0;box-shadow:0 0 0 16px color-mix(in srgb,var(--acc) 0%,transparent)}}
+  .top,.top.glass{position:fixed!important;top:calc(var(--safe-t,0px) + 8px);left:10px;right:10px;z-index:70;transform:translateY(calc(-100% - 30px)) scale(.97);opacity:0;pointer-events:none;
+    transition:transform .5s cubic-bezier(.22,1.1,.36,1),opacity .28s}
+  html.top-open .top{transform:none;opacity:1;pointer-events:auto}
+  html.top-open .top .brand{pointer-events:none}
+  .app{padding-top:max(10px,var(--safe-t,0px))}
+}
+@media (max-width:700px) and (prefers-reduced-motion:reduce){.vlogo.go .logo-m,.vlogo.go::after{animation:none}}
+/* gráficas adaptativas al tema */
+svg.chart{--trp:color-mix(in srgb,var(--fg) 5%,var(--bg2,var(--bg)));background:var(--trp);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fg) 9%,transparent)}
+svg.chart text{fill:var(--fg3)}
+svg.chart .gridl{stroke:color-mix(in srgb,var(--fg) 11%,transparent)}
+svg.chart .gd{stroke:var(--trp)}
+svg.chart .gl{stroke:color-mix(in srgb,var(--fg) 28%,transparent)}
+svg.chart text.tagt{fill:#fff;font-weight:700;font-size:10px}
+svg.trade .bar-g:hover .hit,svg.trade .bar-g.act .hit{fill:color-mix(in srgb,var(--acc,#8b6cff) 14%,transparent)}
+/* progreso estilo trading */
+.bar{height:7px;border-radius:99px;background:color-mix(in srgb,var(--fg) 9%,transparent);overflow:visible;position:relative}
+.bar>i,.bar>span{border-radius:99px;box-shadow:0 0 10px -1px currentColor}
+/* cuentas de cobro como widgets */
+.cobg{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.wgt-cob .wgt-of{font-size:.55em;opacity:.6;font-weight:600}
+@media (max-width:700px){.cobg>.wgt{flex:0 0 74%;scroll-snap-align:start}}
+/* móvil claro: sin morados, como en escritorio */
+@media (max-width:900px){
+  :root[data-theme="light"]:not([data-skin])[data-mode="personal"]{--acc:#3b4a7a;--orb1:rgba(110,150,255,1);--orb3:rgba(120,200,210,1)}
+  :root[data-theme="light"]:not([data-skin])[data-mode="personal"] .btn.pri,:root[data-theme="light"]:not([data-skin])[data-mode="global"] .btn.pri{background:#111318;color:#fff;box-shadow:0 10px 22px -12px rgba(0,0,0,.55)}
+  :root[data-theme="light"]:not([data-skin])[data-mode="personal"] .btn.pri svg{color:#fff}
+}
+
+/* 65 · variantes claras (tema automático y Marfil) */
+:root[data-skin="marfil"] .card.wgt,:root[data-skin="marfil"] .wgt{background:#fff;box-shadow:0 0 0 1px rgba(30,40,90,.06),0 16px 32px -20px rgba(40,50,110,.4),inset 0 0 0 5px rgba(238,241,251,.85)}
+:root[data-skin="marfil"] .wgt-p{color:#1c2030;background:radial-gradient(120% 90% at 90% -10%,color-mix(in srgb,var(--cc) 42%,#fff),transparent 62%),radial-gradient(90% 70% at 0% 110%,color-mix(in srgb,var(--cc) 22%,#fff),transparent 65%),linear-gradient(160deg,#f4f6fd,#e9edfa)}
+:root[data-skin="marfil"] .wgt-ch{background:rgba(255,255,255,.7);box-shadow:inset 0 0 0 1px rgba(30,40,90,.06)}
+:root[data-skin="marfil"] .wgt-ch.in{background:#d9f5e5;color:#17794a}:root[data-theme="light"] .wgt-ch.out{background:#fde2e2;color:#b83232}
+:root[data-skin="marfil"] .wgt-bar{background:rgba(30,40,90,.1)}
+:root[data-skin="marfil"] .wgt-btn{background:#eef1fa;box-shadow:none}
+@media (prefers-color-scheme:light){
+:root:not([data-theme="dark"]):not([data-skin]) .card.wgt,:root:not([data-theme="dark"]):not([data-skin]) .wgt{background:#fff;box-shadow:0 0 0 1px rgba(30,40,90,.06),0 16px 32px -20px rgba(40,50,110,.4),inset 0 0 0 5px rgba(238,241,251,.85)}
+:root:not([data-theme="dark"]):not([data-skin]) .wgt-p{color:#1c2030;background:radial-gradient(120% 90% at 90% -10%,color-mix(in srgb,var(--cc) 42%,#fff),transparent 62%),radial-gradient(90% 70% at 0% 110%,color-mix(in srgb,var(--cc) 22%,#fff),transparent 65%),linear-gradient(160deg,#f4f6fd,#e9edfa)}
+:root:not([data-theme="dark"]):not([data-skin]) .wgt-ch{background:rgba(255,255,255,.7);box-shadow:inset 0 0 0 1px rgba(30,40,90,.06)}
+:root:not([data-theme="dark"]):not([data-skin]) .wgt-ch.in{background:#d9f5e5;color:#17794a}:root[data-theme="light"] .wgt-ch.out{background:#fde2e2;color:#b83232}
+:root:not([data-theme="dark"]):not([data-skin]) .wgt-bar{background:rgba(30,40,90,.1)}
+:root:not([data-theme="dark"]):not([data-skin]) .wgt-btn{background:#eef1fa;box-shadow:none}
+}
+@media (max-width:900px) and (prefers-color-scheme:light){
+  :root:not([data-theme="dark"]):not([data-skin])[data-mode="personal"]{--acc:#3b4a7a;--orb1:rgba(110,150,255,1);--orb3:rgba(120,200,210,1)}
+  :root:not([data-theme="dark"]):not([data-skin])[data-mode="personal"] .btn.pri,:root:not([data-theme="dark"]):not([data-skin])[data-mode="global"] .btn.pri{background:#111318;color:#fff;box-shadow:0 10px 22px -12px rgba(0,0,0,.55)}
+  :root:not([data-theme="dark"]):not([data-skin])[data-mode="personal"] .btn.pri svg{color:#fff}
+}
