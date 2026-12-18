@@ -389,31 +389,31 @@ const VIEWS=[
 /* ===== componentes ===== */
 const statusPill=s=>'<span class="pill '+(s==='Activo'||s==='Completado'?'ok':s==='Pendiente'?'warn':'off')+'">'+esc(s)+'</span>';
 const count=(v,fmt)=>'<span class="num'+(fmt==='n'?'':' mv')+'" data-count="'+Math.round(v)+'" data-fmt="'+(fmt||'cop')+'">'+(fmt==='n'?Math.round(v):copRaw(v))+'</span>';
-const head=(t,sub,acts)=>'<header class="vhead rev" style="--d:0"><div><h1>'+t+'</h1></div><div class="acts">'+(acts||'')+'</div></header>';
+const head=(t,sub,acts)=>'<header class="vhead rev" style="--d:0"><button type="button" class="vlogo" data-act="logoTop" aria-label="Abrir menú superior" aria-haspopup="menu"><span class="logo-m" aria-hidden="true"><i class="ld"></i><i class="ll"></i></span></button><div><h1>'+t+'</h1></div><div class="acts">'+(acts||'')+'</div></header>';
 const demoBanner=()=>demoOn()?'<div class="banner rev" style="--d:1"><span><b>Datos de ejemplo.</b> Así se verá tu panel. Desaparecen cuando registres tu primer cliente, movimiento o tarea.</span><button class="btn sm ghost" data-act="hideDemo">Ocultar ejemplos</button></div>':'';
 const niceMax=v=>{if(v<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(v)));const f=v/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p};
 const tipA=(t,hint)=>' data-tip="'+esc(t)+'"'+(hint?' data-hint="'+esc(hint)+'" data-arm="1"':'');
 const drillA=(v,f)=>' data-act="drill" data-v="'+v+'" data-f="'+esc(JSON.stringify(f||{}))+'"';
 const tapA=(v,f,label)=>drillA(v,f)+' role="button" tabindex="0" aria-label="'+esc(label)+'"';
 
-function candles(ms,attrs,lbl){
-  const W=380,H=210,pl=6,pr=44,pt=14,pb=24;
+function candles(ms,attrs,lbl,W0,H0){
+  const W=W0||380,H=H0||210,pl=6,pr=W>500?52:44,pt=14,pb=24;
   const mx=niceMax(Math.max(1,...ms.map(m=>Math.max(m.inc,m.exp)))),n=ms.length,gw=(W-pl-pr)/n,cw=Math.min(16,gw*.42),y=v=>pt+(H-pt-pb)*(1-v/mx),ext=(H-pt-pb)*.07;
-  let s='<svg class="chart trade" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(lbl||'Ingresos y egresos por mes')+'"><defs><linearGradient id="tdl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b6cff" stop-opacity=".35"/><stop offset="1" stop-color="#8b6cff" stop-opacity="0"/></linearGradient></defs>';
+  let s='<svg class="chart trade" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(lbl||'Ingresos y egresos por mes')+'"><defs><linearGradient id="tdl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--acc,#8b6cff)" stop-opacity=".35"/><stop offset="1" stop-color="var(--acc,#8b6cff)" stop-opacity="0"/></linearGradient></defs>';
   for(let i=0;i<=4;i++){const v=mx/4*i,yy=y(v);s+='<line class="gridl" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+yy+'" y2="'+yy+'"/><text class="mv" x="'+(W-pr+6)+'" y="'+(yy+3)+'" text-anchor="start">'+kfmt(v)+'</text>'}
   const pts=ms.map((m,i)=>[pl+gw*i+gw/2,y(m.inc)]);
-  if(n>1){s+='<path d="'+smooth(pts)+' L'+pts[n-1][0]+' '+(H-pb)+' L'+pts[0][0]+' '+(H-pb)+'Z" fill="url(#tdl)"/><path class="tline" d="'+smooth(pts)+'" fill="none" stroke="#8b6cff" stroke-width="1.6" stroke-linecap="round"/>'}
+  if(n>1){s+='<path d="'+smooth(pts)+' L'+pts[n-1][0]+' '+(H-pb)+' L'+pts[0][0]+' '+(H-pb)+'Z" fill="url(#tdl)"/><path class="tline" d="'+smooth(pts)+'" fill="none" stroke="var(--acc,#8b6cff)" stroke-width="1.6" stroke-linecap="round"/>'}
   ms.forEach((m,i)=>{
     const cx=pl+gw*i+gw/2,up=m.inc>=m.exp,hi=Math.max(m.inc,m.exp),lo=Math.min(m.inc,m.exp),col=up?'#2ee59d':'#ff5d6c';
     const yt=y(hi),yb=y(lo),bh=Math.max(yb-yt,2.5),w1=Math.max(yt-ext,pt-4),w2=Math.min(yb+ext,H-pb);
-    s+='<g class="bar-g cd" tabindex="0" role="button" aria-label="'+esc(mlong(m.key))+'"'+attrs(m)+'>'
+    s+='<g class="bar-g cd" tabindex="0" role="button" aria-label="'+esc(m.lbl||mlong(m.key))+'"'+attrs(m)+'>'
       +'<rect class="hit" x="'+(cx-gw/2)+'" y="'+pt+'" width="'+gw+'" height="'+(H-pt-pb)+'"/>'
       +'<line class="wk" x1="'+cx+'" x2="'+cx+'" y1="'+w1+'" y2="'+w2+'" stroke="'+col+'" stroke-width="1.5" stroke-linecap="round"/>'
       +'<rect class="b" style="--i:'+i+'" x="'+(cx-cw/2)+'" y="'+yt+'" width="'+cw+'" height="'+bh+'" rx="2.5" fill="'+col+'"/>'
-      +'<text x="'+cx+'" y="'+(H-7)+'" text-anchor="middle">'+mlabel(m.key)+'</text></g>';
+      +'<text x="'+cx+'" y="'+(H-7)+'" text-anchor="middle">'+(m.lbl||mlabel(m.key))+'</text></g>';
   });
   const L=ms[n-1],ly=y(L.inc);
-  s+='<line class="tl" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+ly+'" y2="'+ly+'" stroke="#8b6cff" stroke-dasharray="3 3" stroke-opacity=".7"/><rect x="'+(W-pr+1)+'" y="'+(ly-8)+'" width="'+(pr-1)+'" height="16" rx="5" fill="#6c4dff"/><text x="'+(W-pr+1+(pr-1)/2)+'" y="'+(ly+3.5)+'" text-anchor="middle" style="fill:#fff;font-weight:700">'+kfmt(L.inc)+'</text>';
+  s+='<line class="tl" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+ly+'" y2="'+ly+'" stroke="var(--acc,#8b6cff)" stroke-dasharray="3 3" stroke-opacity=".7"/><rect x="'+(W-pr+1)+'" y="'+(ly-8)+'" width="'+(pr-1)+'" height="16" rx="5" fill="var(--acc,#6c4dff)"/><text x="'+(W-pr+1+(pr-1)/2)+'" y="'+(ly+3.5)+'" text-anchor="middle" class="tagt">'+kfmt(L.inc)+'</text>';
   return s+'</svg>';
 }
 function barChart(ms){return candles(ms,m=>drillA('movimientos',{txMonth:m.key,txType:'todos'})+tipA(mlong(m.key)+'\nIngresos '+copRaw(m.inc)+'\nEgresos '+copRaw(m.exp)+'\nBalance '+copRaw(m.inc-m.exp),'Toca otra vez para ver los movimientos'))}
@@ -1254,6 +1254,7 @@ const ACT={
   toggleTask:el=>{if(guardDemo())return;const t=S.tasks.find(x=>x.id===el.dataset.id);if(t){snap();t.done=!t.done;commit('')}},
   swTog:el=>{const k=el.dataset.k;SWC[k]=!SWC[k];swSave();const b=$('#swbox');if(b){const t=b.querySelector('.setrow');if(t)b.outerHTML=swSettings()}haptic('tap')},
   moreTop:()=>moreMenu(),
+  logoTop:()=>window.__topToggle&&window.__topToggle(),
   railReset:()=>{try{localStorage.removeItem(RKEY)}catch(e){}buildNav();navUI();toast('Orden de la barra restablecido')},
   swTry:()=>{if(!PANE())closeOverlay(true);setTimeout(()=>{swHint(true)},PANE()?80:520)},
   delTask:el=>{if(guardDemo())return;snap();removeItem('tasks',el.dataset.id);if(el.dataset.close)closeOverlay(true);commit('Tarea eliminada',true)},
@@ -1924,23 +1925,27 @@ document.addEventListener('keydown',e=>{
 
 /* ===== móvil: botón "más" de la barra superior (bandeja, modo, valores, tema y ajustes) ===== */
 function barOn(k){try{return localStorage.getItem(k)!=='0'}catch(e){return true}}
-(function(){let ly=scrollY,tk=0;const r=document.documentElement;
-  const mob=()=>matchMedia('(max-width:900px)').matches;
+(function(){let ly=scrollY,tk=0;const r=document.documentElement,mob=()=>matchMedia('(max-width:700px)').matches;
   addEventListener('scroll',()=>{if(tk)return;tk=requestAnimationFrame(()=>{tk=0;const y=Math.max(0,scrollY),dy=y-ly;
-    if(!mob()){r.classList.remove('hd-dock','hd-top');ly=y;return}
-    if(Math.abs(dy)>7){const dn=dy>0&&y>70;
-      r.classList.toggle('hd-dock',dn&&barOn('euko-hdd'));r.classList.toggle('hd-top',dn&&barOn('euko-hdt'));ly=y}
-    if(y<30){r.classList.remove('hd-dock','hd-top')}
-    if(innerHeight+y>=document.documentElement.scrollHeight-4)r.classList.remove('hd-dock')},0)},{passive:true});
-  document.addEventListener('DOMContentLoaded',()=>{const b=document.querySelector('.top .brand');if(b){b.setAttribute('role','button');b.setAttribute('tabindex','0');b.addEventListener('click',()=>{if(mob()){document.documentElement.classList.remove('hd-top');moreMenu()}})}});
-  if(document.readyState!=='loading'){const b=document.querySelector('.top .brand');if(b&&!b.getAttribute('role')){b.setAttribute('role','button');b.setAttribute('tabindex','0');b.addEventListener('click',()=>{if(mob()){document.documentElement.classList.remove('hd-top');moreMenu()}})}}
+    if(!mob()){r.classList.remove('hd-dock','top-open');ly=y;return}
+    if(Math.abs(dy)>7){const dn=dy>0&&y>70;r.classList.toggle('hd-dock',dn&&barOn('euko-hdd'));if(dn)r.classList.remove('top-open');ly=y}
+    if(y<30)r.classList.remove('hd-dock');
+    if(innerHeight+y>=document.documentElement.scrollHeight-4)r.classList.remove('hd-dock')})},{passive:true});
+  const closeTop=()=>r.classList.remove('top-open');
+  window.__topToggle=()=>{if(!mob())return;const o=!r.classList.contains('top-open');r.classList.toggle('top-open',o);
+    document.querySelectorAll('.vlogo').forEach(l=>{l.classList.remove('go');void l.offsetWidth;l.classList.add('go');l.setAttribute('aria-expanded',o)});try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}};
+  document.addEventListener('click',e=>{if(!r.classList.contains('top-open'))return;
+    if(e.target.closest('.vlogo'))return;
+    if(e.target.closest('.top')){setTimeout(closeTop,260);return}
+    if(e.target.closest('#moremenu,#thmenu,.pf-menu'))return;closeTop()},true);
+  addEventListener('keydown',e=>{if(e.key==='Escape')closeTop()});
 })();
 function moreHtml(){
   const m=document.documentElement.getAttribute('data-mode')||'negocio',ib=$('#inboxbtn'),bd=ib&&ib.getAttribute('data-badge');
   const modes=[['negocio','Negocio','briefcase'],['personal','Personal','person'],['global','Global','globe']];
   const tile=(act,ic,t,sub,extra)=>'<button type="button" role="menuitem" class="mmt" data-act="'+act+'"'+(extra||'')+'><span class="mmi">'+ico(ic)+'</span><span class="mml"><b>'+t+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span></button>';
   return '<div class="mmh">Modo de trabajo</div><div class="mmm" role="group">'+modes.map((x,i)=>'<button type="button" class="mmo'+(x[0]===m?' on':'')+'" data-act="setMode" data-v="'+x[0]+'" style="--i:'+i+'" aria-pressed="'+(x[0]===m)+'">'+ico(x[2])+'<span>'+x[1]+'</span></button>').join('')+'</div>'
-   +'<div class="mmg">'+tile('openInbox','inbox','Bandeja',bd?bd+' pendientes':'Al día',bd?' data-n="'+bd+'"':'')+tile('hide',HIDE?'eyeOff':'eye',HIDE?'Mostrar valores':'Ocultar valores','Privacidad')+tile('theme','palette','Cambiar tema','Colores y estilo')+tile('settings','gear','Ajustes','Respaldo y datos')+tile('toggleBar','chevD','Barra inferior',barOn('euko-hdd')?'Se oculta al desplazar':'Siempre visible',' data-v="dock"')+tile('toggleBar','chevU','Barra superior',barOn('euko-hdt')?'Se oculta al desplazar':'Siempre visible',' data-v="top"')+'</div>';
+   +'<div class="mmg">'+tile('openInbox','inbox','Bandeja',bd?bd+' pendientes':'Al día',bd?' data-n="'+bd+'"':'')+tile('hide',HIDE?'eyeOff':'eye',HIDE?'Mostrar valores':'Ocultar valores','Privacidad')+tile('theme','palette','Cambiar tema','Colores y estilo')+tile('settings','gear','Ajustes','Respaldo y datos')+tile('toggleBar','chevD','Barra inferior',barOn('euko-hdd')?'Se oculta al desplazar':'Siempre visible',' data-v="dock"')+'</div>';
 }
 function moreMenu(open){
   let m=$('#moremenu');const b=$('#morebtn');
