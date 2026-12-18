@@ -375,8 +375,9 @@
     }
     function bar(p, cls) { return '<div class="fx-bar ' + (cls || pctCls(p)) + '"><i style="width:' + Math.max(2, Math.min(100, p)) + '%"></i></div>'; }
     function empty(t, s, btn) { return '<div class="empty"><b>' + t + '</b>' + (s || '') + (btn ? '<br>' + btn : '') + '</div>'; }
-    function bars(ms) {
+    function bars(ms, scope) {
       if (!ms.some(function (m) { return m.inc || m.exp; })) return empty('Sin datos todavía', 'Cuando registres ingresos y gastos verás cómo se mueven mes a mes.');
+      if (I.trade) return I.trade(scope || 'personal', { label: 'Ingresos y gastos' });
       return I.candles(ms, function (m) { return ' data-tip="' + esc(I.mlong(m.key) + '\nIngresos ' + copRaw(m.inc) + '\nGastos ' + copRaw(m.exp) + '\nBalance ' + copRaw(m.inc - m.exp)) + '"'; }, 'Ingresos y gastos por mes');
     }
     function catLine(c) { return c ? '<span class="fx-cat">' + esc(c.ic) + ' ' + esc(c.name) + '</span>' : '<span class="fx-cat">🧩 Sin categoría</span>'; }
@@ -785,7 +786,7 @@
         + kpi('Ingresos del mes', I.count(pm.inc), 'in', 2, pm.sueldo ? 'Incluye ' + copRaw(pm.sueldo) + ' del negocio' : '')
         + kpi('Gastos del mes', I.count(pm.exp), 'out', 3, prev.exp ? (pm.exp <= prev.exp ? 'Menos' : 'Más') + ' que el mes pasado (' + copRaw(prev.exp) + ')' : '')
         + kpi('Ahorro del mes', I.count(sv), 'target', 4, pm.inc ? rate + '% de tus ingresos' : 'Aún sin ingresos', sv < 0 ? 'neg' : '')
-        + '<article class="card sg s8 rev" style="--d:5"><div class="flex sb wrap"><div><h2 class="ct">Ingresos vs gastos</h2><p class="sub">Últimos 6 meses · sin contar transferencias entre bolsillos</p></div><button class="btn sm ghost" data-act="nav" data-v="p-reporte">'+ico('chart')+'Reporte completo</button><div class="legend"><span><i style="background:var(--c1)"></i>Ingresos</span><span><i style="background:var(--c5)"></i>Gastos</span></div></div><div class="chartbox">' + bars(ms) + '</div></article>'
+        + '<article class="card sg s8 rev" style="--d:5"><div class="flex sb wrap"><div><h2 class="ct">Ingresos vs gastos</h2><p class="sub">Velas de balance · toca o desliza para ver cada día</p></div><button class="btn sm ghost" data-act="nav" data-v="p-reporte">'+ico('chart')+'Reporte completo</button><div class="legend"><span><i style="background:var(--c1)"></i>Ingresos</span><span><i style="background:var(--c5)"></i>Gastos</span></div></div><div class="chartbox">' + bars(ms, 'personal') + '</div></article>'
         + '<article class="card sg s4 rev" style="--d:6"><h2 class="ct">Gastos por categoría</h2><div class="donutwrap">'
         + (cats.length ? I.donut(cats.slice(0, 6), total) + '<div class="lg">' + cats.slice(0, 6).map(function (c, i) { return '<div class="fx-lg"><i style="background:' + I.COLORS[i % 6] + '"></i><span>' + esc(c.ic) + ' ' + esc(c.k) + '</span><b class="num">' + Math.round(c.v / total * 100) + '%</b></div>'; }).join('') + '</div>' : empty('Sin gastos este mes', 'Registra tu primer gasto para ver la distribución.', '<button class="btn pri" data-act="addPTx" data-type="egreso">' + ico('plus') + 'Registrar gasto</button>')) + '</div></article>'
         + '<article class="card sg s6 rev" style="--d:7"><div class="flex sb"><h2 class="ct">Presupuesto del mes</h2><button class="btn sm ghost" data-act="nav" data-v="p-presup">Ver todo</button></div>'
@@ -901,7 +902,7 @@
         + kpi('Utilidad del negocio', I.count(util), 'briefcase', 2, 'Este mes', util < 0 ? 'neg' : '')
         + kpi('Gastos personales', I.count(p.exp), 'person', 3, 'Este mes')
         + kpi('Sueldo retirado', I.count(dr), 'transfer', 4, util > 0 ? Math.round(dr / util * 100) + '% de la utilidad' : 'Este mes')
-        + '<article class="card sg s8 rev" style="--d:5"><div class="flex sb wrap"><div><h2 class="ct">Flujo consolidado</h2><p class="sub">Ingresos y gastos de todo, sin contar transferencias entre bolsillos</p></div><div class="legend"><span><i style="background:var(--c1)"></i>Ingresos</span><span><i style="background:var(--c5)"></i>Gastos</span></div></div><div class="chartbox">' + bars(ms) + '</div></article>'
+        + '<article class="card sg s8 rev" style="--d:5"><div class="flex sb wrap"><div><h2 class="ct">Flujo consolidado</h2><p class="sub">Ingresos y gastos de todo, sin contar transferencias entre bolsillos</p></div><div class="legend"><span><i style="background:var(--c1)"></i>Ingresos</span><span><i style="background:var(--c5)"></i>Gastos</span></div></div><div class="chartbox">' + bars(ms, 'global') + '</div></article>'
         + '<article class="card sg s4 rev" style="--d:6"><h2 class="ct">Cómo se movió el mes</h2><div class="fx-flow">' + flow.map(function (f) { return '<div class="fx-fl"><span>' + f[0] + '</span><b class="num ' + f[2] + '">' + cop(f[1]) + '</b></div>'; }).join('') + '<div class="fx-fl tot"><span>Resultado del mes</span><b class="num ' + (net < 0 ? 'out' : 'in') + '">' + cop(net) + '</b></div></div></article>'
         + '<article class="card sg s6 rev" style="--d:7"><div class="flex sb"><h2 class="ct">Bolsillos</h2><button class="btn sm ghost" data-act="nav" data-v="p-cuentas">Gestionar</button></div><div class="ul">' + all.map(function (o) { return accRow(o); }).join('') + '</div></article>'
         + '<article class="card sg s6 rev" style="--d:8"><div class="flex sb"><h2 class="ct">Pendientes próximos</h2><button class="btn sm ghost" data-act="panel" data-p="inbox">Abrir buzón</button></div><div class="ul">' + (it.length ? it.map(inboxRow).join('') : empty('Nada pendiente en los próximos días', 'Cuando tengas cobros, pagos o tareas aparecerán aquí.')) + '</div></article>'
@@ -1355,7 +1356,7 @@
         + hkpi('Gastos', 'out', I.count(pm.exp), I.delta(pm.exp, prev.exp, true), 4, false, tapK('p-mov', ck, 'Ver movimientos del mes'))
         + (cardList('personal').length ? hkpi('Deuda tarjetas', 'card', I.count(debtTotal('personal')), '<span class="sub">' + cardList('personal').length + ' tarjeta' + (cardList('personal').length === 1 ? '' : 's') + '</span>', 5, false, tapK('p-cuentas', '', 'Ver mis tarjetas')) : hkpi('Por pagar', 'clock', I.count(pendSum), '<span class="sub">' + pend.length + (pend.length === 1 ? ' pago pendiente' : ' pagos pendientes') + '</span>', 5, false, tapK('p-mov', '', 'Ver movimientos')))
         + '</div>'
-        + '<article class="card sg s4 rev" style="--d:3"><div class="flex sb wrap"><h2 class="ct">Ingresos vs gastos</h2>' + legendIE() + '</div><p class="sub" style="margin:2px 0 8px">Últimos 6 meses · sin transferencias entre bolsillos</p><div class="chartbox">' + bars(ms) + '</div></article>'
+        + '<article class="card sg s4 rev" style="--d:3"><div class="flex sb wrap"><h2 class="ct">Ingresos vs gastos</h2>' + legendIE() + '</div><p class="sub" style="margin:2px 0 8px">Velas de balance · toca o desliza para ver cada día</p><div class="chartbox">' + bars(ms, 'personal') + '</div></article>'
         + (cardList('personal').length ? '<div class="s4 stack">' + miniCards('personal') + '</div>' : '')
         + '<article class="card sg ' + (cardList('personal').length ? 's8' : 's12') + ' rev" style="--d:6"><div class="flex sb" style="margin-bottom:8px"><h2 class="ct">Actividad reciente</h2><button class="btn sm ghost" data-act="nav" data-v="p-mov">Ver todo</button></div><div class="ul">' + actRows('personal') + '</div></article>'
         + '</div>';
@@ -1382,7 +1383,7 @@
         + hkpi('Egresos', 'out', I.count(exp), I.delta(exp, pexp, true), 4, false, tapK('g-mov', ck, 'Ver movimientos del mes'))
         + hkpi(debt ? 'Deuda tarjetas' : 'Patrimonio', debt ? 'card' : 'wallet', I.count(debt ? debt : patr), '<span class="sub">' + (debt ? 'Patrimonio ' + copRaw(patr) : 'En todos tus bolsillos') + '</span>', 5, false, tapK('p-cuentas', '', 'Ver bolsillos'))
         + '</div>'
-        + '<article class="card sg s4 rev" style="--d:3"><div class="flex sb wrap"><h2 class="ct">Flujo consolidado</h2>' + legendIE() + '</div><p class="sub" style="margin:2px 0 8px">Últimos 6 meses · negocio + personal</p><div class="chartbox">' + bars(ms) + '</div></article>'
+        + '<article class="card sg s4 rev" style="--d:3"><div class="flex sb wrap"><h2 class="ct">Flujo consolidado</h2>' + legendIE() + '</div><p class="sub" style="margin:2px 0 8px">Velas de balance · negocio + personal</p><div class="chartbox">' + bars(ms, 'global') + '</div></article>'
         + '<div class="s4 stack">'
         + '<article class="card sg rev" style="--d:4"><div class="lbl up" style="margin-bottom:6px">Cómo se movió el mes</div><div class="fx-flow">' + flow.map(function (f) { return '<div class="fx-fl"><span>' + f[0] + '</span><b class="num ' + f[2] + '">' + cop(f[1]) + '</b></div>'; }).join('') + '<div class="fx-fl tot"><span>Resultado del mes</span><b class="num ' + (net < 0 ? 'out' : 'in') + '">' + cop(net) + '</b></div></div></article>'
         + miniCards('all')
