@@ -172,6 +172,7 @@
       }
       return ev;
     }
+    I.evScope = events;
     function sumGroup(list, f) { var m = {}; list.forEach(function (x) { var k = f(x); if (!k) return; m[k] = (m[k] || 0) + x.a; }); return Object.keys(m).map(function (k) { return { k: k, v: m[k] }; }).sort(function (a, b) { return b.v - a.v; }); }
     function top(list, n) { if (list.length <= n) return list; var h = list.slice(0, n - 1), r = 0; list.slice(n - 1).forEach(function (x) { r += x.v; }); h.push({ k: 'Otros', v: r }); return h; }
 
@@ -213,6 +214,7 @@
       return s;
     }
     function barsChart(R, series, label) {
+      if (series.length === 2 && series[0].k === 'inc' && series[1].k === 'exp' && R.months.length && !R.months[0].lbl && I.trade && R.scope) return I.trade(R.scope, { label: label, tf: R.months.length <= 1 ? '30D' : R.months.length <= 3 ? '90D' : R.months.length <= 6 ? '6M' : '1A' });
       if (series.length === 2 && series[0].k === 'inc' && series[1].k === 'exp') {
         return I.candles(R.months, function (m) {
           var tx = (m.lbl || I.mlong(m.key)) + '\n' + series.map(function (q) { return q.l + ' ' + copRaw(m[q.k]); }).join('\n');
@@ -237,7 +239,7 @@
     }
     function smooth(p) { var d = 'M' + p[0][0] + ' ' + p[0][1], i; for (i = 0; i < p.length - 1; i++) { var a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c; d += ' C' + (b[0] + (c[0] - a[0]) / 6) + ' ' + (b[1] + (c[1] - a[1]) / 6) + ',' + (c[0] - (e[0] - b[0]) / 6) + ' ' + (c[1] - (e[1] - b[1]) / 6) + ',' + c[0] + ' ' + c[1]; } return d; }
     function linesChart(R, series, label, o) {
-      o = o || {}; var W = window.matchMedia('(max-width:700px)').matches ? 430 : 720, H = 250, pl = 10, pr = 54, pt = 14, pb = 26, id = 'rl' + (++uid), ms = R.months, n = ms.length, fmt = o.fmt || kfmt;
+      o = o || {};
       var vals = []; ms.forEach(function (m) { series.forEach(function (s) { vals.push(pctN(m[s.k])); }); });
       var lo = Math.min(0, Math.min.apply(null, vals)), hi = Math.max.apply(null, vals), mx = hi <= 0 ? 1 : niceMax(hi), mn = lo < 0 ? -niceMax(-lo) : 0;
       var step = n > 1 ? (W - pl - pr) / (n - 1) : 0, X = function (i) { return n > 1 ? pl + step * i : (W + pl - pr) / 2; }, Y = function (v) { return pt + (H - pt - pb) * (1 - (v - mn) / (mx - mn)); };
@@ -299,7 +301,7 @@
         + kpiBox(L.ut, copRaw(T.ut), delta(T.ut, P.ut) + ' vs periodo anterior', 'trend', utCls)
         + kpiBox(L.roi + ' · ' + L.yld, pct(T.roi) + ' · ' + pct(T.yld), 'Retorno y margen del periodo', 'target', utCls) + '</div>';
       var c = '<div class="rp-grid">';
-      c += '<article class="rp-c card sg w rev" style="--d:2"><h2>' + L.inc + ' vs ' + L.exp.toLowerCase() + '</h2><p class="sub">Toca o pasa el cursor por un mes · toca otra vez para ver sus movimientos</p>' + barsChart(R, [{ k: 'inc', c: PAL[0], l: L.inc }, { k: 'exp', c: PAL[4], l: L.exp }], L.inc + ' y ' + L.exp.toLowerCase() + ' por mes') + legend([{ c: PAL[0], l: L.inc }, { c: PAL[4], l: L.exp }]) + '</article>';
+      c += '<article class="rp-c card sg w rev" style="--d:2"><h2>' + L.inc + ' vs ' + L.exp.toLowerCase() + '</h2><p class="sub">Velas de balance · toca o desliza para ver qué pasó cada día</p>' + barsChart(R, [{ k: 'inc', c: PAL[0], l: L.inc }, { k: 'exp', c: PAL[4], l: L.exp }], L.inc + ' y ' + L.exp.toLowerCase() + ' por mes') + legend([{ c: PAL[0], l: L.inc }, { c: PAL[4], l: L.exp }]) + '</article>';
       c += '<article class="rp-c card sg t rev" style="--d:3"><h2>' + L.exp + ' por categoría</h2><div class="donutwrap">' + (R.cats.length ? donutX(R.cats, R.cats.reduce(function (s, x) { return s + x.v; }, 0), scope, 'Distribución de ' + L.exp.toLowerCase()) + '<div class="lg">' + R.cats.map(function (x, i) { var tt = R.cats.reduce(function (s, y) { return s + y.v; }, 0); return '<div class="fx-lg"><i style="background:' + CSSC[i % 6] + '"></i><span>' + esc(x.k) + '</span><b class="num">' + Math.round(x.v / tt * 100) + '%</b></div>'; }).join('') + '</div>' : '<div class="empty"><b>Sin ' + L.exp.toLowerCase() + '</b></div>') + '</div></article>';
       c += '<article class="rp-c card sg h rev" style="--d:4"><h2>' + L.ut + ' acumulada</h2><p class="sub">Cómo va creciendo (o bajando) tu resultado mes a mes</p>' + linesChart(R, [{ k: 'cum', c: PAL[1], l: 'Acumulada', area: true }, { k: 'ut', c: PAL[0], l: L.ut + ' del mes' }], L.ut + ' acumulada') + legend([{ c: PAL[1], l: 'Acumulada' }, { c: PAL[0], l: L.ut + ' del mes' }]) + '</article>';
       c += '<article class="rp-c card sg h rev" style="--d:5"><h2>' + L.roi + ' y ' + L.yld + ' por mes</h2><p class="sub">' + (scope === 'personal' ? 'Tu eficiencia al ahorrar' : 'Rentabilidad mensual') + ' en %</p>' + linesChart(R, [{ k: 'roi', c: PAL[2], l: L.roi }, { k: 'yld', c: PAL[3], l: L.yld }], L.roi + ' y ' + L.yld, { pct: true, fmt: function (v) { return Math.round(v) + '%'; } }) + legend([{ c: PAL[2], l: L.roi }, { c: PAL[3], l: L.yld }]) + '<p class="rp-note"><b>' + L.roi + ':</b> ' + L.roiN + '<br><b>' + L.yld + ':</b> ' + L.yldN + '</p></article>';
