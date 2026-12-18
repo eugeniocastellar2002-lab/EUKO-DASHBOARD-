@@ -403,7 +403,7 @@
       return '<div class="li fx-row" data-act="' + r.act + '" data-id="' + esc(r.id) + '" tabindex="0" role="button">' + lead
         + '<div class="grow"><b>' + esc(r.title) + '</b><small>' + esc(r.catName || '') + (r.acc ? ' · ' + esc(r.acc.name) : '') + ' · ' + fdate(r.date) + (r.code ? ' · <span class="tcode">' + esc(r.code) + '</span>' : '') + ' ' + (r.k === 'p' || r.k === 'n' ? I.clipHtml((r.k === 'p' ? 'ptx:' : 'tx:') + r.id) : '') + '</small></div>'
         + tagS + (r.status === 'Pendiente' ? '<span class="pill warn">Pendiente</span>' : '')
-        + '<div class="fx-amt ' + cls + '">' + sign + cop(r.amount) + '</div>' + pay + '<button class="iconbtn sm exp" data-act="expRow" data-k="' + r.k + '" data-id="' + esc(r.id) + '" aria-label="Exportar comprobante" data-tip="Exportar comprobante (PDF)">' + ico('download') + '</button></div>';
+        + '<div class="fx-amt ' + cls + '">' + sign + cop(r.amount) + '</div><div class="fx-acts">' + pay + '<button class="iconbtn sm exp" data-act="expRow" data-k="' + r.k + '" data-id="' + esc(r.id) + '" aria-label="Exportar comprobante" data-tip="Exportar comprobante (PDF)">' + ico('download') + '</button></div></div>';
     }
 
     /* ----- formularios: categorías nuevas con logo y código ----- */
