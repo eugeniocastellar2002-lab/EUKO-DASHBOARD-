@@ -701,7 +701,7 @@ function morphKids(old,neu){
 }
 function morphInto(el,html){const t=document.createElement('template');t.innerHTML=html;morphKids(el,t.content)}
 /* ajusta el tamaño de los números grandes para que nunca se corten ni se corran (2.4.2) */
-function fitNums(){document.querySelectorAll('.big,.mid,.vw-amt,.cob-n,.mini b,span.mv,.v.num,.wgt-amt').forEach(el=>{if(!el.offsetParent)return;el.style.fontSize='';const w=el.clientWidth;if(!w)return;const cs=parseFloat(getComputedStyle(el).fontSize);let fs=cs;while(el.scrollWidth>w+1&&fs>cs*.6){fs-=1;el.style.fontSize=fs+'px'}})}
+function fitNums(){document.querySelectorAll('.big,.mid,.vw-amt,.cob-n,.mini b,span.mv,.v.num,.wgt-amt').forEach(el=>{if(!el.offsetParent)return;el.style.fontSize='';const w=el.clientWidth;if(!w)return;const cs=parseFloat(getComputedStyle(el).fontSize);let fs=cs;while(el.scrollWidth>w+1&&fs>Math.max(11,cs*.38)){fs-=1;el.style.fontSize=fs+'px'}})}
 let fitT=0;function fitNumsSoon(){clearTimeout(fitT);fitT=setTimeout(()=>{fitNums();setTimeout(fitNums,950)},60)}
 addEventListener('resize',fitNumsSoon);
 function render(animate){
