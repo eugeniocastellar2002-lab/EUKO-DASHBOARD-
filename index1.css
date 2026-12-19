@@ -2724,3 +2724,8 @@ svg.tcs .tc0{stroke:var(--fg3);stroke-dasharray:4 4;opacity:.6}
 .tc.big .tc-read{min-height:70px}
 @media (max-width:700px){.tcb-card{padding:14px 12px 12px;border-radius:22px}.tc.big .tc-read{min-height:92px}}
 body.tcb-open{overflow:hidden}
+
+/* ===== 75 · la caja de la gráfica crece con su contenido (sin altura fija en móvil/tablet) ===== */
+.chartbox:has(.tc),.chartbox{height:auto!important;min-height:0;max-height:none}
+.chartbox .tc-svg svg.chart,.tc-svg svg.chart{max-height:none!important;height:auto}
+.card:has(.tc){overflow:visible}
