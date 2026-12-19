@@ -165,7 +165,8 @@ print:'<path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2.5"/>
 const ico=(n,cls)=>'<svg class="i'+(cls?' '+cls:'')+'" viewBox="0 0 24 24" aria-hidden="true">'+IC[n]+'</svg>';
 
 /* ===== datos y guardado ===== */
-const LS='euko-dashboard-v1',LSB=LS+'-bak';
+const DEMO_ON=(()=>{try{return localStorage.getItem('euko-demo')==='1'}catch(e){return false}})();
+const LS=DEMO_ON?'euko-dashboard-demo':'euko-dashboard-v1',LSB=LS+'-bak';
 const S={clients:[],transactions:[],tasks:[],files:[],settings:{goal:8000000,hideDemo:false},fin:{}};
 const FKINDS=['Comprobante de pago','Pendiente por cobrar','Crédito','Otro'];
 const METHODS=['Efectivo','Transferencia','Tarjeta','Crédito'];
@@ -205,6 +206,7 @@ function load(){
   let r=null;
   try{
     try{r=readKey(LS)}catch(e){r=null;if(localStorage.getItem(LS)){const b=readKey(LSB);if(b){r=b;meta.recovered=true}}}
+    if(DEMO_ON&&!r){r=demoDataset();try{localStorage.setItem(LS,JSON.stringify(r))}catch(e){}}
   }catch(e){meta.noStorage=true}
   Object.assign(S,sanitize(r));
 }
@@ -217,7 +219,7 @@ function save(force){
     if(prev&&(force||now-bakAt>300000)){try{localStorage.setItem(LSB,prev);bakAt=now}catch(e){}}
     localStorage.setItem(LS,json);
     meta.saveErr=false;meta.savedAt=now;
-    if(!applyingRemote&&window.EUKOCloud&&cloudSession())EUKOCloud.changed();
+    if(!applyingRemote&&!DEMO_ON&&window.EUKOCloud&&cloudSession())EUKOCloud.changed();
   }catch(e){meta.saveErr=true;console.error(e)}
   saveUI(true);
   if(meta.saveErr)toast('No se pudo guardar en este navegador. Descarga un respaldo desde Ajustes.');
@@ -299,7 +301,7 @@ async function prepFile(f){
 let FC={};
 const calcFC=()=>{FC={};S.files.forEach(f=>{FC[f.owner]=(FC[f.owner]||0)+1})};
 const clipHtml=k=>FC[k]?'<span class="clip">'+ico('clip')+FC[k]+'</span>':'';
-async function gcFiles(){try{const keys=await fkeys();if(draft.length||ov.classList.contains('open'))return;const ids=new Set(S.files.map(f=>f.id));for(const k of keys){if(!ids.has(k))await fdel(k)}}catch(e){}}
+async function gcFiles(){if(DEMO_ON)return;try{const keys=await fkeys();if(draft.length||ov.classList.contains('open'))return;const ids=new Set(S.files.map(f=>f.id));for(const k of keys){if(!ids.has(k))await fdel(k)}}catch(e){}}
 const dropFilesOf=owner=>{S.files=S.files.filter(f=>f.owner!==owner)};
 
 /* datos de ejemplo (no se guardan) */
@@ -342,6 +344,57 @@ function buildDemo(){
   ];
   const d={clients,transactions:tx,tasks,files:[]};_demo={t,d};return d;
 }
+/* ===== MODO DEMO: datos inventados de negocio, personal y global (se guardan aparte, no tocan tus datos ni la nube) ===== */
+function demoDataset(){
+  const t=today();let seed=2026;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  const ri=(a,b)=>Math.floor(a+rnd()*(b-a+1)),pick=a=>a[ri(0,a.length-1)],r1k=v=>Math.round(v/1000)*1000;
+  const names=['Camila Restrepo','Andrés Villamil','Laura Gómez','Julián Ortega','Valentina Cruz','Sebastián Mejía','Daniela Pardo','Mateo Arango','Sofía Linares','Felipe Cano','Isabela Duarte','Santiago Rueda','Natalia Barrios','Daniel Zapata','Mariana Londoño','Esteban Quintero','Paula Cárdenas','Nicolás Herrera','Juliana Osorio','Camilo Betancur','Luisa Fernanda Mora','David Salazar','Carolina Ibáñez','Tomás Acevedo','Alejandra Peña','Mauricio Vélez','Gabriela Soto','Ricardo Naranjo'];
+  const plans=[['Básico',120000],['Pro',250000],['VIP',480000]],ents=['nequi','bancolombia','daviplata','nu','davivienda'];
+  const accN=['a-neg','a-bco','a-nq','a-dp'];
+  const clients=names.map((n,i)=>{const pl=plans[[1,0,2,1,0,1,2,0,1,1,0,2,1,0][i%14]],ago=ri(0,11),st=i%11===5?'Pendiente':i%13===12?'Inactivo':'Activo';
+    return {id:'m-c'+i,name:n,phone:'3'+(10+i%5)+' '+(200+i*13)+' '+(1000+i*37),email:n.toLowerCase().normalize('NFD').replace(/[^a-z ]/g,'').replace(/ /g,'.')+'@correo.com',plan:pl[0],fee:pl[1],payEntity:ents[i%5],status:st,joined:addDays(addMonths(t,-ago),-ri(0,9)),nextPay:st==='Inactivo'?'':addDays(t,ri(-6,26)),notes:'',acct:accN[i%4]}});
+  const tx=[];let n=0;
+  clients.forEach(c=>{for(let k=0;k<=12;k++){const d=addDays(addMonths(c.joined,k),ri(-1,2));if(d>t)break;if(c.status==='Inactivo'&&d>addMonths(t,-2))break;
+    const last=addMonths(c.joined,k+1)>t;tx.push({id:'m-t'+(n++),type:'ingreso',date:d,amount:c.fee,category:'Membresías',concept:'Membresía '+c.plan+' · '+c.name.split(' ')[0],clientId:c.id,method:pick(['Transferencia','Transferencia','Efectivo','Tarjeta']),entity:c.payEntity,status:(c.status==='Pendiente'&&last)?'Pendiente':'Completado',account:c.acct})}});
+  for(let d=0;d<365;d++){const dt=addDays(t,-d);
+    if(rnd()<.22)tx.push({id:'m-a'+(n++),type:'ingreso',date:dt,amount:r1k(ri(90000,420000)),category:'Asesorías',concept:pick(['Asesoría puntual','Revisión de estrategia','Análisis personalizado','Sesión de gestión de banca']),clientId:pick(clients).id,method:'Transferencia',entity:pick(ents),status:'Completado',account:pick(accN)});
+    if(rnd()<.34)tx.push({id:'m-e'+(n++),type:'egreso',date:dt,amount:r1k(ri(18000,210000)),category:pick(['Publicidad','Herramientas','Servicios','Publicidad']),concept:pick(['Pauta en redes','Datos deportivos (API)','Diseño de piezas','Hosting y dominio','Suscripción de análisis','Comisión de plataforma']),clientId:'',method:pick(['Tarjeta','Transferencia','Crédito']),entity:pick(['visa','mastercard','bancolombia','nu','addi']),installments:0,status:'Completado',account:'a-neg'})}
+  for(let m=0;m<12;m++){const mk=day=>ymd(new Date(new Date().getFullYear(),new Date().getMonth()-m,day));
+    [[3,'Contabilidad','Servicios',150000],[10,'Herramientas de análisis','Herramientas',280000],[24,'Impuestos','Impuestos',r1k(ri(90000,240000))]].forEach((e,j)=>{const d=mk(e[0]);if(d<=t)tx.push({id:'m-f'+m+'-'+j,type:'egreso',date:d,amount:e[3],category:e[2],concept:e[1],clientId:'',method:'Transferencia',entity:'bancolombia',installments:0,status:'Completado',account:'a-neg'})})}
+  const tasks=[['Enviar el análisis de la jornada a los clientes VIP',0,1],['Confirmar el pago de '+names[4],0,0],['Revisar el rendimiento semanal',0,1],['Publicar el resumen en el canal privado',0,0],['Llamar a '+names[9]+' por su renovación',0,0],['Responder la consulta de '+names[7],-1,0],['Preparar el reporte mensual para clientes',1,0],['Actualizar las tarifas de los planes',2,0],['Cobrar membresías pendientes',3,0]].map((a,i)=>({id:'m-k'+i,date:addDays(t,a[1]),text:a[0],done:!!a[2],clientId:'',createdAt:''}));
+  /* cuentas */
+  const own={titular:'EUKO Demo S.A.S.',doc:'NIT 901.234.567-8'};
+  const acc=[
+    Object.assign({id:'a-neg',name:'Caja negocio',scope:'negocio',ent:'bancolombia',code:'NEG',open:1800000,ic:'🏦',cob:1,tipo:'Ahorros',num:'123-456789-01',llave:'@euko.demo'},own),
+    Object.assign({id:'a-bco',name:'Bancolombia cobros',scope:'negocio',ent:'bancolombia',code:'BCC',open:650000,ic:'🟡',cob:1,tipo:'Corriente',num:'098-765432-10',llave:''},own),
+    Object.assign({id:'a-nq',name:'Nequi negocio',scope:'negocio',ent:'nequi',code:'NQN',open:240000,ic:'📱',cob:1,tipo:'Nequi',num:'3001234567',llave:'3001234567'},own),
+    Object.assign({id:'a-dp',name:'Daviplata negocio',scope:'negocio',ent:'daviplata',code:'DPN',open:120000,ic:'🔴',cob:1,tipo:'Daviplata',num:'3109876543',llave:''},own),
+    {id:'a-efe',name:'Efectivo',scope:'personal',ent:'',code:'EFE',open:350000,ic:'💵'},
+    {id:'a-nequi',name:'Nequi',scope:'personal',ent:'nequi',code:'NEQ',open:480000,ic:'📱'},
+    {id:'a-banco',name:'Bancolombia',scope:'personal',ent:'bancolombia',code:'BCO',open:2100000,ic:'🏦'},
+    {id:'a-ahorro',name:'Ahorros',scope:'personal',ent:'nu',code:'AHO',open:5000000,ic:'🐷'},
+    {id:'a-nu',name:'Nu Mastercard',scope:'personal',ent:'nu',code:'NUC',open:0,ic:'💳',kind:'credito',limit:3500000,cut:20,due:5,fee:0,feeDay:0,feeSince:'',pay:'a-banco'}];
+  const ptx=[];let pn=0;const P=(d,type,amount,cat,concept,a,status)=>{if(d>addDays(t,12))return;ptx.push({id:'m-p'+(pn++),type,date:d,amount,cat,concept,acc:a,status:status||'Completado'})};
+  for(let d=0;d<365;d++){const dt=addDays(t,-d),wd=parse(dt).getDay();
+    if(rnd()<.55)P(dt,'egreso',r1k(ri(9000,68000)),'c-com',pick(['Almuerzo','Domicilio','Mercado','Café y pan','Cena con amigos']),pick(['a-efe','a-nequi','a-nu']));
+    if(rnd()<.3)P(dt,'egreso',r1k(ri(4000,60000)),'c-tra',pick(['Gasolina','Taxi','Metro','Parqueadero']),pick(['a-efe','a-nequi']));
+    if((wd===5||wd===6)&&rnd()<.5)P(dt,'egreso',r1k(ri(25000,140000)),'c-oci',pick(['Cine','Salida','Videojuego','Concierto']),pick(['a-nu','a-nequi']));
+    if(rnd()<.05)P(dt,'egreso',r1k(ri(60000,240000)),'c-rop','Ropa y calzado','a-nu');
+    if(rnd()<.04)P(dt,'egreso',r1k(ri(40000,180000)),'c-sal','Cita médica y medicinas','a-banco');
+    if(rnd()<.03)P(dt,'ingreso',r1k(ri(80000,500000)),'c-ext',pick(['Venta de usado','Trabajo extra','Reembolso']),'a-nequi')}
+  for(let m=0;m<12;m++){const mk=day=>ymd(new Date(new Date().getFullYear(),new Date().getMonth()-m,day));
+    P(mk(2),'egreso',1250000,'c-hog','Arriendo','a-banco');P(mk(6),'egreso',r1k(ri(150000,260000)),'c-hog','Servicios públicos','a-banco');
+    P(mk(8),'egreso',38900,'c-sus','Netflix','a-nu');P(mk(9),'egreso',17900,'c-sus','Spotify','a-nu');P(mk(12),'egreso',89900,'c-edu','Curso en línea','a-nu');
+    if(m>0)P(mk(5),'egreso',r1k(ri(700000,1500000)),'c-deu','Pago tarjeta Nu','a-banco');
+    if(m%3===0)P(mk(15),'ingreso',r1k(ri(250000,600000)),'c-reg','Regalo de cumpleaños / prima','a-banco')}
+  P(addDays(t,5),'egreso',120000,'c-oci','Entradas al partido','a-nu','Pendiente');P(addDays(t,9),'egreso',89000,'c-sal','Examen médico','a-banco','Pendiente');
+  const xf=[];for(let m=0;m<12;m++){const d=ymd(new Date(new Date().getFullYear(),new Date().getMonth()-m,1));if(d<=t){xf.push({id:'m-x'+m,date:d,amount:r1k(ri(3000000,4200000)),from:'a-neg',to:'a-banco',note:'Sueldo del mes',kind:'sueldo'});
+    xf.push({id:'m-s'+m,date:addDays(d,2),amount:r1k(ri(300000,700000)),from:'a-banco',to:'a-ahorro',note:'Ahorro mensual',kind:''})}}
+  xf.push({id:'m-xn',date:addDays(t,-3),amount:200000,from:'a-banco',to:'a-nequi',note:'Recarga Nequi',kind:''});
+  const bud={'c-com':900000,'c-tra':300000,'c-oci':350000,'c-sus':150000,'c-rop':200000,'c-sal':150000};
+  return {clients,transactions:tx,tasks,files:[],settings:{goal:14000000,hideDemo:true,budgets:{Publicidad:1800000,Herramientas:900000}},fin:{acc,ptx,xf,bud}};
+}
+
 const demoOn=()=>!S.settings.hideDemo&&!S.clients.length&&!S.transactions.length&&!S.tasks.length;
 const D=()=>demoOn()?buildDemo():S;
 const cname=id=>{const c=D().clients.find(x=>x.id===id);return c?c.name:''};
@@ -438,7 +491,9 @@ function tcBuild(st){
   }
   const T=TFS.filter(t=>t[0]===st.tf)[0]||TFS[1],now=new Date();now.setHours(12,0,0,0);
   const bk=[];let step=T[3];
-  if(T[0]==='MES'){for(let i=11;i>=0;i--){const s=new Date(now.getFullYear(),now.getMonth()-i,1,12),e=new Date(s.getFullYear(),s.getMonth()+1,0,12);if(e>now)e.setTime(now.getTime());bk.push({s:ymdOf(s),e:ymdOf(e),inc:0,exp:0,n:0,o:0,c:0,h:0,l:0,mon:1})}}
+  if(T[0]==='MES'&&st.fecha){const p=st.ym.split('-'),y0=+p[0],m0=+p[1]-1,dim=new Date(y0,m0+1,0).getDate(),ts=ymdOf(now);
+    for(let d=1;d<=dim;d++){const x=ymdOf(new Date(y0,m0,d,12));bk.push({s:x,e:x,inc:0,exp:0,n:0,o:0,c:0,h:0,l:0,fut:x>ts})}}
+  else if(T[0]==='MES'){for(let i=11;i>=0;i--){const s=new Date(now.getFullYear(),now.getMonth()-i,1,12),e=new Date(s.getFullYear(),s.getMonth()+1,0,12);if(e>now)e.setTime(now.getTime());bk.push({s:ymdOf(s),e:ymdOf(e),inc:0,exp:0,n:0,o:0,c:0,h:0,l:0,mon:1})}}
   else{const days=T[2],first=new Date(now);first.setDate(first.getDate()-days+1);const nb=Math.ceil(days/step);
     for(let i=0;i<nb;i++){const s=new Date(first);s.setDate(s.getDate()+i*step);const e=new Date(s);e.setDate(e.getDate()+step-1);if(e>now)e.setTime(now.getTime());bk.push({s:ymdOf(s),e:ymdOf(e),inc:0,exp:0,n:0,o:0,c:0,h:0,l:0})}}
   const lim=bk[0].s;let cum=0,k=0;
@@ -448,77 +503,145 @@ function tcBuild(st){
     b.c=cum});
   return {bk,step,tf:T[0]};
 }
-function tcSvg(id){
-  const st=TC[id],D=tcBuild(st),bk=D.bk,n=bk.length,mob=matchMedia('(max-width:700px)').matches,vol=tcVol(),big=!!st.big;
-  const W=mob?430:(big?1100:760),H=mob?(big?330:250):(big?470:290),pl=6,pr=mob?50:58,pt=12,vb=vol?46:0,pb=22,ph=H-pt-vb-pb-(vol?8:6),gw=(W-pl-pr)/n,cw=Math.max(2.5,Math.min(big?30:18,gw*.62));
-  let hi=0,lo=0;bk.forEach(b=>{hi=Math.max(hi,b.h);lo=Math.min(lo,b.l)});
-  if(hi===lo)hi=1;const rg=hi-lo,top=hi+rg*.08,bot=lo-(lo<0?rg*.08:0),y=v=>pt+ph*(1-(v-bot)/(top-bot));
-  let vm=1;bk.forEach(b=>{vm=Math.max(vm,b.inc,b.exp)});
-  const vy=v=>H-pb-(vb*v/vm);
-  st.geo={W,pl,pr,gw,n};st.bk=bk;
-  let s='<svg class="chart trade tcs" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(st.label||'Gráfica de balance')+'">';
-  for(let i=0;i<=4;i++){const v=bot+(top-bot)/4*i,yy=y(v);s+='<line class="gridl" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+yy+'" y2="'+yy+'"/><text class="mv" x="'+(W-pr+6)+'" y="'+(yy+3)+'">'+kfmt(v)+'</text>'}
+function tcSvg(id){const st=TC[id];return '<svg class="chart trade tcs'+(st.big?' tcz':'')+'" viewBox="0 0 '+tcDims(st).W+' '+tcDims(st).H+'" role="img" aria-label="'+esc(st.label||'Gráfica de balance')+'">'+tcInner(id)+'</svg>'}
+function tcDims(st){const mob=matchMedia('(max-width:700px)').matches,big=!!st.big;return {W:mob?430:(big?1100:760),H:mob?(big?340:250):(big?470:290),mob,big}}
+function tcInner(id){
+  const st=TC[id],D=tcBuild(st),bk=D.bk,n=bk.length,{W,H,mob,big}=tcDims(st),vol=tcVol();
+  const pl=6,pr=mob?50:58,pt=12,vb=vol?46:0,pb=22,ph=H-pt-vb-pb-(vol?8:6),pw=W-pl-pr;
+  const v=st.v||{};let i0=v.i0!=null?v.i0:0,i1=v.i1!=null?v.i1:n;
+  const gw=pw/(i1-i0),cw=Math.max(2.5,Math.min(big?34:18,gw*.62));
+  let hi=0,lo=0,any=false;const a=Math.max(0,Math.floor(i0)-1),z=Math.min(n-1,Math.ceil(i1));
+  for(let i=a;i<=z;i++){const b=bk[i];if(b.fut)continue;if(!any){hi=b.h;lo=b.l;any=true}else{hi=Math.max(hi,b.h);lo=Math.min(lo,b.l)}}
+  if(!st.v||v.y0==null){hi=Math.max(hi,0);lo=Math.min(lo,0)}
+  if(hi===lo)hi=lo+1;const rg=hi-lo;let top=hi+rg*.08,bot=lo-rg*.08;if(bot>lo&&lo>=0&&!(st.v&&v.y0!=null))bot=Math.min(lo,0);
+  if(v.y0!=null){bot=v.y0;top=v.y1}
+  const y=q=>pt+ph*(1-(q-bot)/(top-bot)),xc=i=>pl+(i+.5-i0)*gw;
+  let vm=1;bk.forEach(b=>{vm=Math.max(vm,b.inc,b.exp)});const vy=q=>H-pb-(vb*q/vm);
+  st.geo={W,pl,pr,gw,n,i0,i1,pt,ph,pw,top,bot};st.bk=bk;st.cur={i0,i1,y0:bot,y1:top};
+  const cid='cp'+id;let s='<defs><clipPath id="'+cid+'"><rect x="'+pl+'" y="0" width="'+pw+'" height="'+(H-pb+2)+'"/></clipPath></defs>';
+  for(let t=0;t<=4;t++){const q=bot+(top-bot)/4*t,yy=y(q);s+='<line class="gridl" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+yy+'" y2="'+yy+'"/><text class="mv" x="'+(W-pr+6)+'" y="'+(yy+3)+'">'+kfmt(q)+'</text>'}
+  s+='<g clip-path="url(#'+cid+')">';
   if(bot<0&&top>0)s+='<line class="tc0" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(0)+'" y2="'+y(0)+'"/>';
-  const ev=st.wd?1:Math.max(1,Math.ceil(n/(mob?7:(big?16:11))));
-  bk.forEach((b,i)=>{
-    const cx=pl+gw*i+gw/2,up=b.c>=b.o,flat=b.n===0,cls=flat?'tcf':up?'tcu':'tcd',yo=y(b.o),yc=y(b.c),yt=Math.min(yo,yc),bh=Math.max(Math.abs(yo-yc),2);
+  const vis=i1-i0,ev=st.wd?1:Math.max(1,Math.ceil(vis/(mob?7:(big?16:11))));
+  for(let i=a;i<=z;i++){const b=bk[i];if(b.fut)continue;
+    const cx=xc(i),up=b.c>=b.o,flat=b.n===0,cls=flat?'tcf':up?'tcu':'tcd',yo=y(b.o),yc=y(b.c),yt=Math.min(yo,yc),bh=Math.max(Math.abs(yo-yc),2);
     s+='<g class="tcg '+cls+'" data-i="'+i+'">'
      +'<line class="tcw" x1="'+cx+'" x2="'+cx+'" y1="'+y(b.h)+'" y2="'+y(b.l)+'"/>'
-     +'<rect class="tcb" style="--i:'+i+'" x="'+(cx-cw/2)+'" y="'+yt+'" width="'+cw+'" height="'+bh+'" rx="'+(cw>6?2:1)+'"/>'
+     +'<rect class="tcb'+(st.v?' nz':'')+'" style="--i:'+i+'" x="'+(cx-cw/2)+'" y="'+yt+'" width="'+cw+'" height="'+bh+'" rx="'+(cw>6?2:1)+'"/>'
      +(vol&&b.inc?'<rect class="tvi" x="'+(cx-cw/2)+'" y="'+vy(b.inc)+'" width="'+(cw/2-.3)+'" height="'+(H-pb-vy(b.inc))+'" rx="1"/>':'')
      +(vol&&b.exp?'<rect class="tve" x="'+(cx+.3)+'" y="'+vy(b.exp)+'" width="'+(cw/2-.3)+'" height="'+(H-pb-vy(b.exp))+'" rx="1"/>':'')
-     +'</g>';
-    if(i%ev===0||i===n-1&&n%ev===1)s+='<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle">'+(st.wd?b.name.slice(0,3):b.mon?mTiny(b.s):dTiny(b.s))+'</text>';
-  });
-  const L=bk[n-1],ly=y(L.c);
+     +'</g>'}
+  s+='</g>';
+  for(let i=a;i<=z;i++){const b=bk[i],cx=xc(i);if(cx<pl+8||cx>W-pr-8)continue;if(i%ev!==0)continue;
+    const lbl=st.wd?b.name.slice(0,3):st.fecha&&D.tf==='MES'?String(+b.s.split('-')[2]):b.mon?mTiny(b.s):dTiny(b.s);
+    s+='<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle">'+lbl+'</text>'}
+  let li=n-1;while(li>0&&bk[li].fut)li--;const L=bk[li],ly=Math.max(pt,Math.min(pt+ph,y(L.c)));
   s+='<line class="tl" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+ly+'" y2="'+ly+'" stroke="var(--acc,#6c4dff)" stroke-dasharray="3 3" stroke-opacity=".7"/><rect x="'+(W-pr+1)+'" y="'+(ly-8)+'" width="'+(pr-1)+'" height="16" rx="5" fill="var(--acc,#6c4dff)"/><text x="'+(W-pr+1+(pr-1)/2)+'" y="'+(ly+3.5)+'" text-anchor="middle" class="tagt">'+kfmt(L.c)+'</text>'
-   +'<line class="tcx" x1="0" x2="0" y1="'+pt+'" y2="'+(H-pb)+'" style="opacity:0"/><rect class="tchit" x="'+pl+'" y="0" width="'+(W-pl-pr)+'" height="'+H+'" fill="transparent"/></svg>';
+   +'<line class="tcx" x1="0" x2="0" y1="'+pt+'" y2="'+(H-pb)+'" style="opacity:0"/>';
   return s;
 }
 function tcRead(id,i){
-  const st=TC[id],b=st.bk[i==null||i<0?st.bk.length-1:i];if(!b)return '';
-  const when=st.wd?b.name:b.mon?(MESES_C[+b.s.split('-')[1]-1]+' '+b.s.split('-')[0]):b.s===b.e?dShort(b.s):dTiny(b.s)+' – '+dTiny(b.e),net=b.inc-b.exp,col=b.n===0?'':net>=0?'pos':'neg';
+  const st=TC[id];let ix=i==null||i<0?st.bk.length-1:i;if(i==null||i<0)while(ix>0&&st.bk[ix].fut)ix--;const b=st.bk[ix];if(!b)return '';
+  const when=st.wd?b.name:b.fut?dShort(b.s):b.mon?(MESES_C[+b.s.split('-')[1]-1]+' '+b.s.split('-')[0]):b.s===b.e?dShort(b.s):dTiny(b.s)+' – '+dTiny(b.e),net=b.inc-b.exp,col=b.n===0?'':net>=0?'pos':'neg';
   return '<div class="tcr-h"><b>'+esc(when)+'</b><span class="tcr-n '+col+'">'+(b.n?(net>=0?'+':'−')+copRaw(Math.abs(net)):'Sin movimientos')+'</span></div>'
    +'<div class="tcr-g"><span><small>Ingresos</small><b class="pos">'+copRaw(b.inc)+'</b></span><span><small>Egresos</small><b class="neg">'+copRaw(b.exp)+'</b></span><span><small>Movs.</small><b>'+b.n+'</b></span><span><small>Acumulado</small><b>'+copRaw(b.c)+'</b></span></div>';
 }
 const IC_BIG='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+const IC_Z={in:'<path d="M12 5v14M5 12h14"/>',out:'<path d="M5 12h14"/>',reset:'<path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/>'};
+const zbtn=(id,dir,lab)=>'<button type="button" class="tc-zb" data-act="tcZoom" data-id="'+id+'" data-dir="'+dir+'" aria-label="'+lab+'"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+IC_Z[dir]+'</svg></button>';
 function tcLeg(){const v=tcVol();return '<div class="tc-leg"><span><i class="tcu"></i>Sube</span><span><i class="tcd"></i>Baja</span>'+(v?'<span><i class="tv i"></i>Ingresos</span><span><i class="tv e"></i>Egresos</span>':'')+'</div>'}
+function tcMonths(){const o=[],n=new Date();for(let i=0;i<30;i++){const d=new Date(n.getFullYear(),n.getMonth()-i,1),v=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');o.push([v,['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][d.getMonth()]+' '+d.getFullYear()])}return o}
+function tcSub(id){const st=TC[id];if(st.wd||st.tf!=='MES')return '';
+  let h='<div class="tc-sub"><button type="button" class="tc-sw'+(st.fecha?' on':'')+'" role="switch" aria-checked="'+!!st.fecha+'" data-act="tcFecha" data-id="'+id+'"><i></i><span>Elegir fecha</span></button>';
+  if(st.fecha){const ms=tcMonths(),ix=ms.findIndex(m=>m[0]===st.ym);
+    h+='<div class="tc-ym"><button type="button" class="tc-nv" data-act="tcYm" data-id="'+id+'" data-d="1" aria-label="Mes anterior"'+(ix>=ms.length-1?' disabled':'')+'>‹</button>'
+     +'<select class="sel" data-tcym="'+id+'" aria-label="Mes">'+ms.map(m=>'<option value="'+m[0]+'"'+(m[0]===st.ym?' selected':'')+'>'+m[1]+'</option>').join('')+'</select>'
+     +'<button type="button" class="tc-nv" data-act="tcYm" data-id="'+id+'" data-d="-1" aria-label="Mes siguiente"'+(ix<=0?' disabled':'')+'>›</button></div>'}
+  return h+'</div>'}
 function tcHtml(id){const st=TC[id];st.bk=tcBuild(st).bk;
   return '<div class="tc'+(st.big?' big':'')+'" data-tc="'+id+'"><div class="tc-bar">'+(st.wd?'<span class="tc-cap">Acumulado de lunes a domingo</span>':'<div class="tc-tf" role="tablist">'+TFS.map(t=>'<button type="button" role="tab" data-act="tcTf" data-id="'+id+'" data-tf="'+t[0]+'" class="'+(t[0]===st.tf?'on':'')+'">'+t[1]+'</button>').join('')+'</div>')
-   +(st.big?'':'<button type="button" class="tc-big" data-act="tcBig" data-id="'+id+'" aria-label="Ver gráfica ampliada">'+IC_BIG+'<span>Ver</span></button>')+'</div>'
-   +'<div class="tc-read" aria-live="polite">'+tcRead(id,-1)+'</div><div class="tc-svg">'+tcSvg(id)+'</div>'+tcLeg()+'</div>'}
+   +(st.big?'<div class="tc-zg">'+zbtn(id,'out','Alejar')+zbtn(id,'in','Acercar')+zbtn(id,'reset','Restablecer vista')+'</div>':'<button type="button" class="tc-big" data-act="tcBig" data-id="'+id+'" aria-label="Ver gráfica ampliada">'+IC_BIG+'<span>Ver</span></button>')+'</div>'
+   +'<div class="tc-subw">'+tcSub(id)+'</div>'
+   +'<div class="tc-read" aria-live="polite">'+tcRead(id,-1)+'</div><div class="tc-svg">'+tcSvg(id)+'</div>'+(st.big?'<p class="tc-hint"><b>Arrastra</b> para moverte · <b>pellizca</b> o usa la <b>rueda</b> para acercar · doble toque para restablecer</p>':'')+tcLeg()+'</div>'}
 function trade(scope,o){
-  o=o||{};const id='tc'+(++tcN);
-  TC[id]={scope,tf:o.tf||'30D',label:o.label,sel:-1,wd:!!o.wd,keys:o.keys||null,big:!!o.big};
+  o=o||{};const id='tc'+(++tcN);const n=new Date();
+  TC[id]={scope,tf:o.tf||'30D',label:o.label,sel:-1,wd:!!o.wd,keys:o.keys||null,big:!!o.big,fecha:false,ym:n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0'),v:null};
   return tcHtml(id);
 }
-const tcTfAct=el=>{const id=el.dataset.id,st=TC[id],root=el.closest('.tc');if(!st||!root)return;st.tf=el.dataset.tf;st.sel=-1;
-  root.querySelectorAll('.tc-tf button').forEach(b=>b.classList.toggle('on',b===el));
+function tcRedraw(id,full){const st=TC[id],root=document.querySelector('.tc[data-tc="'+id+'"]');if(!st||!root)return;
+  if(full){root.querySelector('.tc-subw').innerHTML=tcSub(id);root.querySelectorAll('.tc-tf button').forEach(b=>b.classList.toggle('on',b.dataset.tf===st.tf));
+    const sv=root.querySelector('.tc-svg');sv.innerHTML=tcSvg(id);root.querySelector('.tc-read').innerHTML=tcRead(id,-1)}
+  else{const sv=root.querySelector('svg.tcs');if(sv)sv.innerHTML=tcInner(id)}}
+const tcTfAct=el=>{const id=el.dataset.id,st=TC[id],root=el.closest('.tc');if(!st||!root)return;st.tf=el.dataset.tf;st.sel=-1;st.v=null;
   const sv=root.querySelector('.tc-svg');sv.classList.add('swap');
-  requestAnimationFrame(()=>{sv.innerHTML=tcSvg(id);root.querySelector('.tc-read').innerHTML=tcRead(id,-1);requestAnimationFrame(()=>sv.classList.remove('swap'))})};
+  requestAnimationFrame(()=>{tcRedraw(id,true);requestAnimationFrame(()=>sv.classList.remove('swap'))})};
+const tcFechaAct=el=>{const id=el.dataset.id,st=TC[id];if(!st)return;st.fecha=!st.fecha;st.v=null;const sv=el.closest('.tc').querySelector('.tc-svg');sv.classList.add('swap');requestAnimationFrame(()=>{tcRedraw(id,true);requestAnimationFrame(()=>sv.classList.remove('swap'))})};
+const tcYmAct=el=>{const id=el.dataset.id,st=TC[id];if(!st)return;const ms=tcMonths(),ix=ms.findIndex(m=>m[0]===st.ym),nx=ix+(+el.dataset.d);if(nx<0||nx>=ms.length)return;st.ym=ms[nx][0];st.v=null;tcRedraw(id,true)};
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.tcym){const st=TC[t.dataset.tcym];if(st){st.ym=t.value;st.v=null;tcRedraw(t.dataset.tcym,true)}}});
+function tcZoomBy(id,f,fx){const st=TC[id];if(!st||!st.cur)return;const c=st.cur,n=st.bk.length,v=st.v=st.v||{i0:c.i0,i1:c.i1};
+  let i0=c.i0,i1=c.i1;const fi=fx==null?(i0+i1)/2:fx;i0=fi-(fi-i0)*f;i1=fi+(i1-fi)*f;
+  const minW=Math.min(3,n),maxW=n*1.6;let w=i1-i0;if(w<minW){const m=(i0+i1)/2;i0=m-minW/2;i1=m+minW/2}else if(w>maxW){const m=(i0+i1)/2;i0=m-maxW/2;i1=m+maxW/2}
+  if(i0<-n*.35){i1+=-n*.35-i0;i0=-n*.35}if(i1>n*1.35){i0-=i1-n*1.35;i1=n*1.35}
+  v.i0=i0;v.i1=i1;if(v.y0!=null){const fy=v.y0+(v.y1-v.y0)/2,h=(v.y1-v.y0)*f;v.y0=fy-h/2;v.y1=fy+h/2}}
+const tcZoomAct=el=>{const id=el.dataset.id,st=TC[id];if(!st)return;if(el.dataset.dir==='reset'){st.v=null;tcRedraw(id,false);return}tcZoomBy(id,el.dataset.dir==='in'?.6:1.65);tcRedraw(id,false)};
 let tcBigOpener=null;
 function tcBigClose(){const o=document.getElementById('tcbig');if(!o)return;o.classList.remove('on');document.body.classList.remove('tcb-open');setTimeout(()=>{o.remove();if(tcBigOpener&&tcBigOpener.isConnected)try{tcBigOpener.focus({preventScroll:true})}catch(e){}},260)}
 const tcBigAct=el=>{const st=TC[el.dataset.id];if(!st)return;tcBigOpener=el;
-  const nid='tc'+(++tcN);TC[nid]={scope:st.scope,tf:st.tf,label:st.label,sel:-1,wd:st.wd,keys:st.keys,big:true};
+  const nid='tc'+(++tcN);TC[nid]={scope:st.scope,tf:st.tf,label:st.label,sel:-1,wd:st.wd,keys:st.keys,big:true,fecha:st.fecha,ym:st.ym,v:null};
   let o=document.getElementById('tcbig');if(o)o.remove();
   o=document.createElement('div');o.id='tcbig';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label',(st.label||'Gráfica')+' ampliada');
-  o.innerHTML='<div class="tcb-card glass"><div class="tcb-h"><h3>'+esc(st.label||'Gráfica de balance')+'</h3><button type="button" class="tcb-x" data-act="tcBigX" aria-label="Cerrar">✕</button></div>'+tcHtml(nid)+'<p class="tcb-n">Toca o desliza sobre las velas para ver el detalle de cada periodo.</p></div>';
+  o.innerHTML='<div class="tcb-card glass"><div class="tcb-h"><h3>'+esc(st.label||'Gráfica de balance')+'</h3><button type="button" class="tcb-x" data-act="tcBigX" aria-label="Cerrar">✕</button></div>'+tcHtml(nid)+'</div>';
   o.addEventListener('pointerdown',e=>{if(e.target===o)tcBigClose()});
   document.body.appendChild(o);document.body.classList.add('tcb-open');void o.offsetWidth;o.classList.add('on');
   const x=o.querySelector('.tcb-x');x&&x.focus({preventScroll:true})};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('tcbig')){e.stopPropagation();tcBigClose()}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('tcbig')&&!document.querySelector('.ddmenu,.dpm')){e.stopPropagation();tcBigClose()}},true);
 (function(){
   let raf=0,last=null;
-  function idxOf(sv,e){const id=sv.closest('.tc').dataset.tc,st=TC[id];if(!st||!st.geo)return null;const r=sv.getBoundingClientRect(),g=st.geo,x=(e.clientX-r.left)/r.width*g.W;let i=Math.floor((x-g.pl)/g.gw);return [id,Math.max(0,Math.min(g.n-1,i))]}
-  function show(sv,id,i){const st=TC[id],g=st.geo,root=sv.closest('.tc');
-    const cx=g.pl+g.gw*i+g.gw/2,x=sv.querySelector('.tcx');x.setAttribute('x1',cx);x.setAttribute('x2',cx);x.style.opacity=1;
+  const idxAt=(st,cxp,sv)=>{const r=sv.getBoundingClientRect(),g=st.geo,x=(cxp-r.left)/r.width*g.W,i=Math.floor(g.i0+(x-g.pl)/g.gw);return Math.max(0,Math.min(g.n-1,i))};
+  function show(sv,id,i){const st=TC[id],g=st.geo,root=sv.closest('.tc');if(!g)return;
+    const cx=g.pl+(i+.5-g.i0)*g.gw,x=sv.querySelector('.tcx');if(x){x.setAttribute('x1',cx);x.setAttribute('x2',cx);x.style.opacity=(cx<g.pl||cx>g.pl+g.pw)?0:1}
     sv.querySelectorAll('.tcg.act').forEach(q=>q.classList.remove('act'));const gg=sv.querySelector('.tcg[data-i="'+i+'"]');if(gg)gg.classList.add('act');
     root.querySelector('.tc-read').innerHTML=tcRead(id,i);root.classList.add('probe')}
-  function hide(sv){const root=sv.closest('.tc'),id=root.dataset.tc;sv.querySelector('.tcx').style.opacity=0;sv.querySelectorAll('.tcg.act').forEach(q=>q.classList.remove('act'));root.querySelector('.tc-read').innerHTML=tcRead(id,-1);root.classList.remove('probe');last=null}
-  function move(e){const sv=e.target.closest&&e.target.closest('svg.tcs');if(!sv)return;const r=idxOf(sv,e);if(!r)return;if(last===r[0]+r[1])return;last=r[0]+r[1];cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>show(sv,r[0],r[1]))}
-  document.addEventListener('pointermove',move,{passive:true});document.addEventListener('pointerdown',move,{passive:true});
-  document.addEventListener('pointerout',e=>{const sv=e.target.closest&&e.target.closest('svg.tcs');if(sv&&e.pointerType==='mouse'&&!sv.contains(e.relatedTarget))hide(sv)},true);
+  function hide(sv){const root=sv.closest('.tc'),id=root.dataset.tc;const x=sv.querySelector('.tcx');if(x)x.style.opacity=0;sv.querySelectorAll('.tcg.act').forEach(q=>q.classList.remove('act'));root.querySelector('.tc-read').innerHTML=tcRead(id,-1);root.classList.remove('probe');last=null}
+  function move(e){const sv=e.target.closest&&e.target.closest('svg.tcs');if(!sv)return;const id=sv.closest('.tc').dataset.tc,st=TC[id];if(!st||!st.geo)return;
+    if(st.big&&(e.pointerType!=='mouse'||e.buttons))return;
+    const i=idxAt(st,e.clientX,sv);if(last===id+i)return;last=id+i;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>show(sv,id,i))}
+  document.addEventListener('pointermove',move,{passive:true});
+  document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('svg.tcs.tcz'))return;move(e)},{passive:true});
+  document.addEventListener('pointerout',e=>{const sv=e.target.closest&&e.target.closest('svg.tcs');if(sv&&e.pointerType==='mouse'&&!sv.contains(e.relatedTarget)&&!sv.classList.contains('tcz'))hide(sv)},true);
   document.addEventListener('pointerdown',e=>{document.querySelectorAll('.tc.probe').forEach(r=>{if(!r.contains(e.target)){const sv=r.querySelector('svg.tcs');if(sv)hide(sv)}})},true);
+  /* ---- gestos de la gráfica ampliada: arrastrar, pellizcar, rueda, doble toque ---- */
+  const P=new Map();let G=null,rafZ=0;
+  const pt2=(sv,e)=>{const r=sv.getBoundingClientRect(),g=TC[sv.closest('.tc').dataset.tc].geo;return {x:(e.clientX-r.left)/r.width*g.W,y:(e.clientY-r.top)/r.height*(r.height/r.width*g.W),k:r.width/g.W}};
+  const redraw=id=>{if(rafZ)return;rafZ=requestAnimationFrame(()=>{rafZ=0;tcRedraw(id,false)})};
+  function startG(sv,id){const st=TC[id],c=st.cur;G={sv,id,i0:c.i0,i1:c.i1,y0:c.y0,y1:c.y1,mv:0};const pts=[...P.values()];
+    if(pts.length>=2){const a=pts[0],b=pts[1];G.d=Math.hypot(a.x-b.x,a.y-b.y)||1;G.cx=(a.x+b.x)/2;G.cy=(a.y+b.y)/2;G.pinch=1}else{G.cx=pts[0].x;G.cy=pts[0].y;G.pinch=0}}
+  document.addEventListener('pointerdown',e=>{const sv=e.target.closest&&e.target.closest('svg.tcs.tcz');if(!sv)return;const id=sv.closest('.tc').dataset.tc,st=TC[id];if(!st||!st.geo)return;
+    try{sv.setPointerCapture(e.pointerId)}catch(_){}P.set(e.pointerId,{x:e.clientX,y:e.clientY});G=null;startG(sv,id);G.t=Date.now();G.sx=e.clientX;G.sy=e.clientY;
+    if(P.size>=2)G.mv=99;
+    /* doble toque / doble clic: restablecer */
+    const now=Date.now();if(st._tap&&now-st._tap<320&&P.size===1){st.v=null;tcRedraw(id,false);st._tap=0}else st._tap=now},{passive:true});
+  document.addEventListener('pointermove',e=>{if(!G||!P.has(e.pointerId))return;const sv=G.sv,id=G.id,st=TC[id];if(!st||!st.geo||!sv.isConnected)return;
+    P.set(e.pointerId,{x:e.clientX,y:e.clientY});const r=sv.getBoundingClientRect(),g=st.geo,sc=r.width/g.W,pts=[...P.values()];
+    const v=st.v=st.v||{i0:G.i0,i1:G.i1};
+    if(pts.length>=2){const a=pts[0],b=pts[1],d=Math.hypot(a.x-b.x,a.y-b.y)||1,f=G.d/d,mx=((a.x+b.x)/2-r.left)/sc,fi=G.i0+(mx-g.pl)/(g.pw/(G.i1-G.i0));
+      st.cur={i0:G.i0,i1:G.i1,y0:G.y0,y1:G.y1};G.mv=99;
+      let i0=fi-(fi-G.i0)*f,i1=fi+(G.i1-fi)*f;const n=st.bk.length,minW=Math.min(3,n),maxW=n*1.6;let w=i1-i0;if(w<minW){const m=(i0+i1)/2;i0=m-minW/2;i1=m+minW/2}else if(w>maxW){const m=(i0+i1)/2;i0=m-maxW/2;i1=m+maxW/2}
+      const dx=((a.x+b.x)/2-G.cx)/sc/(g.pw/(i1-i0));i0-=dx;i1-=dx;v.i0=i0;v.i1=i1;
+      if(v.y0!=null||G.yc){const fy=G.y0+(G.y1-G.y0)/2,h=(G.y1-G.y0)*f;v.y0=fy-h/2;v.y1=fy+h/2}redraw(id);return}
+    const dxp=(e.clientX-G.sx),dyp=(e.clientY-G.sy);if(Math.hypot(dxp,dyp)>6)G.mv=Math.max(G.mv,1);if(G.mv===0)return;
+    const gw=g.pw/(G.i1-G.i0),di=-dxp/sc/gw;let i0=G.i0+di,i1=G.i1+di;const n=st.bk.length;
+    if(i0<-n*.35){i1+=-n*.35-i0;i0=-n*.35}if(i1>n*1.35){i0-=i1-n*1.35;i1=n*1.35}v.i0=i0;v.i1=i1;
+    if(Math.abs(dyp)>10||v.y0!=null){const dv=dyp/sc/g.ph*(G.y1-G.y0);v.y0=G.y0+dv;v.y1=G.y1+dv;G.yc=1}
+    redraw(id)},{passive:true});
+  const endP=e=>{if(!P.has(e.pointerId))return;const was=G,sv=was&&was.sv;P.delete(e.pointerId);
+    if(was&&was.mv===0&&P.size===0&&sv&&sv.isConnected){const id=was.id,st=TC[id];if(st&&st.geo){const i=idxAt(st,e.clientX,sv);last=null;show(sv,id,i)}}
+    if(P.size>=1&&sv&&sv.isConnected){const id=was.id;startG(sv,id);G.mv=99;G.sx=[...P.values()][0].x;G.sy=[...P.values()][0].y}else G=null};
+  document.addEventListener('pointerup',endP,{passive:true});document.addEventListener('pointercancel',endP,{passive:true});
+  document.addEventListener('wheel',e=>{const sv=e.target.closest&&e.target.closest('svg.tcs.tcz');if(!sv)return;const id=sv.closest('.tc').dataset.tc,st=TC[id];if(!st||!st.geo)return;e.preventDefault();
+    const r=sv.getBoundingClientRect(),g=st.geo,sc=r.width/g.W,mx=(e.clientX-r.left)/sc,fi=g.i0+(mx-g.pl)/g.gw;
+    if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){const v=st.v=st.v||{i0:st.cur.i0,i1:st.cur.i1};const di=(e.deltaX||e.deltaY)/sc/g.gw*.6;v.i0=g.i0+di;v.i1=g.i1+di;redraw(id);return}
+    tcZoomBy(id,Math.exp(e.deltaY*.0016),fi);redraw(id)},{passive:false});
 })();
 function barChart(ms,scope){if(typeof scope!=='undefined'||true)return trade(scope||'negocio',{label:'Ingresos y egresos'});return candles(ms,m=>drillA('movimientos',{txMonth:m.key,txType:'todos'})+tipA(mlong(m.key)+'\nIngresos '+copRaw(m.inc)+'\nEgresos '+copRaw(m.exp)+'\nBalance '+copRaw(m.inc-m.exp),'Toca otra vez para ver los movimientos'))}
 function smooth(p){let d='M'+p[0][0]+' '+p[0][1];for(let i=0;i<p.length-1;i++){const a=p[i-1]||p[i],b=p[i],c=p[i+1],e=p[i+2]||c;d+=' C'+(b[0]+(c[0]-a[0])/6)+' '+(b[1]+(c[1]-a[1])/6)+','+(c[0]-(e[0]-b[0])/6)+' '+(c[1]-(e[1]-b[1])/6)+','+c[0]+' '+c[1]}return d}
@@ -1278,6 +1401,9 @@ function settingsForm(){
   +'<div class="setrow"><button class="btn pri" data-act="exportJson">'+ico('download')+'Descargar respaldo (.json)</button><label class="btn ghost" style="cursor:pointer">'+ico('upload')+'Restaurar desde archivo<input type="file" id="impfile" accept=".json,application/json" class="vh"></label></div>'
   +'<div class="setrow" style="margin-top:8px"><button class="btn ghost" data-act="export" data-k="all">'+ico('download')+'Exportar todo a CSV</button>'+(hasBak?'<button class="btn ghost" data-act="restoreBak">Recuperar copia automática</button>':'')+'</div><div id="impres"></div></div>'
   +(wasDemo?'<div class="setsec"><h3>Datos de ejemplo</h3><p>Los ocultaste. Puedes volver a mostrarlos mientras no tengas datos propios.</p><div class="setrow"><button class="btn ghost" data-act="showDemo">Mostrar ejemplos</button></div></div>':'')
+  +'<div class="setsec demosec"><h3>Modo demo'+(DEMO_ON?' <span class="pill">Activo</span>':'')+'</h3>'+(DEMO_ON
+    ?'<p>Estás viendo datos inventados de Negocio, Personal y Global. Lo que cambies aquí no afecta tus datos reales y no se sincroniza con la nube.</p><div class="setrow"><button class="btn pri" data-act="demoExit">Salir del modo demo</button><button class="btn ghost" data-act="demoReset">Regenerar datos demo</button></div>'
+    :'<p>Carga un montón de datos inventados (clientes, ingresos, gastos, cuentas, tarjetas y metas) en Negocio, Personal y Global para mostrar el panel a otras personas. Tus datos reales no se tocan ni se sincronizan con la nube mientras esté activo.</p><div class="setrow"><button class="btn ghost" data-act="demoStart">Activar modo demo</button></div>')+'</div>'
   +'<div class="setsec"><h3>Zona de cuidado</h3><p>Borra todos los clientes, movimientos y tareas de este navegador. Puedes deshacerlo justo después.</p><div class="setrow"><button class="btn ghost danger" data-act="wipe">'+ico('trash')+'Borrar todos los datos</button></div></div>';
 }
 function importSummary(p){
@@ -1353,6 +1479,9 @@ const ACT={
   editTx:el=>{const x=D().transactions.find(t=>t.id===el.dataset.id);if(x){if(guardDemo())return;openOverlay(txForm(x))}},
   txType:el=>{const f=el.closest('form');f.elements.type.value=el.dataset.v;f.querySelectorAll('.seg2 button').forEach(b=>{b.className=b.dataset.v===el.dataset.v?'on '+(b.dataset.v==='ingreso'?'in':'out'):''});ovDirty=true},
   editGoal:()=>{if(guardDemo())return;closeOverlay(true);openOverlay(goalForm())},
+  demoStart:()=>{try{localStorage.setItem('euko-demo','1')}catch(e){toast('No se pudo activar el modo demo');return}toast('Activando modo demo…');setTimeout(()=>location.reload(),350)},
+  demoExit:()=>{try{localStorage.removeItem('euko-demo')}catch(e){}toast('Volviendo a tus datos…');setTimeout(()=>location.reload(),350)},
+  demoReset:()=>{try{localStorage.removeItem(LS);localStorage.removeItem(LSB)}catch(e){}toast('Regenerando datos demo…');setTimeout(()=>location.reload(),350)},
   hideDemo:()=>{snap();S.settings.hideDemo=true;commit('Ejemplos ocultos',true)},
   showDemo:()=>{S.settings.hideDemo=false;save();closeOverlay(true);render(false);toast('Ejemplos visibles')},
   toggleTask:el=>{if(guardDemo())return;const t=S.tasks.find(x=>x.id===el.dataset.id);if(t){snap();t.done=!t.done;commit('')}},
@@ -1471,7 +1600,7 @@ document.addEventListener('submit',async e=>{
   if(k==='profile'){
     PF={name:str(v.name).slice(0,40),code:str(v.code).slice(0,24),photo:okPhoto(v.photo)};
     try{localStorage.setItem(PFK,JSON.stringify(PF))}catch(e){toast('No se pudo guardar el perfil en este navegador');return}
-    if(window.EUKOCloud&&cloudSession())EUKOCloud.changed();
+    if(!DEMO_ON&&window.EUKOCloud&&cloudSession())EUKOCloud.changed();
     applyProfile();ovDirty=false;closeOverlay(true);toast('Perfil actualizado');haptic('success');return;
   }
   if(k==='budgets'){
@@ -1915,6 +2044,82 @@ function ddScan(root){(root.matches&&root.matches('select')?[root]:[].slice.call
   const start=()=>{ddScan(document.body);mo.observe(document.body,{childList:true,subtree:true})};
   if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
 })();
+/* ===== selector de fecha elegante (reemplaza el calendario nativo; hoja inferior en móvil) ===== */
+const DPS={m:null,inp:null,btn:null,mode:'d',y:0,mo:0,bd:null};
+const MES_L=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const DP_CAL='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg>';
+function dpFmt(v){if(!/^\d{4}-\d{2}-\d{2}$/.test(v||''))return '';const p=v.split('-'),d=new Date(+p[0],+p[1]-1,+p[2]);return DIAS_C[d.getDay()]+' '+d.getDate()+' '+MESES_C[d.getMonth()]+' '+p[0]}
+function dpEnhance(inp){
+  if(inp.dataset.dp)return;inp.dataset.dp='1';
+  const w=document.createElement('span');w.className='dp';
+  const b=document.createElement('button');b.type='button';b.className='dpb';b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-expanded','false');
+  const lab=(inp.closest('label')&&inp.closest('label').textContent.trim().slice(0,30))||inp.getAttribute('aria-label')||'Fecha';b.setAttribute('aria-label',lab);
+  b.innerHTML='<span class="dpl"></span><i class="dpi">'+DP_CAL+'</i>';
+  inp.parentNode.insertBefore(w,inp);w.appendChild(b);w.appendChild(inp);inp.tabIndex=-1;inp.setAttribute('aria-hidden','true');
+  const upd=()=>{const l=b.firstChild,t=dpFmt(inp.value);l.textContent=t||'Elegir fecha';w.classList.toggle('dpempty',!t);b.disabled=inp.disabled};
+  inp._dp=upd;upd();
+  new MutationObserver(upd).observe(inp,{attributes:true,attributeFilter:['value','disabled']});
+  inp.addEventListener('change',upd);inp.addEventListener('input',upd);
+  b.addEventListener('click',e=>{e.preventDefault();DPS.m&&DPS.inp===inp?dpClose(true):dpOpen(inp,b)});
+}
+(function(){
+  const d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+  if(d&&d.set)Object.defineProperty(HTMLInputElement.prototype,'value',{get:d.get,set(v){d.set.call(this,v);if(this._dp)this._dp()},configurable:true});
+  const scan=r=>{(r.matches&&r.matches('input[type=date]')?[r]:[].slice.call(r.querySelectorAll?r.querySelectorAll('input[type=date]'):[])).forEach(dpEnhance)};
+  let q=0;const pend=new Set();
+  const mo=new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)pend.add(n)}));if(!q)q=requestAnimationFrame(()=>{q=0;pend.forEach(n=>{if(n.isConnected)scan(n)});pend.clear()})});
+  const go=()=>{scan(document.body);mo.observe(document.body,{childList:true,subtree:true})};
+  if(document.body)go();else document.addEventListener('DOMContentLoaded',go);
+  document.addEventListener('click',e=>{const lb=e.target.closest&&e.target.closest('label');if(lb&&!e.target.closest('input,textarea,button,a,select,.dpm')){const bb=lb.querySelector('.dpb');if(bb){e.preventDefault();bb.click()}}},true);
+})();
+function dpGrid(){
+  const inp=DPS.inp,y=DPS.y,mo=DPS.mo,sel=inp.value,t=today(),mn=inp.min||'',mx=inp.max||'';
+  const head='<div class="dp-h"><button type="button" class="dp-nv" data-dp="prev" aria-label="Anterior">‹</button><button type="button" class="dp-ti" data-dp="mode">'+(DPS.mode==='d'?MES_L[mo]+' '+y:y)+'<i>'+'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></i></button><button type="button" class="dp-nv" data-dp="next" aria-label="Siguiente">›</button></div>';
+  let body='';
+  if(DPS.mode==='m'){body='<div class="dp-ms">'+MESES_C.map((m,i)=>'<button type="button" class="dp-m'+(i===mo?' on':'')+'" data-dp="pm" data-i="'+i+'">'+m+'</button>').join('')+'</div>'}
+  else{const first=new Date(y,mo,1),off=(first.getDay()+6)%7,dim=new Date(y,mo+1,0).getDate();
+    body='<div class="dp-w">'+['L','M','M','J','V','S','D'].map(x=>'<span>'+x+'</span>').join('')+'</div><div class="dp-g">';
+    for(let i=0;i<off;i++)body+='<span></span>';
+    for(let n=1;n<=dim;n++){const v=y+'-'+String(mo+1).padStart(2,'0')+'-'+String(n).padStart(2,'0'),dis=(mn&&v<mn)||(mx&&v>mx);
+      body+='<button type="button" class="dp-d'+(v===sel?' on':'')+(v===t?' now':'')+'" data-dp="pd" data-v="'+v+'"'+(dis?' disabled':'')+'>'+n+'</button>'}
+    body+='</div>'}
+  const foot='<div class="dp-f"><button type="button" class="dp-fb" data-dp="today">Hoy</button>'+(inp.required?'':'<button type="button" class="dp-fb" data-dp="clear">Limpiar</button>')+'</div>';
+  return head+body+(DPS.mode==='d'?foot:'');
+}
+function dpOpen(inp,btn){
+  dpClose(false,true);if(inp.disabled)return;
+  const v=/^\d{4}-\d{2}-\d{2}$/.test(inp.value)?inp.value:today(),p=v.split('-');DPS.y=+p[0];DPS.mo=+p[1]-1;DPS.mode='d';DPS.inp=inp;DPS.btn=btn;
+  const mob=matchMedia('(max-width:700px)').matches,m=document.createElement('div');m.className='dpm'+(mob?' sheet':'');m.setAttribute('role','dialog');m.setAttribute('aria-label','Elegir fecha');m.tabIndex=-1;
+  m.innerHTML=(mob?'<div class="dd-grab"></div>':'')+'<div class="dp-in">'+dpGrid()+'</div>';
+  if(mob){const bd=document.createElement('div');bd.className='dpbd';document.body.appendChild(bd);DPS.bd=bd;bd.addEventListener('pointerdown',()=>dpClose(true));void bd.offsetWidth;bd.classList.add('on')}
+  document.body.appendChild(m);DPS.m=m;DPS.inp=inp;DPS.btn=btn;
+  btn.setAttribute('aria-expanded','true');btn.parentNode.classList.add('open');
+  if(!mob){const r=btn.getBoundingClientRect(),vw=innerWidth,vh=innerHeight,w=Math.min(Math.max(r.width,300),vw-16),h=m.offsetHeight;
+    m.style.width=w+'px';m.style.left=Math.max(8,Math.min(r.left,vw-w-8))+'px';
+    const below=vh-r.bottom-10,above=r.top-10,up=below<h&&above>below;
+    if(up){m.style.bottom=(vh-r.top+8)+'px';m.dataset.up='1'}else m.style.top=(r.bottom+8)+'px'}
+  void m.offsetWidth;m.classList.add('open');haptic('tap');
+  m.addEventListener('click',dpClick);
+}
+function dpRender(){const m=DPS.m;if(!m)return;const c=m.querySelector('.dp-in');c.innerHTML=dpGrid();c.classList.remove('flip');void c.offsetWidth;c.classList.add('flip')}
+function dpSet(v){const inp=DPS.inp;if(!inp)return;const ch=inp.value!==v;inp.value=v;if(inp._dp)inp._dp();if(ch){inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}))}haptic('nav');dpClose(true)}
+function dpClick(e){const t=e.target.closest('[data-dp]');if(!t||t.disabled)return;const k=t.dataset.dp;
+  if(k==='prev'||k==='next'){const s=k==='next'?1:-1;if(DPS.mode==='m')DPS.y+=s;else{DPS.mo+=s;if(DPS.mo<0){DPS.mo=11;DPS.y--}if(DPS.mo>11){DPS.mo=0;DPS.y++}}dpRender()}
+  else if(k==='mode'){DPS.mode=DPS.mode==='d'?'m':'d';dpRender()}
+  else if(k==='pm'){DPS.mo=+t.dataset.i;DPS.mode='d';dpRender()}
+  else if(k==='pd')dpSet(t.dataset.v);
+  else if(k==='today'){const v=today(),i=DPS.inp;if((i.min&&v<i.min)||(i.max&&v>i.max))return;dpSet(v)}
+  else if(k==='clear')dpSet('')}
+function dpClose(focus,instant){const m=DPS.m;if(!m)return;const b=DPS.btn,bd=DPS.bd;DPS.m=null;DPS.inp=null;DPS.btn=null;DPS.bd=null;
+  if(b){b.setAttribute('aria-expanded','false');b.parentNode&&b.parentNode.classList.remove('open');if(focus&&b.isConnected)try{b.focus({preventScroll:true})}catch(e){}}
+  if(bd){bd.classList.remove('on');setTimeout(()=>bd.remove(),260)}
+  if(instant){m.remove();return}
+  m.classList.remove('open');m.classList.add('out');setTimeout(()=>m.remove(),260)}
+document.addEventListener('pointerdown',e=>{if(DPS.m&&!e.target.closest('.dpm,.dpb'))dpClose(false)},true);
+document.addEventListener('keydown',e=>{if(DPS.m&&e.key==='Escape'){e.preventDefault();e.stopPropagation();dpClose(true)}},true);
+addEventListener('resize',()=>dpClose(false,true));
+document.addEventListener('scroll',e=>{if(DPS.m&&!(e.target.closest&&e.target.closest('.dpm'))&&!DPS.m.classList.contains('sheet'))dpClose(false)},true);
+
 function ddItems(sel){
   const out=[];let i=0;
   [].slice.call(sel.children).forEach(c=>{
@@ -2145,10 +2350,11 @@ const mq=matchMedia('(prefers-color-scheme: light)');mq.addEventListener&&mq.add
 try{HIDE=localStorage.getItem('euko-hide')==='1'}catch(e){}
 try{localStorage.setItem('euko-probe','1');localStorage.removeItem('euko-probe')}catch(e){meta.noStorage=true}
 if(window.EUKOX_MODS){async function fileBlob(id){let b=null;try{b=await fget(id)}catch(e){}if(!b&&window.EUKOCloud&&cloudSession()){try{if(await EUKOCloud.fetchFile(id))b=await fget(id)}catch(e){}}return b}
-ACT.tcTf=tcTfAct;ACT.tcBig=tcBigAct;ACT.tcBigX=tcBigClose;ACT.toggleVol=()=>{try{localStorage.setItem('euko-tcvol',tcVol()?'0':'1')}catch(e){}toast(tcVol()?'Volumen activado':'Volumen oculto');render(false)};
+ACT.tcTf=tcTfAct;ACT.tcFecha=tcFechaAct;ACT.tcYm=tcYmAct;ACT.tcZoom=tcZoomAct;ACT.tcBig=tcBigAct;ACT.tcBigX=tcBigClose;ACT.toggleVol=()=>{try{localStorage.setItem('euko-tcvol',tcVol()?'0':'1')}catch(e){}toast(tcVol()?'Volumen activado':'Volumen oculto');render(false)};
 const I={trade,candles,fsec,fhero,delta,filesBox,setOwner:o=>{fOwner=o||'';draft=[]},flushDraft,dropFilesOf,clipHtml,fileBlob,viewFile,S,V,ACT,PANELS,VIEWS,ui,IC,ico,cop,copRaw,esc,uid,today,fdate,parse,addDays,addMonths,diffDays,pad,monthKey,mlong,mlabel,MESL,MES,DIASL,head,count,statusPill,donut,barChart,openOverlay,closeOverlay,toast,haptic,save,render,commit,snap,numOnly,group,kfmt,entPicker,logoHtml,ENT,entName,entById,dueInfo,pending,D,demoOn,navUI,buildNav,openPanel,refreshPanel,cname,drillA,xbtn,pnSec,pnK,pnEmpty,COLORS,hashColor,initials,resolveEnt,guardDemo,applyHide,closeQuick,get:{ov:()=>ov,curPanel:()=>curPanel,setDirty:()=>{ovDirty=true},navigate:v=>navigate(v)}};
   Object.defineProperty(I,'evScope',{set:f=>{evScopeFn=f},get:()=>evScopeFn});
   window.EUKOX_MODS.forEach(f=>{try{f(I)}catch(e){console.error('mod',e)}})}
+if(DEMO_ON){document.documentElement.classList.add('is-demo');const dp=document.createElement('div');dp.className='demo-pill';dp.innerHTML='<i></i><b><span class="dl">MODO </span>DEMO</b><button type="button" data-act="demoExit">Salir</button>';document.body.appendChild(dp)}
 load();
 buildNav();applyHide();
 {const h=location.hash.slice(1);if(V[h]){ui.view=h;if(window.EUKOX&&EUKOX.viewMode)EUKOX.viewMode(h)}else if(window.EUKOX&&EUKOX.homeView)ui.view=EUKOX.homeView()}
@@ -2199,7 +2405,7 @@ document.addEventListener('click',e=>{
   const stop=()=>{c=null};document.addEventListener('pointerup',stop,{passive:true});document.addEventListener('pointercancel',stop,{passive:true});
 }
 gcFiles();
-if(cloudSession()){if(window.EUKOCloud)EUKOCloud.start(cloudApi);else cloudApi.status('off','nocloud')}
+if(cloudSession()&&!DEMO_ON){if(window.EUKOCloud)EUKOCloud.start(cloudApi);else cloudApi.status('off','nocloud')}
 if(meta.recovered)setTimeout(()=>toast('Se recuperó la copia automática de tus datos'),600);
 if(meta.noStorage)setTimeout(()=>toast('Este navegador no permite guardar datos. Descarga respaldos desde Ajustes.'),900);
 })();
