@@ -1346,7 +1346,7 @@
       var it = inboxItems('personal').open.filter(function (x) { return x.dir !== 'alerta' && x.date <= addD(today(), 10); }).slice(0, 4);
       return head(greet() + ', EUKO', 'Tus finanzas de ' + I.mlong(ck) + ', separadas del negocio. Toca cualquier dato para ver su detalle.', '<button class="btn ghost" data-act="addPTx" data-type="egreso">' + ico('out') + 'Gasto</button><button class="btn pri" data-act="addPTx" data-type="ingreso">' + ico('plus') + 'Ingreso</button>')
         + '<div class="grid">'
-        + trioHtml('personal')
+        + safeHero('personal')
         + '<article class="card sg s4 rev" style="--d:1"><div class="lbl up">Ahorro del mes</div><div class="big">' + I.count(sv) + '</div><div class="flex">' + I.delta(sv, psv) + '<span class="sub">vs. mes anterior</span></div>'
         + '<div class="minis">' + (cats.length ? cats.slice(0, 3).map(function (c) { return '<button class="mini tap" data-act="fxDrill" data-v="p-mov" data-m="' + ck + '"><b class="num mv">' + I.kfmt(c.v) + '</b><span>' + esc(c.k) + '</span></button>'; }).join('') : '<div class="mini" style="grid-column:1/-1"><span>Sin gastos este mes todavía</span></div>') + '</div>'
         + '<div class="btnrow"><button class="btn dark" data-act="addPTx" data-type="egreso">' + ico('out') + 'Nuevo gasto</button><button class="btn ghost" data-act="nav" data-v="p-reporte">' + ico('chart') + 'Reportes</button></div></article>'
@@ -1359,6 +1359,7 @@
         + '<article class="card sg s4 rev" style="--d:3"><div class="flex sb wrap"><h2 class="ct">Ingresos vs gastos</h2>' + legendIE() + '</div><p class="sub" style="margin:2px 0 8px">Velas de balance · toca o desliza para ver cada día</p><div class="chartbox">' + bars(ms, 'personal') + '</div></article>'
         + (cardList('personal').length ? '<div class="s4 stack">' + miniCards('personal') + '</div>' : '')
         + '<article class="card sg ' + (cardList('personal').length ? 's8' : 's12') + ' rev" style="--d:6"><div class="flex sb" style="margin-bottom:8px"><h2 class="ct">Actividad reciente</h2><button class="btn sm ghost" data-act="nav" data-v="p-mov">Ver todo</button></div><div class="ul">' + actRows('personal') + '</div></article>'
+        + budgetList() + fixedPanel('personal')
         + '</div>';
     };
 
@@ -1373,7 +1374,7 @@
       var net = util + p.extra - p.exp;
       return head(greet() + ', EUKO', 'Negocio y finanzas personales juntos en ' + I.mlong(ck) + '. Toca cualquier dato para ver su detalle.', '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button><button class="btn pri" data-act="addTx" data-type="ingreso">' + ico('plus') + 'Ingreso</button>')
         + '<div class="grid">'
-        + trioHtml('all')
+        + safeHero('all')
         + '<article class="card sg s4 rev" style="--d:1"><div class="lbl up">Utilidad del negocio del mes</div><div class="big">' + I.count(util) + '</div><div class="flex">' + I.delta(util, putil) + '<span class="sub">vs. mes anterior</span></div>'
         + '<div class="minis"><div class="mini"><b class="num mv">' + I.kfmt(scopeBal('negocio')) + '</b><span>Negocio</span></div><div class="mini"><b class="num mv">' + I.kfmt(scopeBal('personal')) + '</b><span>Personal</span></div><div class="mini"><b class="num mv">' + I.kfmt(dr) + '</b><span>Sueldo</span></div></div>'
         + '<div class="btnrow"><button class="btn dark" data-act="addClient">' + ico('users') + 'Nuevo cliente</button><button class="btn ghost" data-act="nav" data-v="g-reporte">' + ico('chart') + 'Reportes</button></div></article>'
@@ -1388,6 +1389,7 @@
         + '<article class="card sg rev" style="--d:4"><div class="lbl up" style="margin-bottom:6px">Cómo se movió el mes</div><div class="fx-flow">' + flow.map(function (f) { return '<div class="fx-fl"><span>' + f[0] + '</span><b class="num ' + f[2] + '">' + cop(f[1]) + '</b></div>'; }).join('') + '<div class="fx-fl tot"><span>Resultado del mes</span><b class="num ' + (net < 0 ? 'out' : 'in') + '">' + cop(net) + '</b></div></div></article>'
         + miniCards('all')
 
+        + budgetList() + fixedPanel('all')
         + '</div>';
     };
 
