@@ -519,9 +519,10 @@ function tcInner(id){
   let vm=1;bk.forEach(b=>{vm=Math.max(vm,b.inc,b.exp)});const vy=q=>H-pb-(vb*q/vm);
   st.geo={W,pl,pr,gw,n,i0,i1,pt,ph,pw,top,bot};st.bk=bk;st.cur={i0,i1,y0:bot,y1:top};
   const cid='cp'+id;let s='<defs><clipPath id="'+cid+'"><rect x="'+pl+'" y="0" width="'+pw+'" height="'+(H-pb+2)+'"/></clipPath></defs>';
-  for(let t=0;t<=4;t++){const q=bot+(top-bot)/4*t,yy=y(q);s+='<line class="gridl" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+yy+'" y2="'+yy+'"/><text class="mv" x="'+(W-pr+6)+'" y="'+(yy+3)+'">'+kfmt(q)+'</text>'}
+  const zy=Math.max(pt+6,Math.min(pt+ph-6,y(0))),zin=y(0)>=pt&&y(0)<=pt+ph;
+  for(let t=0;t<=4;t++){const q=bot+(top-bot)/4*t,yy=y(q);s+='<line class="gridl" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+yy+'" y2="'+yy+'"/>'+(Math.abs(yy-zy)<12?'':'<text class="mv" x="'+(W-pr+6)+'" y="'+(yy+3)+'">'+kfmt(q)+'</text>')}
   s+='<g clip-path="url(#'+cid+')">';
-  if(bot<0&&top>0)s+='<line class="tc0" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y(0)+'" y2="'+y(0)+'"/>';
+  s+='<line class="tc0" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+zy+'" y2="'+zy+'"/>';
   const vis=i1-i0,ev=st.wd?1:Math.max(1,Math.ceil(vis/(mob?7:(big?16:11))));
   for(let i=a;i<=z;i++){const b=bk[i];if(b.fut)continue;
     const cx=xc(i),up=b.c>=b.o,flat=b.n===0,cls=flat?'tcf':up?'tcu':'tcd',yo=y(b.o),yc=y(b.c),yt=Math.min(yo,yc),bh=Math.max(Math.abs(yo-yc),2);
@@ -537,6 +538,7 @@ function tcInner(id){
     s+='<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle">'+lbl+'</text>'}
   let li=n-1;while(li>0&&bk[li].fut)li--;const L=bk[li],ly=Math.max(pt,Math.min(pt+ph,y(L.c)));
   s+='<line class="tl" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+ly+'" y2="'+ly+'" stroke="var(--acc,#6c4dff)" stroke-dasharray="3 3" stroke-opacity=".7"/><rect x="'+(W-pr+1)+'" y="'+(ly-8)+'" width="'+(pr-1)+'" height="16" rx="5" fill="var(--acc,#6c4dff)"/><text x="'+(W-pr+1+(pr-1)/2)+'" y="'+(ly+3.5)+'" text-anchor="middle" class="tagt">'+kfmt(L.c)+'</text>'
+   +'<g class="tcz0"><rect x="'+(W-pr+1)+'" y="'+(zy-8)+'" width="'+(pr-1)+'" height="16" rx="5"/><text x="'+(W-pr+1+(pr-1)/2)+'" y="'+(zy+3.5)+'" text-anchor="middle">'+(zin?'0':(y(0)<pt?'0 ↑':'0 ↓'))+'</text></g>'
    +'<line class="tcx" x1="0" x2="0" y1="'+pt+'" y2="'+(H-pb)+'" style="opacity:0"/>';
   return s;
 }
@@ -585,14 +587,15 @@ function tcZoomBy(id,f,fx){const st=TC[id];if(!st||!st.cur)return;const c=st.cur
   v.i0=i0;v.i1=i1;if(v.y0!=null){const fy=v.y0+(v.y1-v.y0)/2,h=(v.y1-v.y0)*f;v.y0=fy-h/2;v.y1=fy+h/2}}
 const tcZoomAct=el=>{const id=el.dataset.id,st=TC[id];if(!st)return;if(el.dataset.dir==='reset'){st.v=null;tcRedraw(id,false);return}tcZoomBy(id,el.dataset.dir==='in'?.6:1.65);tcRedraw(id,false)};
 let tcBigOpener=null;
-function tcBigClose(){const o=document.getElementById('tcbig');if(!o)return;o.classList.remove('on');document.body.classList.remove('tcb-open');setTimeout(()=>{o.remove();if(tcBigOpener&&tcBigOpener.isConnected)try{tcBigOpener.focus({preventScroll:true})}catch(e){}},260)}
+function tcBigClose(){const o=document.getElementById('tcbig');if(!o)return;o.classList.remove('on');setTimeout(()=>{o.remove();if(tcBigOpener&&tcBigOpener.isConnected)try{tcBigOpener.focus({preventScroll:true})}catch(e){}},260)}
 const tcBigAct=el=>{const st=TC[el.dataset.id];if(!st)return;tcBigOpener=el;
   const nid='tc'+(++tcN);TC[nid]={scope:st.scope,tf:st.tf,label:st.label,sel:-1,wd:st.wd,keys:st.keys,big:true,fecha:st.fecha,ym:st.ym,v:null};
   let o=document.getElementById('tcbig');if(o)o.remove();
   o=document.createElement('div');o.id='tcbig';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label',(st.label||'Gráfica')+' ampliada');
-  o.innerHTML='<div class="tcb-card glass"><div class="tcb-h"><h3>'+esc(st.label||'Gráfica de balance')+'</h3><button type="button" class="tcb-x" data-act="tcBigX" aria-label="Cerrar">✕</button></div>'+tcHtml(nid)+'</div>';
+  o.innerHTML='<div class="tcb-card"><div class="tcb-h"><h3>'+esc(st.label||'Gráfica de balance')+'</h3><button type="button" class="tcb-x" data-act="tcBigX" aria-label="Cerrar">✕</button></div>'+tcHtml(nid)+'</div>';
   o.addEventListener('pointerdown',e=>{if(e.target===o)tcBigClose()});
-  document.body.appendChild(o);document.body.classList.add('tcb-open');void o.offsetWidth;o.classList.add('on');
+  o.addEventListener('wheel',e=>{if(!e.target.closest('.tcb-card'))e.preventDefault()},{passive:false});o.addEventListener('touchmove',e=>{if(!e.target.closest('.tcb-card'))e.preventDefault()},{passive:false});
+  document.body.appendChild(o);requestAnimationFrame(()=>requestAnimationFrame(()=>o.classList.add('on')));
   const x=o.querySelector('.tcb-x');x&&x.focus({preventScroll:true})};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('tcbig')&&!document.querySelector('.ddmenu,.dpm')){e.stopPropagation();tcBigClose()}},true);
 (function(){
@@ -978,7 +981,7 @@ function buildNav(){
     +'<div class="qtools"><div class="qsep">Herramientas</div>'+panelKeys().map(k=>'<button data-act="panel" data-p="'+k+'" role="menuitem">'+ico(PANELS[k].icon)+PANELS[k].label+'</button>').join('')+'</div>';
   dw.appendChild(qd);
   $('#rail').innerHTML='<span class="lens" aria-hidden="true"></span><span class="logo-m" style="--h:26px;margin:6px 0 8px" role="img" aria-label="EUKO"><i class="ld"></i><i class="ll"></i></span>'+panelKeys().map(k=>'<button class="rbtn" data-act="panel" data-p="'+k+'" aria-label="'+PANELS[k].label+'" aria-haspopup="dialog" aria-expanded="false">'+ico(PANELS[k].icon)+'<span class="tt">'+PANELS[k].label+'</span></button>').join('')
-    +'<div class="sep"></div><button class="rbtn" id="railhide" data-act="hide"></button><button class="rbtn" data-act="settings" aria-label="Ajustes y respaldo">'+ico('gear')+'<span class="tt">Ajustes y respaldo</span></button>';
+    ;
   railApply();
 }
 /* orden personalizado de la barra lateral (se guarda en este dispositivo) */
@@ -1036,7 +1039,7 @@ const paneW=()=>Math.max(340,Math.min(440,innerWidth*.3));
 const fitsBoth=()=>innerWidth-88-2*(paneW()+12)>=780;
 function killGhost(k){document.querySelectorAll('.ovg'+(k?'[data-h="'+k+'"]':'')).forEach(g=>g.remove())}
 const EZ_BUB='cubic-bezier(.2,.9,.18,1)';
-function railBtnFor(k){if(!k)return null;return k==='settings'?document.querySelector('#rail [data-act="settings"]'):document.querySelector('#rail .rbtn[data-p="'+k+'"]')}
+function railBtnFor(k){if(!k)return null;return k==='settings'?document.querySelector('#themebtn'):document.querySelector('#rail .rbtn[data-p="'+k+'"]')}
 function bubbleGeo(m,btn){
   const r=btn.getBoundingClientRect(),b=m.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
   const ox=cx-b.left,oy=cy-b.top;
@@ -1160,7 +1163,7 @@ function railDots(){
   if(meta.saveErr||meta.noStorage)st.settings='bad';
   const X=window.EUKOX&&window.EUKOX.railState;if(X){try{Object.assign(st,X()||{})}catch(e){}}
   document.querySelectorAll('#rail .rbtn[data-p]').forEach(b=>{const k=b.dataset.p;if(k==='inbox')return;const v=st[k]||'';if(v)b.setAttribute('data-dot',v);else b.removeAttribute('data-dot')});
-  const g=document.querySelector('#rail [data-act="settings"]');if(g){if(st.settings)g.setAttribute('data-dot',st.settings);else g.removeAttribute('data-dot')}
+  const g=document.querySelector('#themebtn');if(g){if(st.settings)g.setAttribute('data-dot',st.settings);else g.removeAttribute('data-dot')}
 }
 function clientDueRow(x){
   const c=x.c,wa=waLink(c.phone);
@@ -1393,6 +1396,8 @@ function settingsForm(){
   const wasDemo=S.settings.hideDemo&&!S.clients.length&&!S.transactions.length&&!S.tasks.length;
   return '<div class="mh"><h2>Ajustes y respaldo</h2>'+xbtn+'</div>'
   +(meta.noStorage||meta.saveErr?'<div class="banner"><span><b>Atención.</b> Este navegador no está guardando los datos (¿modo privado o sin espacio?). Descarga un respaldo para no perderlos.</span></div>':'')
+  +'<div class="setsec"><h3>Apariencia</h3><p>Elige el tema y la tipografía de todo el panel.</p><div class="thmenu thin open" id="setthm">'+themeMenuHtml()+'</div></div>'
+  +'<div class="setsec"><h3>Valores en pantalla</h3><p>Oculta los montos cuando alguien más esté mirando tu pantalla. Los porcentajes siguen visibles.</p><div class="setrow"><button class="btn ghost" data-act="hide" data-hidebtn>'+ico(HIDE?'eyeOff':'eye')+(HIDE?'Mostrar valores':'Ocultar valores')+'</button></div></div>'
   +'<div class="setsec"><h3>Meta de ingresos</h3><p>Meta mensual actual: <b class="num">'+cop(S.settings.goal||0)+'</b></p><div class="setrow"><button class="btn ghost" data-act="editGoal">'+ico('target')+'Cambiar meta</button></div></div>'
   +'<div class="setsec" id="cloudbox">'+cloudBoxInner()+'</div>'
   +swSettings()
@@ -1455,10 +1460,10 @@ const ACT={
   clearF:el=>{ui[el.dataset.k]=el.dataset.k==='clientQ'||el.dataset.k==='txQ'?'':'todos';const q=$('#clientQ')||$('#txQ');if(q&&(el.dataset.k==='clientQ'||el.dataset.k==='txQ'))q.value='';render(false)},
   clearAll:()=>{resetFilters();render(false)},
   theme:()=>themeMenu(),
-  pickFont:el=>{try{localStorage.setItem('euko-font',el.dataset.v)}catch(e){}applyFont(el.dataset.v);const m=$('#thmenu');if(m)m.innerHTML=themeMenuHtml();haptic('nav')},
+  pickFont:el=>{try{localStorage.setItem('euko-font',el.dataset.v)}catch(e){}applyFont(el.dataset.v);thmRefresh();haptic('nav')},
   toggleBar:el=>{const k=el.dataset.v==='dock'?'euko-hdd':'euko-hdt';let on=barOn(k);try{localStorage.setItem(k,on?'0':'1')}catch(e){}if(on)document.documentElement.classList.remove(k==='euko-hdd'?'hd-dock':'hd-top');toast((k==='euko-hdd'?'Barra inferior':'Barra superior')+(on?': siempre visible':': se oculta al desplazar'))},
-  pickTheme:el=>{pickTheme(el.dataset.v);const m=$('#thmenu');if(m)m.innerHTML=themeMenuHtml();haptic('nav');setTimeout(()=>themeMenu(false),260)},
-  hide:()=>{HIDE=!HIDE;try{localStorage.setItem('euko-hide',HIDE?'1':'0')}catch(e){}applyHide();navUI();toast(HIDE?'Valores ocultos. Los porcentajes siguen visibles':'Valores visibles')},
+  pickTheme:el=>{pickTheme(el.dataset.v);thmRefresh();haptic('nav');setTimeout(()=>themeMenu(false),260)},
+  hide:()=>{HIDE=!HIDE;try{localStorage.setItem('euko-hide',HIDE?'1':'0')}catch(e){}applyHide();navUI();document.querySelectorAll('[data-hidebtn]').forEach(b=>{b.innerHTML=ico(HIDE?'eyeOff':'eye')+(HIDE?'Mostrar valores':'Ocultar valores')});toast(HIDE?'Valores ocultos. Los porcentajes siguen visibles':'Valores visibles')},
   close:()=>{if(!closeOverlay(false))return},
   reload:()=>location.reload(),
   print:()=>window.print(),
@@ -1731,7 +1736,7 @@ function applySkin(){
 function setTheme(t){
   if(t)document.documentElement.setAttribute('data-theme',t);
   const dark=t?t==='dark':!matchMedia('(prefers-color-scheme: light)').matches;
-  const b=$('#themebtn');if(b)b.innerHTML=ico('palette');
+  const b=$('#themebtn');if(b)b.innerHTML=ico('gear');
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=SKIN==='noir'?(TONE==='amoled'?'#000000':'#090b0a'):SKIN==='mozta'?'#0b0a0c':SKIN==='marfil'?(TONE==='cielo'?'#eaf1fc':'#f2efe7'):dark?'#050506':'#e5e7eb';
 }
 function pickTheme(v){
@@ -1745,6 +1750,7 @@ const FONTS=[['inter','Inter','Moderna · predeterminada'],['roboto','Roboto','C
 function curFont(){let f='inter';try{f=localStorage.getItem('euko-font')||'inter'}catch(e){}return FONTS.some(x=>x[0]===f)?f:'inter'}
 function applyFont(f){const r=document.documentElement;if(f&&f!=='inter')r.setAttribute('data-font',f);else r.removeAttribute('data-font');setTimeout(()=>{try{fitNums()}catch(e){}},120)}
 function fontsHtml(){const c=curFont();return '<div class="mmh fth">Tipografía</div><div class="ftg" role="group" aria-label="Tipografía">'+FONTS.map(x=>'<button type="button" role="menuitemradio" aria-checked="'+(x[0]===c)+'" class="fto'+(x[0]===c?' on':'')+'" data-act="pickFont" data-v="'+x[0]+'" data-f="'+x[0]+'"><span class="ftp">Aa</span><span class="mdt"><b>'+x[1]+'</b><small>'+x[2]+'</small></span><span class="mdk">'+(x[0]===c?ico('tick'):'')+'</span></button>').join('')+'</div>'}
+function thmRefresh(){['#thmenu','#setthm'].forEach(q=>{const m=$(q);if(m)m.innerHTML=themeMenuHtml()})}
 function themeMenuHtml(){
   const cur=curTheme();
   return THEMES.map((x,i)=>'<button type="button" role="menuitemradio" aria-checked="'+(x[0]===cur)+'" class="tho'+(x[0]===cur?' on':'')+'" style="--i:'+i+'" data-act="pickTheme" data-v="'+x[0]+'"><span class="skp" data-k="'+x[0]+'"></span><span class="mdt"><b>'+x[1]+'</b><small>'+x[2]+'</small></span><span class="mdk">'+(x[0]===cur?ico('tick'):'')+'</span></button>').join('')+fontsHtml();
