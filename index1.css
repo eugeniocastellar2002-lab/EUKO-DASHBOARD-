@@ -2814,3 +2814,25 @@ svg.tcs .tcb.nz{animation:none}
 @media (prefers-reduced-motion:reduce){.demo-pill i{animation:none}}
 @media (max-width:700px){.demo-pill{left:auto;right:10px;transform:none}.demo-pill .dl{display:none}}
 @media (max-width:700px){.demo-pill i{display:none}.demo-pill{padding-left:10px}}
+
+/* ===== 79 · ampliada sin temblor (sin desenfoque anidado, sin escala) + línea del 0 ===== */
+#tcbig{background:rgba(6,8,14,.66)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;transition:opacity .22s linear!important;contain:strict}
+.tcb-card{background:var(--bg2,#fff)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border:1px solid var(--line);box-shadow:0 30px 80px -24px rgba(0,0,0,.6);transform:translate3d(0,14px,0)!important;opacity:0;transition:transform .32s cubic-bezier(.2,.9,.3,1),opacity .22s linear!important;will-change:transform,opacity;contain:layout paint;backface-visibility:hidden}
+#tcbig.on .tcb-card{transform:none!important;opacity:1}
+.tcb-card::before,.tcb-card::after{display:none!important}
+.tc.big svg.tcs .tcb{animation:none!important}
+.tc.big .tc-svg{transition:none}
+.tc.big svg{transform:translateZ(0)}
+body.tcb-open{overflow:visible}
+svg.tcs .tc0{stroke:#f2c94c;stroke-width:1.2;stroke-dasharray:5 4;opacity:.85}
+svg.tcs .tcz0 rect{fill:rgba(242,201,76,.2);stroke:#f2c94c;stroke-width:1}
+svg.tcs .tcz0 text{fill:#f2c94c;font:700 10.5px var(--f-b);paint-order:stroke}
+:root[data-theme="light"] svg.tcs .tc0,:root[data-skin="marfil"] svg.tcs .tc0{stroke:#c99a12}
+:root[data-theme="light"] svg.tcs .tcz0 text,:root[data-skin="marfil"] svg.tcs .tcz0 text{fill:#8a6a00}
+:root[data-theme="light"] svg.tcs .tcz0 rect,:root[data-skin="marfil"] svg.tcs .tcz0 rect{stroke:#c99a12;fill:rgba(242,201,76,.28)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]):not([data-skin]) svg.tcs .tc0{stroke:#c99a12}:root:not([data-theme="dark"]):not([data-skin]) svg.tcs .tcz0 text{fill:#8a6a00}:root:not([data-theme="dark"]):not([data-skin]) svg.tcs .tcz0 rect{stroke:#c99a12;fill:rgba(242,201,76,.28)}}
+/* ajustes: temas dentro del modal y botón de ajustes en la barra lateral */
+.thmenu.thin{position:static!important;opacity:1;visibility:visible;pointer-events:auto;transform:none;background:none!important;border:0;box-shadow:none;padding:0;max-height:none;width:auto;-webkit-backdrop-filter:none;backdrop-filter:none;overflow:visible}
+.thmenu.thin .tho{opacity:1;transform:none}
+@media (min-width:901px){.top #themebtn::after{content:"Ajustes y respaldo"!important}.top #themebtn{display:flex!important}}
+#themebtn[data-dot]::after{top:6px;right:6px}
