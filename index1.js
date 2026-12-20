@@ -972,17 +972,46 @@ function refreshFilters(){ui.lim={c:30,t:30};const g=$('#gsearch');if(g&&documen
 /* navegación (menú lateral y barra inferior se crean una sola vez) */
 const curViews=()=>window.EUKOX&&EUKOX.views?EUKOX.views():VIEWS;
 const panelKeys=()=>window.EUKOX&&EUKOX.panelKeys?EUKOX.panelKeys():Object.keys(PANELS);
+/* barra inferior personalizable (por modo de trabajo, se guarda en este dispositivo) */
+const DK_MAX=5,DK_MIN=2,PSHORT={inbox:'Bandeja',cobros:'Cobros',metas:'Metas',diagnostico:'Salud',categorias:'Etiquetas',cuentas:'Cuentas',calendario:'Calendario',outbox:'Salida'};
+const dkKey=()=>'euko-dock-'+(document.documentElement.getAttribute('data-mode')||'negocio');
+function dkCatalog(){
+  const vs=curViews().map(v=>({k:'v:'+v.id,t:'v',id:v.id,label:v.label,short:v.short,icon:v.icon}));
+  const ps=panelKeys().filter(k=>k!=='respaldo'&&PANELS[k]).map(k=>({k:'p:'+k,t:'p',id:k,label:PANELS[k].label,short:PSHORT[k]||PANELS[k].label,icon:PANELS[k].icon}));
+  return vs.concat(ps);
+}
+function dkSaved(){try{const a=JSON.parse(localStorage.getItem(dkKey())||'null');return Array.isArray(a)?a.filter(x=>typeof x==='string'):null}catch(e){return null}}
+function dkItems(){
+  const cat=dkCatalog(),def=cat.filter(x=>x.t==='v'),sv=dkSaved();if(!sv)return def;
+  const m={};cat.forEach(x=>m[x.k]=x);const out=[];sv.forEach(k=>{if(m[k]&&!out.includes(m[k]))out.push(m[k])});
+  return out.length>=DK_MIN?out.slice(0,DK_MAX):def;
+}
+function dkSave(keys){try{localStorage.setItem(dkKey(),JSON.stringify(keys))}catch(e){}buildNav();navUI();const b=$('#dkedit');if(b)b.innerHTML=dkEditHtml()}
+function dkEditHtml(){
+  const cur=dkItems(),inb=new Set(cur.map(x=>x.k)),rest=dkCatalog().filter(x=>!inb.has(x.k)),full=cur.length>=DK_MAX;
+  const md=document.documentElement.getAttribute('data-mode')||'negocio',mn={negocio:'Negocio',personal:'Personal',global:'Global'}[md]||'';
+  const row=(x,i)=>'<div class="dkr"><span class="dki">'+ico(x.icon)+'</span><span class="dkl"><b>'+esc(x.short)+'</b><small>'+esc(x.label)+'</small></span>'
+    +'<span class="dkb"><button type="button" class="iconbtn sm" data-act="dkUp" data-k="'+x.k+'" aria-label="Subir"'+(i===0?' disabled':'')+'>'+ico('chevU')+'</button><button type="button" class="iconbtn sm" data-act="dkDn" data-k="'+x.k+'" aria-label="Bajar"'+(i===cur.length-1?' disabled':'')+'>'+ico('chevD')+'</button><button type="button" class="iconbtn sm" data-act="dkDel" data-k="'+x.k+'" aria-label="Quitar"'+(cur.length<=DK_MIN?' disabled':'')+'>'+ico('x')+'</button></span></div>';
+  const add=x=>'<div class="dkr"><span class="dki">'+ico(x.icon)+'</span><span class="dkl"><b>'+esc(x.short)+'</b><small>'+esc(x.label)+'</small></span><span class="dkb"><button type="button" class="iconbtn sm" data-act="dkAdd" data-k="'+x.k+'" aria-label="Añadir"'+(full?' disabled':'')+'>'+ico('plus')+'</button></span></div>';
+  return '<h3>Barra inferior · '+mn+'</h3><p>Elige qué botones van en la barra, en qué orden y cuáles se quitan. Cada modo de trabajo guarda la suya. El botón + siempre queda.</p>'
+   +'<div class="dkprev" aria-hidden="true">'+cur.map(x=>'<span>'+ico(x.icon)+'<i>'+esc(x.short)+'</i></span>').join('')+'<span class="pl">'+ico('plus')+'</span></div>'
+   +'<div class="dklist">'+cur.map(row).join('')+'</div>'
+   +'<div class="dkcnt">'+cur.length+' de '+DK_MAX+' botones</div>'
+   +(rest.length?'<h4 class="dkh">Disponibles</h4><div class="dklist">'+rest.map(add).join('')+'</div><p class="dknote">Lo que no esté en la barra sigue disponible dentro del botón +.</p>':'')
+   +'<div class="setrow" style="margin-top:12px"><button type="button" class="btn ghost" data-act="dkReset">Restablecer barra</button></div>';
+}
 function buildNav(){
-  $('#dock').innerHTML='<span class="lens" aria-hidden="true"></span>'+curViews().map(v=>'<button class="dk" data-act="nav" data-v="'+v.id+'" aria-label="'+v.label+'">'+ico(v.icon)+'<span class="lb">'+v.short+'</span></button>').join('')
+  const dki=dkItems(),dkk=new Set(dki.map(x=>x.k));
+  $('#dock').innerHTML='<span class="lens" aria-hidden="true"></span>'+dki.map(x=>x.t==='v'?'<button class="dk" data-act="nav" data-v="'+x.id+'" aria-label="'+esc(x.label)+'">'+ico(x.icon)+'<span class="lb">'+esc(x.short)+'</span></button>':'<button class="dk" data-act="panel" data-p="'+x.id+'" aria-label="'+esc(x.label)+'" aria-haspopup="dialog">'+ico(x.icon)+'<span class="lb">'+esc(x.short)+'</span></button>').join('')
     +'<div class="plusw"><button class="plus" id="plusbtn" data-act="quick" aria-label="Agregar" aria-expanded="false" aria-haspopup="menu">'+ico('plus')+'</button></div>';
   let dw=$('#dock').parentNode;
   if(!dw.classList.contains('dockin')){const d=document.createElement('div');d.className='dockin';dw.insertBefore(d,$('#dock'));d.appendChild($('#dock'));dw=d}
   const oldq=$('#quick');if(oldq)oldq.remove();
   const qd=document.createElement('div');qd.className='quick';qd.id='quick';qd.setAttribute('role','menu');
   qd.innerHTML=(window.EUKOX&&EUKOX.quickTop?EUKOX.quickTop():'<button data-act="addClient" role="menuitem">'+ico('users')+'Nuevo cliente</button><button data-act="addTx" data-type="ingreso" role="menuitem">'+ico('in')+'Registrar ingreso</button><button data-act="addTx" data-type="egreso" role="menuitem">'+ico('out')+'Registrar egreso</button><button data-act="quickTask" role="menuitem">'+ico('check')+'Tarea de hoy</button>')
-    +'<div class="qtools"><div class="qsep">Herramientas</div>'+panelKeys().map(k=>'<button data-act="panel" data-p="'+k+'" role="menuitem">'+ico(PANELS[k].icon)+PANELS[k].label+'</button>').join('')+'</div>';
+    +'<div class="qtools"><div class="qsep">Herramientas</div>'+curViews().filter(v=>!dkk.has('v:'+v.id)).map(v=>'<button data-act="nav" data-v="'+v.id+'" role="menuitem">'+ico(v.icon)+v.label+'</button>').join('')+panelKeys().filter(k=>k!=='respaldo'&&!dkk.has('p:'+k)).map(k=>'<button data-act="panel" data-p="'+k+'" role="menuitem">'+ico(PANELS[k].icon)+PANELS[k].label+'</button>').join('')+'</div>';
   dw.appendChild(qd);
-  $('#rail').innerHTML='<span class="lens" aria-hidden="true"></span><span class="logo-m" style="--h:26px;margin:6px 0 8px" role="img" aria-label="EUKO"><i class="ld"></i><i class="ll"></i></span>'+panelKeys().map(k=>'<button class="rbtn" data-act="panel" data-p="'+k+'" aria-label="'+PANELS[k].label+'" aria-haspopup="dialog" aria-expanded="false">'+ico(PANELS[k].icon)+'<span class="tt">'+PANELS[k].label+'</span></button>').join('')
+  $('#rail').innerHTML='<span class="lens" aria-hidden="true"></span><span class="logo-m" style="--h:26px;margin:6px 0 8px" role="img" aria-label="EUKO"><i class="ld"></i><i class="ll"></i></span>'+panelKeys().filter(k=>k!=='respaldo').map(k=>'<button class="rbtn" data-act="panel" data-p="'+k+'" aria-label="'+PANELS[k].label+'" aria-haspopup="dialog" aria-expanded="false">'+ico(PANELS[k].icon)+'<span class="tt">'+PANELS[k].label+'</span></button>').join('')
     ;
   railApply();
 }
@@ -1390,16 +1419,27 @@ function swSettings(){
   return '<div class="setsec" id="swbox"><h3>Gestos al deslizar</h3><p>Desliza una fila (movimientos, clientes, tareas) para actuar rápido. Elige qué acción y qué efecto va a cada lado: Card swipe, Swipe to pin, Peel hint o Liquid delete. En PC funciona arrastrando con el mouse o con dos dedos en el panel táctil.</p>'
    +side('l','Deslizar a la izquierda',SWC.l)+side('r','Deslizar a la derecha',SWC.r)
    +'<div class="setrow">'+tg('on','Gestos',SWC.on)+tg('pc','En PC',SWC.pc)+tg('hint','Pista al abrir',SWC.hint)+'<button type="button" class="btn ghost" data-act="swTry">Probar gesto</button></div>'
-   +'<h3 style="margin-top:16px">Barra lateral</h3><p>Mantén pulsado cualquier botón de la barra lateral y arrástralo para cambiarlo de lugar. El orden se guarda en este dispositivo.</p><div class="setrow"><button type="button" class="btn ghost" data-act="railReset">Restablecer orden</button></div></div>';
+   +'</div>';
+}
+function pzBehHtml(){
+  const vol=tcVol(),hd=barOn('euko-hdd');
+  return '<h3>Comportamiento</h3><div class="setrow"><button type="button" class="btn ghost" data-act="pzBar" data-v="dock">'+ico('chevD')+'Barra inferior: '+(hd?'se oculta al desplazar':'siempre visible')+'</button><button type="button" class="btn ghost" data-act="pzVol">'+ico('chart')+'Gráficas: '+(vol?'con barras de volumen':'solo velas')+'</button></div>';
+}
+function personalForm(){
+  return '<div class="mh"><h2>Personalización</h2>'+xbtn+'</div>'
+  +'<div class="setsec" id="dkedit">'+dkEditHtml()+'</div>'
+  +'<div class="setsec" id="pzbeh">'+pzBehHtml()+'</div>'
+  +'<div class="setsec"><h3>Apariencia</h3><p>Elige el tema y la tipografía de todo el panel.</p><div class="thmenu thin open" id="setthm">'+themeMenuHtml()+'</div></div>'
+  +'<div class="setsec"><h3>Barra lateral (PC)</h3><p>Mantén pulsado cualquier botón de la barra lateral y arrástralo para cambiarlo de lugar. El orden se guarda en este dispositivo.</p><div class="setrow"><button type="button" class="btn ghost" data-act="railReset">Restablecer orden</button></div></div>';
 }
 function settingsForm(){
   const fs=S.files.reduce((a,f)=>a+(f.size||0),0),n=S.clients.length+' clientes · '+S.transactions.length+' movimientos · '+S.tasks.length+' tareas · '+S.files.length+' soportes'+(S.files.length?' ('+fsize(fs)+')':'');
   let size='';try{size=Math.max(1,Math.round(snapshotJSON().length/1024))+' KB'}catch(e){}
   let hasBak=false;try{hasBak=!!localStorage.getItem(LSB)}catch(e){}
   const wasDemo=S.settings.hideDemo&&!S.clients.length&&!S.transactions.length&&!S.tasks.length;
-  return '<div class="mh"><h2>Ajustes y respaldo</h2>'+xbtn+'</div>'
+  return '<div class="mh"><h2>Configuración</h2>'+xbtn+'</div>'
   +(meta.noStorage||meta.saveErr?'<div class="banner"><span><b>Atención.</b> Este navegador no está guardando los datos (¿modo privado o sin espacio?). Descarga un respaldo para no perderlos.</span></div>':'')
-  +'<div class="setsec"><h3>Apariencia</h3><p>Elige el tema y la tipografía de todo el panel.</p><div class="thmenu thin open" id="setthm">'+themeMenuHtml()+'</div></div>'
+  +'<div class="setsec"><h3>Personalización</h3><p>Barra inferior, tema, tipografía y comportamiento del panel.</p><div class="setrow"><button class="btn ghost" data-act="personal">'+ico('palette')+'Abrir personalización</button></div></div>'
   +'<div class="setsec"><h3>Valores en pantalla</h3><p>Oculta los montos cuando alguien más esté mirando tu pantalla. Los porcentajes siguen visibles.</p><div class="setrow"><button class="btn ghost" data-act="hide" data-hidebtn>'+ico(HIDE?'eyeOff':'eye')+(HIDE?'Mostrar valores':'Ocultar valores')+'</button></div></div>'
   +'<div class="setsec"><h3>Meta de ingresos</h3><p>Meta mensual actual: <b class="num">'+cop(S.settings.goal||0)+'</b></p><div class="setrow"><button class="btn ghost" data-act="editGoal">'+ico('target')+'Cambiar meta</button></div></div>'
   +'<div class="setsec" id="cloudbox">'+cloudBoxInner()+'</div>'
@@ -1407,7 +1447,7 @@ function settingsForm(){
   +'<div class="setsec"><h3>Respuesta háptica</h3><p>Vibración leve al tocar botones, menús, casillas y al mover las gráficas (celulares compatibles).</p><div class="setrow"><button class="btn ghost" data-act="haptic">'+(HAP?'Activada · toca para desactivar':'Desactivada · toca para activar')+'</button></div></div>'
   +'<div class="setsec"><h3>Respaldo de tus datos</h3><p>Tus datos se guardan en este navegador ('+n+(size?' · '+size:'')+'). Descarga un respaldo con frecuencia (incluye los comprobantes) y úsalo para llevarlos a otro dispositivo.</p>'
   +'<div class="setrow"><button class="btn pri" data-act="exportJson">'+ico('download')+'Descargar respaldo (.json)</button><label class="btn ghost" style="cursor:pointer">'+ico('upload')+'Restaurar desde archivo<input type="file" id="impfile" accept=".json,application/json" class="vh"></label></div>'
-  +'<div class="setrow" style="margin-top:8px"><button class="btn ghost" data-act="export" data-k="all">'+ico('download')+'Exportar todo a CSV</button>'+(hasBak?'<button class="btn ghost" data-act="restoreBak">Recuperar copia automática</button>':'')+'</div><div id="impres"></div></div>'
+  +'<div class="setrow" style="margin-top:8px"><button class="btn ghost" data-act="export" data-k="all">'+ico('download')+'Exportar todo a CSV</button>'+'<button class="btn ghost" data-act="panel" data-p="respaldo">'+ico('save')+'Exportar / respaldo</button>'+(hasBak?'<button class="btn ghost" data-act="restoreBak">Recuperar copia automática</button>':'')+'</div><div id="impres"></div></div>'
   +(wasDemo?'<div class="setsec"><h3>Datos de ejemplo</h3><p>Los ocultaste. Puedes volver a mostrarlos mientras no tengas datos propios.</p><div class="setrow"><button class="btn ghost" data-act="showDemo">Mostrar ejemplos</button></div></div>':'')
   +'<div class="setsec demosec"><h3>Modo demo'+(DEMO_ON?' <span class="pill">Activo</span>':'')+'</h3>'+(DEMO_ON
     ?'<p>Estás viendo datos inventados de Negocio, Personal y Global. Lo que cambies aquí no afecta tus datos reales y no se sincroniza con la nube.</p><div class="setrow"><button class="btn pri" data-act="demoExit">Salir del modo demo</button><button class="btn ghost" data-act="demoReset">Regenerar datos demo</button></div>'
@@ -1472,6 +1512,14 @@ const ACT={
   print:()=>window.print(),
   undo:()=>doUndo(),
   quick:()=>{const q=$('#quick'),b=$('#plusbtn');const o=!q.classList.contains('open');q.classList.toggle('open',o);b.classList.toggle('open',o);b.setAttribute('aria-expanded',o)},
+  personal:()=>{closeQuick();if(PANE()&&isOpen(ovR)&&!curPanel){closeOverlay(true,'R');return}openOverlay(personalForm(),true,'','R')},
+  pzBar:el=>{ACT.toggleBar(el);const b=$('#pzbeh');if(b)b.innerHTML=pzBehHtml()},
+  pzVol:()=>{ACT.toggleVol();const b=$('#pzbeh');if(b)b.innerHTML=pzBehHtml()},
+  dkUp:el=>{const a=dkItems().map(x=>x.k),i=a.indexOf(el.dataset.k);if(i>0){[a[i-1],a[i]]=[a[i],a[i-1]];dkSave(a)}},
+  dkDn:el=>{const a=dkItems().map(x=>x.k),i=a.indexOf(el.dataset.k);if(i>=0&&i<a.length-1){[a[i+1],a[i]]=[a[i],a[i+1]];dkSave(a)}},
+  dkDel:el=>{const a=dkItems().map(x=>x.k);if(a.length<=DK_MIN)return;dkSave(a.filter(k=>k!==el.dataset.k))},
+  dkAdd:el=>{const a=dkItems().map(x=>x.k);if(a.length>=DK_MAX||a.includes(el.dataset.k))return;a.push(el.dataset.k);dkSave(a)},
+  dkReset:()=>{try{localStorage.removeItem(dkKey())}catch(e){}dkSave(dkCatalog().filter(x=>x.t==='v').map(x=>x.k));try{localStorage.removeItem(dkKey())}catch(e){}toast('Barra inferior restablecida')},
   settings:()=>{closeQuick();if(PANE()&&isOpen(ovR)&&!curPanel){closeOverlay(true,'R');return}openOverlay(settingsForm(),true,'','R')},
   panel:el=>{closeQuick();openPanel(el.dataset.p)},
   syncChoice:el=>{const f=pendingChoice;pendingChoice=null;ovCloseCb=null;closeOverlay(true);if(f)f(el.dataset.v)},
@@ -2283,7 +2331,7 @@ function moreHtml(){
   const modes=[['negocio','Negocio','briefcase'],['personal','Personal','person'],['global','Global','globe']];
   const tile=(act,ic,t,sub,extra)=>'<button type="button" role="menuitem" class="mmt" data-act="'+act+'"'+(extra||'')+'><span class="mmi">'+ico(ic)+'</span><span class="mml"><b>'+t+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span></button>';
   return '<div class="mmh">Modo de trabajo</div><div class="mmm" role="group">'+modes.map((x,i)=>'<button type="button" class="mmo'+(x[0]===m?' on':'')+'" data-act="setMode" data-v="'+x[0]+'" style="--i:'+i+'" aria-pressed="'+(x[0]===m)+'">'+ico(x[2])+'<span>'+x[1]+'</span></button>').join('')+'</div>'
-   +'<div class="mmg">'+tile('openInbox','inbox','Bandeja',bd?bd+' pendientes':'Al día',bd?' data-n="'+bd+'"':'')+tile('hide',HIDE?'eyeOff':'eye',HIDE?'Mostrar valores':'Ocultar valores','Privacidad')+tile('theme','palette','Cambiar tema','Colores y estilo')+tile('settings','gear','Ajustes','Respaldo y datos')+tile('toggleBar','chevD','Barra inferior',barOn('euko-hdd')?'Se oculta al desplazar':'Siempre visible',' data-v="dock"')+tile('toggleVol','chart','Volumen en gráficas',tcVol()?'Barras visibles':'Solo velas')+'</div>';
+   +'<div class="mmg">'+tile('settings','gear','Configuración','Respaldo, datos y ajustes')+tile('personal','palette','Personalización','Barra inferior, tema y más')+'</div>';
 }
 function moreMenu(open){
   let m=$('#moremenu');const b=$('#morebtn');
@@ -2354,7 +2402,7 @@ addEventListener('scroll',()=>moreMenu(false),{passive:true});
 /* ===== arranque ===== */
 function setDateChip(){const d=new Date(),c=$('#dchip');c.textContent=DIASL[d.getDay()]+' '+d.getDate()+' '+MES[d.getMonth()];c.dataset.a=DIASL[d.getDay()].slice(0,3);c.dataset.b=d.getDate()+' '+MES[d.getMonth()].slice(0,3)}
 $('#i-s').innerHTML=IC.search;
-$('#gearbtn').innerHTML=ico('gear');$('#searchbtn').innerHTML=ico('search');$('#morebtn').innerHTML='<svg class="i mi" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>';
+$('#gearbtn').innerHTML=ico('gear');$('#searchbtn').innerHTML=ico('search');$('#morebtn').innerHTML='<svg class="i mi" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg><span class="mbl">Trabajo</span>';
 setDateChip();
 try{const t=localStorage.getItem('euko-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}
 try{applyFont(curFont())}catch(e){}
@@ -2369,6 +2417,24 @@ const I={trade,candles,fsec,fhero,delta,filesBox,setOwner:o=>{fOwner=o||'';draft
   window.EUKOX_MODS.forEach(f=>{try{f(I)}catch(e){console.error('mod',e)}})}
 if(DEMO_ON){document.documentElement.classList.add('is-demo');const dp=document.createElement('div');dp.className='demo-pill';dp.innerHTML='<i></i><b><span class="dl">MODO </span>DEMO</b><button type="button" data-act="demoExit">Salir</button>';document.body.appendChild(dp)}
 load();
+
+/* botón de modo fijo (móvil) */
+(function(){
+  const MN={negocio:'Negocio',personal:'Personal',global:'Global'},MI={negocio:'briefcase',personal:'person',global:'globe'};
+  const p=document.createElement('button');p.id='mpill';p.type='button';p.className='mpill';p.setAttribute('aria-haspopup','menu');p.setAttribute('aria-expanded','false');document.body.appendChild(p);
+  const cm=()=>document.documentElement.getAttribute('data-mode')||'negocio';
+  const upd=()=>{const m=cm();p.innerHTML='<b>'+(MN[m]||'Negocio')+'</b>'+ico('chevD');p.setAttribute('aria-label','Modo de trabajo: '+(MN[m]||'Negocio')+'. Toca para cambiar')};
+  upd();if(window.MutationObserver)new MutationObserver(upd).observe(document.documentElement,{attributes:true,attributeFilter:['data-mode']});
+  let mn=null;
+  const close=()=>{if(mn)mn.classList.remove('open');p.setAttribute('aria-expanded','false')};
+  p.addEventListener('click',e=>{e.stopPropagation();
+    if(!mn){mn=document.createElement('div');mn.id='mpmenu';mn.className='mpmenu glass';mn.setAttribute('role','menu');document.body.appendChild(mn);mn.addEventListener('click',ev=>{if(ev.target.closest('[data-act=setMode]'))setTimeout(close,40)})}
+    if(mn.classList.contains('open')){close();return}
+    const m=cm();mn.innerHTML=Object.keys(MN).map((k,i)=>'<button type="button" role="menuitemradio" aria-checked="'+(k===m)+'" class="mpo'+(k===m?' on':'')+'" data-act="setMode" data-v="'+k+'" style="--i:'+i+'">'+ico(MI[k])+'<span>'+MN[k]+'</span></button>').join('');
+    const r=p.getBoundingClientRect();mn.style.top=(r.bottom+6)+'px';void mn.offsetWidth;mn.classList.add('open');p.setAttribute('aria-expanded','true')});
+  document.addEventListener('pointerdown',e=>{if(mn&&mn.classList.contains('open')&&!e.target.closest('#mpmenu,#mpill'))close()},true);
+  addEventListener('scroll',close,{passive:true});addEventListener('resize',close);
+})();
 buildNav();applyHide();
 {const h=location.hash.slice(1);if(V[h]){ui.view=h;if(window.EUKOX&&EUKOX.viewMode)EUKOX.viewMode(h)}else if(window.EUKOX&&EUKOX.homeView)ui.view=EUKOX.homeView()}
 render(true);saveUI(false);
