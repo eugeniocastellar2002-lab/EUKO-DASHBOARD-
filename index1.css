@@ -2956,3 +2956,24 @@ svg.tcs .tcz0 text{fill:#f2c94c;font:700 10.5px var(--f-b);paint-order:stroke}
   .mpo:not(.on),.mpo:not(.on):hover,.mpo:not(.on):active,.mpo:not(.on):focus{background:transparent;color:var(--fg);box-shadow:none;filter:none}
   .mpo:not(.on):active{background:color-mix(in srgb,var(--fg) 9%,transparent)}
 }
+/* 85 · 2.4.8b: botones superiores se desplazan con la página; valores; colores por modo */
+@media (max-width:700px){
+  html .top #morebtn,html .top #profilebtn,.mpill,.demo-pill{position:absolute!important}
+  .mpill{gap:6px;justify-content:center;padding:0 8px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;
+    background:color-mix(in srgb,var(--bg2,#14161c) 78%,transparent);color:var(--fg);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--fg) 14%,transparent),0 6px 14px -8px rgba(0,0,0,.5);transition:background .3s,color .3s,transform .25s cubic-bezier(.2,1.2,.3,1)}
+  .mpill .i{width:14px;height:14px;stroke-width:2.2}
+  .mpill[aria-expanded]{}
+  .mpill.on{background:#f6e08f;color:#3b2c00;box-shadow:0 6px 14px -8px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.35)}
+  .mpill.on .i{transform:none}
+  html .top #morebtn{transition:background .3s,color .3s}
+  :root[data-mode="negocio"] .top #morebtn{background:#bfe9d0;color:#0f3d27}
+  :root[data-mode="personal"] .top #morebtn{background:#d6c9f5;color:#33205f}
+  :root[data-mode="global"] .top #morebtn{background:#f6e08f;color:#3b2c00}
+  html .top #morebtn .mi{color:inherit}
+}
+@media (max-width:700px){
+  html .top #morebtn,html .top #profilebtn{top:calc(var(--safe-t,0px) - 4px)}
+  html .top #morebtn{left:0}
+  html .top #profilebtn{left:94px}
+}
