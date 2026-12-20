@@ -597,6 +597,8 @@ const tcBigAct=el=>{const st=TC[el.dataset.id];if(!st)return;tcBigOpener=el;
   o.addEventListener('wheel',e=>{if(!e.target.closest('.tcb-card'))e.preventDefault()},{passive:false});o.addEventListener('touchmove',e=>{if(!e.target.closest('.tcb-card'))e.preventDefault()},{passive:false});
   document.body.appendChild(o);requestAnimationFrame(()=>requestAnimationFrame(()=>o.classList.add('on')));
   const x=o.querySelector('.tcb-x');x&&x.focus({preventScroll:true})};
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.matches&&t.matches('select[name=clientId]')&&t.value){const w=t.parentNode.parentNode.querySelector('.newcli-w');if(w){const b=w.querySelector('.newcli');if(b&&!b.hidden){b.hidden=true;b.querySelectorAll('input').forEach(i=>i.value='');const a=w.querySelector('.addc');a.classList.remove('on');a.setAttribute('aria-expanded','false')}}}});
+document.addEventListener('input',e=>{const i=e.target;if(i&&i.matches&&i.matches('[data-catq]')){const v=i.value.trim().toLowerCase();i.closest('.catq').querySelectorAll('.catchip').forEach(b=>b.classList.toggle('on',b.dataset.v.toLowerCase()===v))}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('tcbig')&&!document.querySelector('.ddmenu,.dpm')){e.stopPropagation();tcBigClose()}},true);
 (function(){
   let raf=0,last=null;
@@ -1347,8 +1349,9 @@ function txForm(x,type){
   +'<form class="ef-form" data-form="tx" data-id="'+esc(x.id||'')+'" autocomplete="off"><input type="hidden" name="type" value="'+type+'"><input type="hidden" name="method" value="'+method+'"><div class="ef">'
   +fhero({seg:'<button type="button" class="'+(type==='ingreso'?'on in':'')+'" data-act="txType" data-v="ingreso">Ingreso</button><button type="button" class="'+(type==='egreso'?'on out':'')+'" data-act="txType" data-v="egreso">Egreso</button>',amount:x.amount,date:x.date})
   +fsec('Detalles','<label class="fl full">Concepto<input name="concept" maxlength="120" value="'+esc(x.concept)+'" placeholder="Ej. Membresía de octubre"></label>'
-    +'<label class="fl full">Categoría<input name="category" list="catl" maxlength="40" value="'+esc(x.category||'')+'" placeholder="Membresías, Publicidad…"></label>'+dl('catl',cats)+xo.nc
-    +'<label class="fl full">Cliente (opcional)<select name="clientId"><option value="">Sin cliente</option>'+d.clients.map(c=>'<option value="'+esc(c.id)+'"'+(x.clientId===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label>')
+    +'<div class="full catq"><label class="fl">Categoría<input name="category" data-catq maxlength="40" value="'+esc(x.category||'')+'" placeholder="Escribe o elige: Membresías, Publicidad…" autocomplete="off"></label><div class="catrow" role="group" aria-label="Categorías">'+cats.map(c=>'<button type="button" class="catchip'+((x.category||'')===c?' on':'')+'" data-act="catChip" data-v="'+esc(c)+'">'+esc(c)+'</button>').join('')+'</div></div>'+xo.nc
+    +'<label class="fl full">Cliente (opcional)<select name="clientId"><option value="">Sin cliente</option>'+d.clients.map(c=>'<option value="'+esc(c.id)+'"'+(x.clientId===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label>'
+    +(isNew?'<div class="full newcli-w"><button type="button" class="catchip addc" data-act="newCli" aria-expanded="false">'+ico('plus')+'Nuevo cliente</button><div class="newcli" hidden><div class="nc-h">Cliente nuevo<button type="button" class="nc-x" data-act="newCli" aria-label="Cancelar">'+ico('x')+'</button></div><label class="fl">Nombre<input name="newcli" maxlength="80" placeholder="Nombre y apellido" autocomplete="off"></label><div class="nc-g"><label class="fl">Teléfono<input name="newclip" inputmode="tel" maxlength="24" placeholder="Opcional"></label><label class="fl">Cuota mensual<input name="newclif" data-money inputmode="numeric" placeholder="Opcional"></label></div></div></div>':''))
   +fsec('Cuenta y estado',xo.acct+'<label class="fl">Estado<select name="status">'+['Completado','Pendiente'].map(s=>'<option'+((x.status||'Completado')===s?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'+xo.code)
   +fsec('Método de pago','<div class="full"><div class="seg4" role="group" aria-label="Método de pago">'+METHODS.map(m=>'<button type="button" class="'+(method===m?'on':'')+'" data-act="method" data-v="'+m+'">'+(m==='Transferencia'?'Transfer.':m)+'</button>').join('')+'</div></div>'
     +'<div class="full" id="payWrap"'+(isPay?'':' hidden')+'>'+entPicker('entity',isPay?x.entity:'',{label:'Banco, billetera o comercio'})+'</div>'
@@ -1484,6 +1487,9 @@ const ACT={
   editTx:el=>{const x=D().transactions.find(t=>t.id===el.dataset.id);if(x){if(guardDemo())return;openOverlay(txForm(x))}},
   txType:el=>{const f=el.closest('form');f.elements.type.value=el.dataset.v;f.querySelectorAll('.seg2 button').forEach(b=>{b.className=b.dataset.v===el.dataset.v?'on '+(b.dataset.v==='ingreso'?'in':'out'):''});ovDirty=true},
   editGoal:()=>{if(guardDemo())return;closeOverlay(true);openOverlay(goalForm())},
+  catChip:el=>{const f=el.closest('.catq'),i=f.querySelector('[data-catq]');i.value=el.dataset.v;f.querySelectorAll('.catchip').forEach(b=>b.classList.toggle('on',b===el));i.dispatchEvent(new Event('input',{bubbles:true}));haptic('tap')},
+  newCli:el=>{const w=el.closest('.newcli-w'),box=w.querySelector('.newcli'),btn=w.querySelector('.addc'),open=box.hidden;box.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false');btn.classList.toggle('on',open);
+    const sel=w.parentNode.querySelector('select[name=clientId]');if(open){if(sel){sel.value='';sel.dispatchEvent(new Event('change',{bubbles:true}))}box.classList.remove('in');void box.offsetWidth;box.classList.add('in');const i=box.querySelector('[name=newcli]');if(i)setTimeout(()=>i.focus({preventScroll:false}),60)}else{box.querySelectorAll('input').forEach(i=>i.value='')}haptic('tap')},
   demoStart:()=>{try{localStorage.setItem('euko-demo','1')}catch(e){toast('No se pudo activar el modo demo');return}toast('Activando modo demo…');setTimeout(()=>location.reload(),350)},
   demoExit:()=>{try{localStorage.removeItem('euko-demo')}catch(e){}toast('Volviendo a tus datos…');setTimeout(()=>location.reload(),350)},
   demoReset:()=>{try{localStorage.removeItem(LS);localStorage.removeItem(LSB)}catch(e){}toast('Regenerando datos demo…');setTimeout(()=>location.reload(),350)},
@@ -1632,9 +1638,10 @@ document.addEventListener('submit',async e=>{
     const sb=f.querySelector('[type=submit]');if(sb)sb.disabled=true;
     let xs={};if(window.EUKOX&&EUKOX.txSave){xs=EUKOX.txSave(v,old,tid);if(xs.error){if(sb)sb.disabled=false;toast(xs.error);return}}
     const metas=draft.length?await flushDraft('tx:'+tid):[];
-    snap();upsert('transactions',Object.assign({},old,xs.fields||{},{id:tid,type:v.type==='egreso'?'egreso':'ingreso',amount:amt,date:v.date,concept:str(v.concept),category:str(v.category)||'Otros',status:v.status==='Pendiente'?'Pendiente':'Completado',clientId:v.clientId||'',method,entity:entity.slice(0,40),installments:method==='Crédito'?Math.min(60,numOnly(v.installments)):0}));
+    snap();let cliId=v.clientId||'';const ncn=str(v.newcli).slice(0,80);if(ncn){cliId=uid();upsert('clients',{id:cliId,name:ncn,phone:str(v.newclip).slice(0,24),email:'',plan:'',fee:numOnly(v.newclif),status:'Activo',joined:today(),nextPay:'',notes:'',payEntity:'',photo:'',alias:'',code:''})}
+    upsert('transactions',Object.assign({},old,xs.fields||{},{id:tid,type:v.type==='egreso'?'egreso':'ingreso',amount:amt,date:v.date,concept:str(v.concept),category:str(v.category)||'Otros',status:v.status==='Pendiente'?'Pendiente':'Completado',clientId:cliId,method,entity:entity.slice(0,40),installments:method==='Crédito'?Math.min(60,numOnly(v.installments)):0}));
     S.files.push(...metas);
-    closeOverlay(true);commit(f.dataset.id?'Movimiento actualizado':(v.type==='egreso'?'Egreso registrado':'Ingreso registrado'),true);
+    closeOverlay(true);commit(f.dataset.id?'Movimiento actualizado':(ncn?(v.type==='egreso'?'Egreso registrado · cliente creado':'Ingreso registrado · cliente creado'):(v.type==='egreso'?'Egreso registrado':'Ingreso registrado')),true);
   }else if(k==='goal'){
     snap();S.settings.goal=numOnly(v.goal);closeOverlay(true);commit('Meta actualizada',true);
   }else if(k==='task'){
