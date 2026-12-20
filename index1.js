@@ -2418,22 +2418,11 @@ const I={trade,candles,fsec,fhero,delta,filesBox,setOwner:o=>{fOwner=o||'';draft
 if(DEMO_ON){document.documentElement.classList.add('is-demo');const dp=document.createElement('div');dp.className='demo-pill';dp.innerHTML='<i></i><b><span class="dl">MODO </span>DEMO</b><button type="button" data-act="demoExit">Salir</button>';document.body.appendChild(dp)}
 load();
 
-/* botón de modo fijo (móvil) */
+/* botón de valores (móvil): ocultar / mostrar montos */
 (function(){
-  const MN={negocio:'Negocio',personal:'Personal',global:'Global'},MI={negocio:'briefcase',personal:'person',global:'globe'};
-  const p=document.createElement('button');p.id='mpill';p.type='button';p.className='mpill';p.setAttribute('aria-haspopup','menu');p.setAttribute('aria-expanded','false');document.body.appendChild(p);
-  const cm=()=>document.documentElement.getAttribute('data-mode')||'negocio';
-  const upd=()=>{const m=cm();p.innerHTML='<b>'+(MN[m]||'Negocio')+'</b>'+ico('chevD');p.setAttribute('aria-label','Modo de trabajo: '+(MN[m]||'Negocio')+'. Toca para cambiar')};
-  upd();if(window.MutationObserver)new MutationObserver(upd).observe(document.documentElement,{attributes:true,attributeFilter:['data-mode']});
-  let mn=null;
-  const close=()=>{if(mn)mn.classList.remove('open');p.setAttribute('aria-expanded','false')};
-  p.addEventListener('click',e=>{e.stopPropagation();
-    if(!mn){mn=document.createElement('div');mn.id='mpmenu';mn.className='mpmenu glass';mn.setAttribute('role','menu');document.body.appendChild(mn);mn.addEventListener('click',ev=>{if(ev.target.closest('[data-act=setMode]'))setTimeout(close,40)})}
-    if(mn.classList.contains('open')){close();return}
-    const m=cm();mn.innerHTML=Object.keys(MN).map((k,i)=>'<button type="button" role="menuitemradio" aria-checked="'+(k===m)+'" class="mpo'+(k===m?' on':'')+'" data-act="setMode" data-v="'+k+'" style="--i:'+i+'">'+ico(MI[k])+'<span>'+MN[k]+'</span></button>').join('');
-    const r=p.getBoundingClientRect();mn.style.top=(r.bottom+6)+'px';void mn.offsetWidth;mn.classList.add('open');p.setAttribute('aria-expanded','true')});
-  document.addEventListener('pointerdown',e=>{if(mn&&mn.classList.contains('open')&&!e.target.closest('#mpmenu,#mpill'))close()},true);
-  addEventListener('scroll',close,{passive:true});addEventListener('resize',close);
+  const p=document.createElement('button');p.id='mpill';p.type='button';p.className='mpill';p.setAttribute('data-act','hide');document.body.appendChild(p);
+  const upd=()=>{p.innerHTML=ico(HIDE?'eyeOff':'eye')+'<b>'+(HIDE?'Ocultos':'Ocultar')+'</b>';p.classList.toggle('on',HIDE);p.setAttribute('aria-pressed',HIDE?'true':'false');p.setAttribute('aria-label',HIDE?'Valores ocultos. Toca para mostrarlos':'Ocultar valores')};
+  upd();if(window.MutationObserver)new MutationObserver(upd).observe(document.documentElement,{attributes:true,attributeFilter:['class']});
 })();
 buildNav();applyHide();
 {const h=location.hash.slice(1);if(V[h]){ui.view=h;if(window.EUKOX&&EUKOX.viewMode)EUKOX.viewMode(h)}else if(window.EUKOX&&EUKOX.homeView)ui.view=EUKOX.homeView()}
