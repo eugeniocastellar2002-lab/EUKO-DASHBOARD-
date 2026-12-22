@@ -1347,9 +1347,6 @@
       return head(greet() + ', EUKO', 'Tus finanzas de ' + I.mlong(ck) + ', separadas del negocio. Toca cualquier dato para ver su detalle.', '<button class="btn ghost" data-act="addPTx" data-type="egreso">' + ico('out') + 'Gasto</button><button class="btn pri" data-act="addPTx" data-type="ingreso">' + ico('plus') + 'Ingreso</button>')
         + '<div class="grid">'
         + safeHero('personal')
-        + '<article class="card sg s4 rev" style="--d:1"><div class="lbl up">Ahorro del mes</div><div class="big">' + I.count(sv) + '</div><div class="flex">' + I.delta(sv, psv) + '<span class="sub">vs. mes anterior</span></div>'
-        + '<div class="minis">' + (cats.length ? cats.slice(0, 3).map(function (c) { return '<button class="mini tap" data-act="fxDrill" data-v="p-mov" data-m="' + ck + '"><b class="num mv">' + I.kfmt(c.v) + '</b><span>' + esc(c.k) + '</span></button>'; }).join('') : '<div class="mini" style="grid-column:1/-1"><span>Sin gastos este mes todavía</span></div>') + '</div>'
-        + '<div class="btnrow"><button class="btn dark" data-act="addPTx" data-type="egreso">' + ico('out') + 'Nuevo gasto</button><button class="btn ghost" data-act="nav" data-v="p-reporte">' + ico('chart') + 'Reportes</button></div></article>'
         + '<div class="kpis">'
         + hkpi('Saldo personal', 'wallet', I.count(scopeBal('personal')), '<span class="sub">' + accs.length + (accs.length === 1 ? ' cuenta' : ' cuentas') + '</span>', 2, true, tapK('p-cuentas', '', 'Ver mis cuentas'))
         + hkpi('Ingresos', 'in', I.count(pm.inc), I.delta(pm.inc, prev.inc), 3, false, tapK('p-mov', ck, 'Ver movimientos del mes'))
@@ -1357,6 +1354,9 @@
         + (cardList('personal').length ? hkpi('Deuda tarjetas', 'card', I.count(debtTotal('personal')), '<span class="sub">' + cardList('personal').length + ' tarjeta' + (cardList('personal').length === 1 ? '' : 's') + '</span>', 5, false, tapK('p-cuentas', '', 'Ver mis tarjetas')) : hkpi('Por pagar', 'clock', I.count(pendSum), '<span class="sub">' + pend.length + (pend.length === 1 ? ' pago pendiente' : ' pagos pendientes') + '</span>', 5, false, tapK('p-mov', '', 'Ver movimientos')))
         + '</div>'
         + '<article class="card sg s4 rev" style="--d:3"><div class="flex sb wrap"><h2 class="ct">Ingresos vs gastos</h2>' + legendIE() + '</div><p class="sub" style="margin:2px 0 8px">Velas de balance · toca o desliza para ver cada día</p><div class="chartbox">' + bars(ms, 'personal') + '</div></article>'
+        + '<article class="card sg s4 rev" style="--d:1"><div class="lbl up">Ahorro del mes</div><div class="big">' + I.count(sv) + '</div><div class="flex">' + I.delta(sv, psv) + '<span class="sub">vs. mes anterior</span></div>'
+        + '<div class="minis">' + (cats.length ? cats.slice(0, 3).map(function (c) { return '<button class="mini tap" data-act="fxDrill" data-v="p-mov" data-m="' + ck + '"><b class="num mv">' + I.kfmt(c.v) + '</b><span>' + esc(c.k) + '</span></button>'; }).join('') : '<div class="mini" style="grid-column:1/-1"><span>Sin gastos este mes todavía</span></div>') + '</div>'
+        + '<div class="btnrow"><button class="btn dark" data-act="addPTx" data-type="egreso">' + ico('out') + 'Nuevo gasto</button><button class="btn ghost" data-act="nav" data-v="p-reporte">' + ico('chart') + 'Reportes</button></div></article>'
         + (cardList('personal').length ? '<div class="s4 stack">' + miniCards('personal') + '</div>' : '')
         + '<article class="card sg ' + (cardList('personal').length ? 's8' : 's12') + ' rev" style="--d:6"><div class="flex sb" style="margin-bottom:8px"><h2 class="ct">Actividad reciente</h2><button class="btn sm ghost" data-act="nav" data-v="p-mov">Ver todo</button></div><div class="ul">' + actRows('personal') + '</div></article>'
         + budgetList() + fixedPanel('personal')
