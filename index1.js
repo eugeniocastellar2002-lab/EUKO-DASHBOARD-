@@ -597,7 +597,7 @@ const tcBigAct=el=>{const st=TC[el.dataset.id];if(!st)return;tcBigOpener=el;
   o.addEventListener('wheel',e=>{if(!e.target.closest('.tcb-card'))e.preventDefault()},{passive:false});o.addEventListener('touchmove',e=>{if(!e.target.closest('.tcb-card'))e.preventDefault()},{passive:false});
   document.body.appendChild(o);requestAnimationFrame(()=>requestAnimationFrame(()=>o.classList.add('on')));
   const x=o.querySelector('.tcb-x');x&&x.focus({preventScroll:true})};
-document.addEventListener('change',e=>{const t=e.target;if(t&&t.matches&&t.matches('select[name=clientId]')&&t.value){const w=t.parentNode.parentNode.querySelector('.newcli-w');if(w){const b=w.querySelector('.newcli');if(b&&!b.hidden){b.hidden=true;b.querySelectorAll('input').forEach(i=>i.value='');const a=w.querySelector('.addc');a.classList.remove('on');a.setAttribute('aria-expanded','false')}}}});
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.matches&&t.matches('select[name=clientId]')&&t.value){const w=t.parentNode.parentNode.querySelector('.newcli-w');if(w){const b=w.querySelector('.newcli');if(b&&!b.hidden){b.hidden=true;b.querySelectorAll('input[name=ncl_name]').forEach(i=>i.value='');const a=w.querySelector('.addc');a.classList.remove('on');a.setAttribute('aria-expanded','false')}}}});
 document.addEventListener('input',e=>{const i=e.target;if(i&&i.matches&&i.matches('[data-catq]')){const v=i.value.trim().toLowerCase();i.closest('.catq').querySelectorAll('.catchip').forEach(b=>b.classList.toggle('on',b.dataset.v.toLowerCase()===v))}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('tcbig')&&!document.querySelector('.ddmenu,.dpm')){e.stopPropagation();tcBigClose()}},true);
 (function(){
@@ -1336,16 +1336,13 @@ async function viewFile(id,isDraft){
 }
 function closeViewer(){const v=$('#viewer');if(!v||!v.classList.contains('open')){return false}v.classList.remove('open');v.innerHTML='';if(viewerUrl){URL.revokeObjectURL(viewerUrl);viewerUrl=''}if(!ov.classList.contains('open'))document.body.classList.remove('lock');return true}
 
-function clientForm(c,demoView){
-  const d=D(),isNew=!c;c=c||{};
-  const plans=[...new Set(['Básico','Pro','VIP'].concat(d.clients.map(x=>x.plan).filter(Boolean)))];
-  const hist=c.id?d.transactions.filter(x=>x.clientId===c.id).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8):[];
-  const tel=String(c.phone||'').replace(/[^\d+]/g,''),wa=waLink(c.phone);
-  if(!demoView){fOwner=c.id?'client:'+c.id:'';draft=[]}
-  return '<div class="mh"><h2 class="flex" style="gap:12px">'+(c.payEntity?logoHtml(c.payEntity,34):'')+'<span>'+(isNew?'Nuevo cliente':esc(c.name))+'</span></h2>'+xbtn+'</div>'
-  +(!isNew&&(tel||wa||c.email)?'<div class="qa">'+(tel?'<a class="btn sm ghost" href="tel:'+esc(tel)+'">'+ico('phone')+'Llamar</a>':'')+(wa?'<a class="btn sm ghost" href="'+esc(wa)+'" target="_blank" rel="noopener">'+ico('phone')+'WhatsApp</a>':'')+(c.email?'<a class="btn sm ghost" href="mailto:'+esc(c.email)+'">'+ico('mail')+'Correo</a>':'')+'</div>':'')
-  +(demoView?'<div class="banner" style="margin-bottom:12px"><span><b>Dato de ejemplo.</b> Solo lectura.</span></div>':'')
-  +'<form class="ef-form" data-form="'+(demoView?'demo':'client')+'" data-id="'+esc(c.id||'')+'" autocomplete="off"><div class="ef">'
+function ncSecs(){
+  const plans=[...new Set(['Básico','Pro','VIP'].concat(D().clients.map(x=>x.plan).filter(Boolean)))];
+  return clientSecs(null,true,false,plans).replace(/name="(status|notes|name)"/g,'name="ncl_$1"').replace(/ required/g,'');
+}
+function clientSecs(c,isNew,demoView,plans){
+  c=c||{};
+  return ''
   +fsec('Identidad',(demoView?'':'<div class="full">'+photoPicker(c.photo,c.name)+'</div>')
     +'<label class="fl full">Nombre completo<input name="name" required maxlength="80" value="'+esc(c.name)+'" placeholder="Nombre y apellido"></label>'
     +(demoView?'':'<label class="fl">Nombre interno<input name="alias" maxlength="40" value="'+esc(c.alias||'')+'" placeholder="Cómo lo identificas"></label><label class="fl">Código interno<input name="code" maxlength="24" value="'+esc(c.code||(isNew?nextCode():''))+'" placeholder="CL-001"></label>'))
@@ -1358,6 +1355,18 @@ function clientForm(c,demoView){
     +'<label class="fl full">Próximo pago<input name="nextPay" type="date" value="'+(c.nextPay||'')+'"></label>'
     +(!demoView&&window.EUKOX&&EUKOX.cobroField?EUKOX.cobroField(c,isNew):'')+entPicker('payEntity',c.payEntity,{label:'Medio de pago habitual del cliente',ph:'Escribe: Nequi, Bancolombia, Daviplata…'}))
   +fsec('Notas','<label class="fl full">Notas<textarea name="notes" maxlength="1000" placeholder="Preferencias, acuerdos, observaciones…">'+esc(c.notes)+'</textarea></label>')
+}
+function clientForm(c,demoView){
+  const d=D(),isNew=!c;c=c||{};
+  const plans=[...new Set(['Básico','Pro','VIP'].concat(d.clients.map(x=>x.plan).filter(Boolean)))];
+  const hist=c.id?d.transactions.filter(x=>x.clientId===c.id).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8):[];
+  const tel=String(c.phone||'').replace(/[^\d+]/g,''),wa=waLink(c.phone);
+  if(!demoView){fOwner=c.id?'client:'+c.id:'';draft=[]}
+  return '<div class="mh"><h2 class="flex" style="gap:12px">'+(c.payEntity?logoHtml(c.payEntity,34):'')+'<span>'+(isNew?'Nuevo cliente':esc(c.name))+'</span></h2>'+xbtn+'</div>'
+  +(!isNew&&(tel||wa||c.email)?'<div class="qa">'+(tel?'<a class="btn sm ghost" href="tel:'+esc(tel)+'">'+ico('phone')+'Llamar</a>':'')+(wa?'<a class="btn sm ghost" href="'+esc(wa)+'" target="_blank" rel="noopener">'+ico('phone')+'WhatsApp</a>':'')+(c.email?'<a class="btn sm ghost" href="mailto:'+esc(c.email)+'">'+ico('mail')+'Correo</a>':'')+'</div>':'')
+  +(demoView?'<div class="banner" style="margin-bottom:12px"><span><b>Dato de ejemplo.</b> Solo lectura.</span></div>':'')
+  +'<form class="ef-form" data-form="'+(demoView?'demo':'client')+'" data-id="'+esc(c.id||'')+'" autocomplete="off"><div class="ef">'
+  +clientSecs(c,isNew,demoView,plans)
   +(demoView?'':'<section class="vw-sec fsec nohead">'+filesBox('Comprobante de pago')+'</section>')+'</div>'
   +'<div class="mf">'+(isNew?'<span></span>':'<button type="button" class="btn ghost danger" data-act="delClient" data-id="'+esc(c.id)+'">'+ico('trash')+'Eliminar</button>')
   +'<div class="flex">'+(isNew?'':'<button type="button" class="btn dark" data-act="payClient" data-id="'+esc(c.id)+'">'+ico('card')+'Registrar pago</button>')+'<button class="btn pri" type="submit">Guardar</button></div></div></form>'
@@ -1381,7 +1390,7 @@ function txForm(x,type){
   +fsec('Detalles','<label class="fl full">Concepto<input name="concept" maxlength="120" value="'+esc(x.concept)+'" placeholder="Ej. Membresía de octubre"></label>'
     +'<div class="full catq"><label class="fl">Categoría<input name="category" data-catq maxlength="40" value="'+esc(x.category||'')+'" placeholder="Escribe o elige: Membresías, Publicidad…" autocomplete="off"></label><div class="catrow" role="group" aria-label="Categorías">'+cats.map(c=>'<button type="button" class="catchip'+((x.category||'')===c?' on':'')+'" data-act="catChip" data-v="'+esc(c)+'">'+esc(c)+'</button>').join('')+'</div></div>'+xo.nc
     +'<label class="fl full">Cliente (opcional)<select name="clientId"><option value="">Sin cliente</option>'+d.clients.map(c=>'<option value="'+esc(c.id)+'"'+(x.clientId===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label>'
-    +(isNew?'<div class="full newcli-w"><button type="button" class="catchip addc" data-act="newCli" aria-expanded="false">'+ico('plus')+'Nuevo cliente</button><div class="newcli" hidden><div class="nc-h">Cliente nuevo<button type="button" class="nc-x" data-act="newCli" aria-label="Cancelar">'+ico('x')+'</button></div><label class="fl">Nombre<input name="newcli" maxlength="80" placeholder="Nombre y apellido" autocomplete="off"></label><div class="nc-g"><label class="fl">Teléfono<input name="newclip" inputmode="tel" maxlength="24" placeholder="Opcional"></label><label class="fl">Cuota mensual<input name="newclif" data-money inputmode="numeric" placeholder="Opcional"></label></div></div></div>':''))
+    +(isNew?'<div class="full newcli-w"><button type="button" class="catchip addc" data-act="newCli" aria-expanded="false">'+ico('plus')+'Nuevo cliente</button><div class="newcli" hidden><div class="nc-h">Cliente nuevo<button type="button" class="nc-x" data-act="newCli" aria-label="Cancelar">'+ico('x')+'</button></div><div class="nc-secs">'+ncSecs()+'</div></div></div>':''))
   +fsec('Cuenta y estado',xo.acct+'<label class="fl">Estado<select name="status">'+['Completado','Pendiente'].map(s=>'<option'+((x.status||'Completado')===s?' selected':'')+'>'+s+'</option>').join('')+'</select></label>'+xo.code)
   +fsec('Método de pago','<div class="full"><div class="seg4" role="group" aria-label="Método de pago">'+METHODS.map(m=>'<button type="button" class="'+(method===m?'on':'')+'" data-act="method" data-v="'+m+'">'+(m==='Transferencia'?'Transfer.':m)+'</button>').join('')+'</div></div>'
     +'<div class="full" id="payWrap"'+(isPay?'':' hidden')+'>'+entPicker('entity',isPay?x.entity:'',{label:'Banco, billetera o comercio'})+'</div>'
@@ -1554,7 +1563,7 @@ const ACT={
   hwDn:el=>hwChange(st=>{const i=st.o.indexOf(el.dataset.k);if(i>=0&&i<st.o.length-1){[st.o[i+1],st.o[i]]=[st.o[i],st.o[i+1]]}}),
   hwTog:el=>hwChange(st=>{const k=el.dataset.k,i=st.h.indexOf(k);if(i>=0)st.h.splice(i,1);else st.h.push(k)}),
   hwReset:()=>{try{localStorage.removeItem(hwKey(hwView()))}catch(e){}if(ui.view===hwView())applyHome();const b=$('#hwedit');if(b)b.innerHTML=hwEditHtml();toast('Inicio restablecido')},
-  personal:()=>{closeQuick();if(PANE()&&isOpen(ovR)&&!curPanel){closeOverlay(true,'R');return}openOverlay(personalForm(),true,'','R')},
+  personal:()=>{closeQuick();if(PANE()&&isOpen(ovR)&&!curPanel&&$('#dkedit')){closeOverlay(true,'R');return}openOverlay(personalForm(),true,'','R')},
   pzBar:el=>{ACT.toggleBar(el);const b=$('#pzbeh');if(b)b.innerHTML=pzBehHtml()},
   pzVol:()=>{ACT.toggleVol();const b=$('#pzbeh');if(b)b.innerHTML=pzBehHtml()},
   dkUp:el=>{const a=dkItems().map(x=>x.k),i=a.indexOf(el.dataset.k);if(i>0){[a[i-1],a[i]]=[a[i],a[i-1]];dkSave(a)}},
@@ -1562,7 +1571,7 @@ const ACT={
   dkDel:el=>{const a=dkItems().map(x=>x.k);if(a.length<=DK_MIN)return;dkSave(a.filter(k=>k!==el.dataset.k))},
   dkAdd:el=>{const a=dkItems().map(x=>x.k);if(a.length>=DK_MAX||a.includes(el.dataset.k))return;a.push(el.dataset.k);dkSave(a)},
   dkReset:()=>{try{localStorage.removeItem(dkKey())}catch(e){}dkSave(dkCatalog().filter(x=>x.t==='v').map(x=>x.k));try{localStorage.removeItem(dkKey())}catch(e){}toast('Barra inferior restablecida')},
-  settings:()=>{closeQuick();if(PANE()&&isOpen(ovR)&&!curPanel){closeOverlay(true,'R');return}openOverlay(settingsForm(),true,'','R')},
+  settings:()=>{closeQuick();if(PANE()&&isOpen(ovR)&&!curPanel&&!$('#dkedit')){closeOverlay(true,'R');return}openOverlay(settingsForm(),true,'','R')},
   panel:el=>{closeQuick();openPanel(el.dataset.p)},
   syncChoice:el=>{const f=pendingChoice;pendingChoice=null;ovCloseCb=null;closeOverlay(true);if(f)f(el.dataset.v)},
   cloudNow:()=>{if(window.EUKOCloud)EUKOCloud.syncNow();toast('Sincronizando…')},
@@ -1579,7 +1588,7 @@ const ACT={
   editGoal:()=>{if(guardDemo())return;closeOverlay(true);openOverlay(goalForm())},
   catChip:el=>{const f=el.closest('.catq'),i=f.querySelector('[data-catq]');i.value=el.dataset.v;f.querySelectorAll('.catchip').forEach(b=>b.classList.toggle('on',b===el));i.dispatchEvent(new Event('input',{bubbles:true}));haptic('tap')},
   newCli:el=>{const w=el.closest('.newcli-w'),box=w.querySelector('.newcli'),btn=w.querySelector('.addc'),open=box.hidden;box.hidden=!open;btn.setAttribute('aria-expanded',open?'true':'false');btn.classList.toggle('on',open);
-    const sel=w.parentNode.querySelector('select[name=clientId]');if(open){if(sel){sel.value='';sel.dispatchEvent(new Event('change',{bubbles:true}))}box.classList.remove('in');void box.offsetWidth;box.classList.add('in');const i=box.querySelector('[name=newcli]');if(i)setTimeout(()=>i.focus({preventScroll:false}),60)}else{box.querySelectorAll('input').forEach(i=>i.value='')}haptic('tap')},
+    const sel=w.parentNode.querySelector('select[name=clientId]');if(open){if(sel){sel.value='';sel.dispatchEvent(new Event('change',{bubbles:true}))}box.classList.remove('in');void box.offsetWidth;box.classList.add('in');const i=box.querySelector('[name=ncl_name]');if(i)setTimeout(()=>i.focus({preventScroll:false}),60)}else{box.querySelectorAll('input[name=ncl_name]').forEach(i=>i.value='')}haptic('tap')},
   demoStart:()=>{try{localStorage.setItem('euko-demo','1')}catch(e){toast('No se pudo activar el modo demo');return}toast('Activando modo demo…');setTimeout(()=>location.reload(),350)},
   demoExit:()=>{try{localStorage.removeItem('euko-demo')}catch(e){}toast('Volviendo a tus datos…');setTimeout(()=>location.reload(),350)},
   demoReset:()=>{try{localStorage.removeItem(LS);localStorage.removeItem(LSB)}catch(e){}toast('Regenerando datos demo…');setTimeout(()=>location.reload(),350)},
@@ -1722,13 +1731,14 @@ document.addEventListener('submit',async e=>{
   }else if(k==='tx'){
     const amt=numOnly(v.amount);if(!amt){toast('Escribe un monto mayor a cero');return}
     if(!isDate(v.date)){toast('Escribe una fecha válida');return}
+    if(str(v.ncl_name)&&(v.joined&&!isDate(v.joined)||v.nextPay&&!isDate(v.nextPay))){toast('Revisa las fechas del cliente nuevo');return}
     const old=S.transactions.find(c=>c.id===f.dataset.id)||{},tid=f.dataset.id||uid();
     const method=METHODS.indexOf(v.method)>=0?v.method:'';
     const entity=method==='Crédito'?resolveEnt(v.credEntity):(method==='Transferencia'||method==='Tarjeta')?resolveEnt(v.entity):'';
     const sb=f.querySelector('[type=submit]');if(sb)sb.disabled=true;
     let xs={};if(window.EUKOX&&EUKOX.txSave){xs=EUKOX.txSave(v,old,tid);if(xs.error){if(sb)sb.disabled=false;toast(xs.error);return}}
     const metas=draft.length?await flushDraft('tx:'+tid):[];
-    snap();let cliId=v.clientId||'';const ncn=str(v.newcli).slice(0,80);if(ncn){cliId=uid();upsert('clients',{id:cliId,name:ncn,phone:str(v.newclip).slice(0,24),email:'',plan:'',fee:numOnly(v.newclif),status:'Activo',joined:today(),nextPay:'',notes:'',payEntity:'',photo:'',alias:'',code:''})}
+    snap();let cliId=v.clientId||'';const ncn=str(v.ncl_name).slice(0,80);if(ncn){cliId=uid();upsert('clients',Object.assign({id:cliId,name:ncn,phone:str(v.phone),email:str(v.email),plan:str(v.plan),fee:numOnly(v.fee),status:STATUS_C.indexOf(v.ncl_status)>=0?v.ncl_status:'Activo',joined:v.joined||today(),nextPay:v.nextPay||'',notes:str(v.ncl_notes),payEntity:resolveEnt(v.payEntity).slice(0,40),photo:okPhoto(v.photo),alias:str(v.alias).slice(0,40),code:str(v.code).slice(0,24)},window.EUKOX&&EUKOX.cobroSave?EUKOX.cobroSave(v,{}):{}))}
     upsert('transactions',Object.assign({},old,xs.fields||{},{id:tid,type:v.type==='egreso'?'egreso':'ingreso',amount:amt,date:v.date,concept:str(v.concept),category:str(v.category)||'Otros',status:v.status==='Pendiente'?'Pendiente':'Completado',clientId:cliId,method,entity:entity.slice(0,40),installments:method==='Crédito'?Math.min(60,numOnly(v.installments)):0}));
     S.files.push(...metas);
     closeOverlay(true);commit(f.dataset.id?'Movimiento actualizado':(ncn?(v.type==='egreso'?'Egreso registrado · cliente creado':'Ingreso registrado · cliente creado'):(v.type==='egreso'?'Egreso registrado':'Ingreso registrado')),true);
@@ -1744,6 +1754,16 @@ document.addEventListener('submit',async e=>{
   }
 });
 
+/* PC: clic en una zona vacía de la página cierra los paneles (sin depender de la X) */
+document.addEventListener('click',e=>{
+  if(!PANE()||e.button||!(isOpen(ov)||isOpen(ovR))||!e.isTrusted)return;
+  const t=e.target;if(!t||!t.isConnected||!t.closest)return;
+  if(t.closest('.modal,#viewer,.ddmenu,.dpm,.thmenu,.pf-menu,.moremenu,.quick,.toast,#tcbig,.top,.dockwrap,.hecho,[data-act],button,a,input,select,textarea,label,summary,tr,.li,.card,.kpi,.chip,svg'))return;
+  if(!t.closest('#view,.stage,.shell,.app,body'))return;
+  if(isOpen(ov)){curSide='L';ACT.close()}
+  if(isOpen(ovR)){curSide='R';ACT.close()}
+  curSide='';
+});
 /* hoja inferior: se cierra arrastrándola hacia abajo, con inercia (celular) */
 let noGhost=false;
 (function(){
@@ -1865,7 +1885,7 @@ function applySkin(){
 function setTheme(t){
   if(t)document.documentElement.setAttribute('data-theme',t);
   const dark=t?t==='dark':!matchMedia('(prefers-color-scheme: light)').matches;
-  const b=$('#themebtn');if(b)b.innerHTML=ico('gear');
+  const b=$('#themebtn');if(b)b.innerHTML=ico('gear');const pb=$('#perbtn');if(pb)pb.innerHTML=ico('palette');
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=SKIN==='noir'?(TONE==='amoled'?'#000000':'#090b0a'):SKIN==='mozta'?'#0b0a0c':SKIN==='marfil'?(TONE==='cielo'?'#eaf1fc':'#f2efe7'):dark?'#050506':'#e5e7eb';
 }
 function pickTheme(v){
@@ -2386,7 +2406,8 @@ function barOn(k){try{return localStorage.getItem(k)!=='0'}catch(e){return true}
 (function(){let ly=scrollY,tk=0;const r=document.documentElement,mob=()=>matchMedia('(max-width:700px)').matches;
   addEventListener('scroll',()=>{if(tk)return;tk=requestAnimationFrame(()=>{tk=0;const y=Math.max(0,scrollY),dy=y-ly;
     if(!mob()){r.classList.remove('hd-dock','top-open');ly=y;return}
-    if(Math.abs(dy)>9){const dn=dy>0&&y>70;r.classList.toggle('hd-dock',dn&&barOn('euko-hdd'));closeTop();ly=y}
+    const mx=document.documentElement.scrollHeight-innerHeight;if(scrollY<0||scrollY>mx+1){return}
+    if(Math.abs(dy)>16){const dn=dy>0&&y>90;const want=dn&&barOn('euko-hdd');if(want!==r.classList.contains('hd-dock'))r.classList.toggle('hd-dock',want);if(Math.abs(dy)>16)closeTop();ly=y}
     if(y<30)r.classList.remove('hd-dock');
     if(innerHeight+y>=document.documentElement.scrollHeight-4)r.classList.remove('hd-dock')})},{passive:true});
   function closeTop(){if(!r.classList.contains('top-open'))return;r.classList.remove('top-open');document.querySelectorAll('.vlogo').forEach(l=>l.setAttribute('aria-expanded','false'))}
