@@ -3030,3 +3030,27 @@ a,button,[data-act],.tap,select,summary{touch-action:manipulation;-webkit-tap-hi
   .dock .dk,.mpill,#morebtn{transition-duration:.18s}
 }
 @media (hover:none){html{scroll-behavior:auto}}
+/* 91 · 2.4.9b: vidrio más transparente; sin franja negra al deslizar */
+.card.sg,.kpi.sg{contain:none!important}
+@media (max-width:900px){
+  :root{--blur:12px}
+  .sg{-webkit-backdrop-filter:blur(5px) saturate(1.3)!important;backdrop-filter:blur(5px) saturate(1.3)!important}
+  :root:not([data-skin]):not(.lgx) .dock.glass{-webkit-backdrop-filter:blur(9px) saturate(190%) brightness(1.08)!important;backdrop-filter:blur(9px) saturate(190%) brightness(1.08)!important}
+  :root:not([data-skin]):not([data-theme="light"]) .dock.glass{--lg-tint:rgba(9,13,24,.06)}
+  .bg{top:-80px;bottom:-80px;height:auto}
+}
+/* 91 · 2.4.9b */
+/* indicador de acumulado dentro de la gráfica: azul (como AMOLED) en Personal oscuro */
+:root[data-mode="personal"][data-theme="dark"]:not([data-skin]){--tcacc:#3b82ff}
+@media (prefers-color-scheme:dark){:root[data-mode="personal"]:not([data-theme]):not([data-skin]){--tcacc:#3b82ff}}
+/* dock y barra: un poco menos de desenfoque y más transparente en móvil */
+@media (max-width:900px){
+  :root:not([data-skin]) .dock.glass{-webkit-backdrop-filter:blur(7px) saturate(170%)!important;backdrop-filter:blur(7px) saturate(170%)!important;--lg-tint:rgba(9,13,24,.06)}
+  :root:not([data-skin])[data-theme="light"] .dock.glass{--lg-tint:rgba(255,255,255,0)}
+  .sg{-webkit-backdrop-filter:blur(6px) saturate(1.25);backdrop-filter:blur(6px) saturate(1.25)}
+  /* sin parpadeo ni franja negra al desplazar */
+  .dockwrap{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+  .dock.glass{will-change:auto!important;transform:none!important}
+  .card.sg,.kpi.sg{contain:none}
+}
+@media (hover:none){:root.lgx:not([data-skin]) .dock.glass{-webkit-backdrop-filter:blur(7px) saturate(170%)!important;backdrop-filter:blur(7px) saturate(170%)!important}}
