@@ -2977,3 +2977,56 @@ svg.tcs .tcz0 text{fill:#f2c94c;font:700 10.5px var(--f-b);paint-order:stroke}
   html .top #morebtn{left:0}
   html .top #profilebtn{left:94px}
 }
+/* 86 · 2.4.9 hoja inferior con gesto */
+@media (max-width:700px){
+  #overlay.open{background:color-mix(in srgb,var(--dim) calc(var(--dimk,1)*100%),transparent)}
+  .modal{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+}
+/* 87 · botón de valores: solo ojo */
+@media (max-width:700px){
+  .mpill{width:34px;height:34px;padding:0;border-radius:50%;justify-content:center;right:12px}
+  .mpill .i{width:17px;height:17px}
+  .mpill b{display:none}
+  .is-demo .mpill{top:auto}
+  .is-demo .vhead{padding-top:0}
+}
+/* 88 · 2.4.9 fondo liquid glass más visible + refracción del dock también en móvil (Chromium) */
+:root:not([data-skin]){--orb-o1:.5;--orb-o2:.44;--blob-o:.36;--blob1:#3f6bff;--blob2:#14b88a;--blob3:#8a5cff;--blob4:#e0a040;
+  --card-bg:linear-gradient(150deg,rgba(24,24,29,.4),rgba(14,14,18,.28))}
+:root:not([data-skin])[data-theme="light"]{--orb-o1:.5;--orb-o2:.44;--blob-o:.95;--blob1:#8fb4ff;--blob2:#7fe0c0;--blob3:#c3a8f5;--blob4:#ffc98a;
+  --card-bg:linear-gradient(150deg,rgba(255,255,255,.5),rgba(255,255,255,.26))}
+@media (prefers-color-scheme:light){:root:not([data-skin]):not([data-theme="dark"]){--orb-o1:.5;--orb-o2:.44;--blob-o:.95;--blob1:#8fb4ff;--blob2:#7fe0c0;--blob3:#c3a8f5;--blob4:#ffc98a;
+  --card-bg:linear-gradient(150deg,rgba(255,255,255,.5),rgba(255,255,255,.26))}}
+:root.lgx:not([data-skin]) .dock.glass{-webkit-backdrop-filter:url(#lg-dock) var(--lg-fx)!important;backdrop-filter:url(#lg-dock) var(--lg-fx)!important}
+@media (max-width:900px){
+  :root:not([data-skin]) .dock.glass{background:var(--lg-sp),var(--lg-bg),var(--lg-tint)!important;border:1px solid var(--lg-bd)!important;box-shadow:var(--lg-sh)!important;--lg-tint:rgba(9,13,24,.12)}
+  :root:not([data-skin])[data-theme="light"] .dock.glass{--lg-tint:rgba(255,255,255,0)}
+  :root:not([data-skin]):not(.lgx) .dock.glass{-webkit-backdrop-filter:blur(14px) saturate(190%) brightness(1.08)!important;backdrop-filter:blur(14px) saturate(190%) brightness(1.08)!important}
+}
+/* 89 · 2.4.9 inicio personalizable + widgets uniformes en móvil */
+.hw-off{display:none!important}
+.grid.hcust{grid-auto-flow:row dense}
+.dkr.off{opacity:.55}
+@media (max-width:700px){
+  .grid>.kpis{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:12px;overflow:visible;margin:0;padding:0;scroll-snap-type:none}
+  .grid>.kpis>.kpi{flex:none;max-width:none;min-width:0;min-height:0;aspect-ratio:1.28/1;padding:13px 14px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:4px;border-radius:24px}
+  .grid>.kpis>.kpi .top2{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+  .grid>.kpis>.kpi .lbl{font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .grid>.kpis>.kpi .ico{flex:none;width:30px;height:30px;border-radius:10px;display:grid;place-items:center}
+  .grid>.kpis>.kpi .ico svg{width:16px;height:16px}
+  .grid>.kpis>.kpi.hero .ico{background:rgba(20,24,40,.09)!important;color:#1c2030!important}
+  .grid>.kpis>.kpi .mid{font-size:clamp(19px,5.9vw,25px);line-height:1.05;letter-spacing:-.03em;white-space:nowrap;margin:0}
+  .grid>.kpis>.kpi>.sub,.grid>.kpis>.kpi>.delta,.grid>.kpis>.kpi>span:last-child{font-size:12px;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+#overlay .modal.glass,#overlayR .modal.glass{background:color-mix(in srgb,var(--bg2) 93%,transparent)}
+/* 90 · 2.4.9 fluidez */
+a,button,[data-act],.tap,select,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.mpill{z-index:30!important}
+@media (hover:none),(max-width:700px){
+  .sg{-webkit-backdrop-filter:blur(8px) saturate(1.3);backdrop-filter:blur(8px) saturate(1.3)}
+  .card.sg,.kpi.sg{contain:layout style}
+  #view{overscroll-behavior-y:none}
+  .modal{will-change:transform;backface-visibility:hidden}
+  .dock .dk,.mpill,#morebtn{transition-duration:.18s}
+}
+@media (hover:none){html{scroll-behavior:auto}}
