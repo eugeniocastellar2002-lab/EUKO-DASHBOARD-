@@ -532,26 +532,108 @@
       pdfFinish(d, LG);
       download(d.build(), 'EUKO-comprobante-' + (r.code || id) + '.pdf'); I.toast('Comprobante PDF generado');
     }
-    async function payPdf(aid, cid) {
+  /* ============================== Generador de código QR (modo byte, UTF-8) ============================== */
+  var QR = (function () {
+    var ECCW = { L: [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30], M: [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28] };
+    var NBLK = { L: [-1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25], M: [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49] };
+    var FMT = { L: 1, M: 0 };
+    function rawModules(v) { var r = (16 * v + 128) * v + 64; if (v >= 2) { var n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; }
+    function dataCw(v, e) { return Math.floor(rawModules(v) / 8) - ECCW[e][v] * NBLK[e][v]; }
+    function rsDiv(deg) { var r = [], i, j; for (i = 0; i < deg - 1; i++) r.push(0); r.push(1); var root = 1; for (i = 0; i < deg; i++) { for (j = 0; j < r.length; j++) { r[j] = mul(r[j], root); if (j + 1 < r.length) r[j] ^= r[j + 1]; } root = mul(root, 2); } return r; }
+    function mul(x, y) { var z = 0; for (var i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z & 255; }
+    function rsRem(data, div) { var r = div.map(function () { return 0; }); data.forEach(function (b) { var f = b ^ r.shift(); r.push(0); div.forEach(function (c, i) { r[i] ^= mul(c, f); }); }); return r; }
+    function utf8(s) { return Array.prototype.slice.call(new TextEncoder().encode(s)); }
+    function bits(arr, val, len) { for (var i = len - 1; i >= 0; i--) arr.push((val >>> i) & 1); }
+    function encode(text, ecl) {
+      ecl = ecl || 'M'; var bytes = utf8(text), v, cap;
+      for (v = 1; v <= 40; v++) { cap = dataCw(v, ecl) * 8; var need = 4 + (v < 10 ? 8 : 16) + bytes.length * 8; if (need <= cap) break; }
+      if (v > 40) { if (ecl === 'M') return encode(text, 'L'); return null; }
+      var b = []; bits(b, 4, 4); bits(b, bytes.length, v < 10 ? 8 : 16); bytes.forEach(function (x) { bits(b, x, 8); });
+      cap = dataCw(v, ecl) * 8; bits(b, 0, Math.min(4, cap - b.length)); while (b.length % 8) b.push(0);
+      for (var pad = 0xEC; b.length < cap; pad ^= 0xEC ^ 0x11) bits(b, pad, 8);
+      var data = []; for (var i = 0; i < b.length; i += 8) { var x = 0; for (var k = 0; k < 8; k++) x = (x << 1) | b[i + k]; data.push(x); }
+      var nb = NBLK[ecl][v], ec = ECCW[ecl][v], raw = Math.floor(rawModules(v) / 8), ns = nb - raw % nb, sl = Math.floor(raw / nb), div = rsDiv(ec), blocks = [], off = 0;
+      for (i = 0; i < nb; i++) { var dl = sl - ec + (i < ns ? 0 : 1), d = data.slice(off, off + dl); off += dl; var e = rsRem(d, div); if (i < ns) d.push(0); blocks.push({ d: d, e: e, dl: dl }); }
+      var out = []; for (i = 0; i < sl - ec + 1; i++) blocks.forEach(function (bl, j) { if (i !== sl - ec || j >= ns) out.push(bl.d[i]); });
+      for (i = 0; i < ec; i++) blocks.forEach(function (bl) { out.push(bl.e[i]); });
+      return build(v, ecl, out);
+    }
+    function build(v, ecl, cw) {
+      var n = v * 4 + 17, m = [], f = [], r, c;
+      for (r = 0; r < n; r++) { m.push(new Array(n).fill(false)); f.push(new Array(n).fill(false)); }
+      function set(x, y, d) { m[y][x] = d; f[y][x] = true; }
+      for (i = 0; i < n; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+      var i; function finder(x, y) { for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) { var d = Math.max(Math.abs(dx), Math.abs(dy)), xx = x + dx, yy = y + dy; if (xx >= 0 && xx < n && yy >= 0 && yy < n) set(xx, yy, d !== 2 && d !== 4); } }
+      finder(3, 3); finder(n - 4, 3); finder(3, n - 4);
+      var al = []; if (v > 1) { var na = Math.floor(v / 7) + 2, st = v === 32 ? 26 : Math.ceil((v * 4 + 4) / (na * 2 - 2)) * 2; al = [6]; for (var p = n - 7; al.length < na; p -= st) al.splice(1, 0, p); }
+      al.forEach(function (ay, a) { al.forEach(function (ax, b) { if ((a === 0 && b === 0) || (a === 0 && b === al.length - 1) || (a === al.length - 1 && b === 0)) return; for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) set(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }); });
+      function fmt(mask) { var d = (FMT[ecl] << 3) | mask, rem = d; for (var k = 0; k < 10; k++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537); var bitsv = ((d << 10) | rem) ^ 0x5412; function g(k) { return ((bitsv >>> k) & 1) !== 0; }
+        for (k = 0; k <= 5; k++) set(8, k, g(k)); set(8, 7, g(6)); set(8, 8, g(7)); set(7, 8, g(8)); for (k = 9; k < 15; k++) set(14 - k, 8, g(k));
+        for (k = 0; k < 8; k++) set(n - 1 - k, 8, g(k)); for (k = 8; k < 15; k++) set(8, n - 15 + k, g(k)); set(8, n - 8, true); }
+      fmt(0);
+      if (v >= 7) { var rem = v; for (i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25); var vb = (v << 12) | rem; for (i = 0; i < 18; i++) { var bt = ((vb >>> i) & 1) !== 0, a = n - 11 + i % 3, bb = Math.floor(i / 3); set(a, bb, bt); set(bb, a, bt); } }
+      var bi = 0; for (var right = n - 1; right >= 1; right -= 2) { if (right === 6) right = 5; for (var vert = 0; vert < n; vert++) for (var j = 0; j < 2; j++) { var x = right - j, up = ((right + 1) & 2) === 0, y = up ? n - 1 - vert : vert; if (!f[y][x] && bi < cw.length * 8) { m[y][x] = ((cw[bi >>> 3] >>> (7 - (bi & 7))) & 1) !== 0; bi++; } } }
+      var best = -1, bestP = 1e9, bm = null;
+      for (var mask = 0; mask < 8; mask++) { var t = m.map(function (row) { return row.slice(); }); apply(t, f, mask, n); var ms = m; m = t; fmt(mask); var pen = penalty(m, n); if (pen < bestP) { bestP = pen; best = mask; bm = m.map(function (row) { return row.slice(); }); } m = ms; }
+      return bm;
+    }
+    function apply(m, f, mask, n) { for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) { var inv; switch (mask) { case 0: inv = (x + y) % 2 === 0; break; case 1: inv = y % 2 === 0; break; case 2: inv = x % 3 === 0; break; case 3: inv = (x + y) % 3 === 0; break; case 4: inv = (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; break; case 5: inv = x * y % 2 + x * y % 3 === 0; break; case 6: inv = (x * y % 2 + x * y % 3) % 2 === 0; break; default: inv = ((x + y) % 2 + x * y % 3) % 2 === 0; } if (!f[y][x] && inv) m[y][x] = !m[y][x]; } }
+    function penalty(m, n) {
+      var res = 0, x, y, k;
+      function runs(get) { var p = 0; for (var a = 0; a < n; a++) { var rl = 1, prev = get(a, 0); for (var b = 1; b < n; b++) { var cur = get(a, b); if (cur === prev) { rl++; if (rl === 5) p += 3; else if (rl > 5) p++; } else { rl = 1; prev = cur; } } } return p; }
+      res += runs(function (a, b) { return m[a][b]; }) + runs(function (a, b) { return m[b][a]; });
+      for (y = 0; y < n - 1; y++) for (x = 0; x < n - 1; x++) { var c = m[y][x]; if (c === m[y][x + 1] && c === m[y + 1][x] && c === m[y + 1][x + 1]) res += 3; }
+      var pat = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0], pat2 = pat.slice().reverse();
+      function fnd(get) { var p = 0; for (var a = 0; a < n; a++) for (var b = 0; b + 11 <= n; b++) { var o1 = true, o2 = true; for (k = 0; k < 11; k++) { var val = get(a, b + k) ? 1 : 0; if (val !== pat[k]) o1 = false; if (val !== pat2[k]) o2 = false; if (!o1 && !o2) break; } if (o1) p += 40; if (o2) p += 40; } return p; }
+      res += fnd(function (a, b) { return m[a][b]; }) + fnd(function (a, b) { return m[b][a]; });
+      var dark = 0; m.forEach(function (row) { row.forEach(function (d) { if (d) dark++; }); }); var tot = n * n; res += (Math.ceil(Math.abs(dark * 20 - tot * 10) / tot) - 1) * 10;
+      return res;
+    }
+    return { encode: encode };
+  })();
+
+    async function payPdf(aid, cid, share) {
       var ca = window.EUKOX && EUKOX.cobro ? EUKOX.cobro.acc(aid) : null; if (!ca) { I.toast('Esa cuenta no está disponible'); return; }
       var c = cid ? S.clients.filter(function (x) { return x.id === cid; })[0] : null, LG = await logos(), d = new PDF(), M = 40, W = d.W - M * 2;
       pdfHeader(d, LG, 'Datos de pago', 'Negocio', (c && c.code) || ca.a.code || 'EUKO');
       var y = 146, col = '#12a566', hh = 112;
       d.shadowBox(M, y, W, hh, 18); d.clip(M, y, W, hh, 18); d.rect(M, y, 8, hh, { fill: col }); d.circle(M + W - 20, y + 10, 90, { fill: col, a: 0.07 }); d.unclip();
-      if (c && c.fee) { d.text(M + 30, y + 30, 'CUOTA MENSUAL', 8.5, { b: 1, c: '#6b7585' }); d.text(M + 30, y + 74, copRaw(c.fee), 34, { b: 1, c: col }); d.text(M + 30, y + 96, d.fit(c.name + (c.plan ? '  ·  Plan ' + c.plan : ''), 11, W - 60), 11, { c: '#374151' }); }
-      else { d.text(M + 30, y + 30, 'CUENTA PARA TRANSFERIR', 8.5, { b: 1, c: '#6b7585' }); d.text(M + 30, y + 70, d.fit(ca.name, 26, W - 60, true), 26, { b: 1, c: '#0f172a' }); d.text(M + 30, y + 94, ca.a.tipo || 'Cuenta de cobro', 11, { c: '#374151' }); }
+      if (c && c.fee) { d.text(M + 30, y + 30, 'CUOTA MENSUAL', 8.5, { b: 1, c: '#6b7585' }); d.text(M + 30, y + 74, copRaw(c.fee), 34, { b: 1, c: col }); d.text(M + 30, y + 96, d.fit(c.name + (c.plan ? '  ·  Plan ' + c.plan : ''), 11, W - 60), 11, { c: '#4b5563' }); }
+      else { d.text(M + 30, y + 30, 'CUENTA PARA TRANSFERIR', 8.5, { b: 1, c: '#6b7585' }); d.text(M + 30, y + 70, d.fit(ca.name, 26, W - 60, true), 26, { b: 1, c: '#0f172a' }); d.text(M + 30, y + 94, ca.a.tipo || 'Cuenta de cobro', 11, { c: '#4b5563' }); }
       y += hh + 16;
-      var rh = 34, bh = 46 + ca.rows.length * rh;
+      var n = Math.max(1, ca.rows.length), rh = Math.max(24, Math.min(34, (262 - 46) / n)), bh = 46 + n * rh;
       d.shadowBox(M, y, W, bh, 16); d.rect(M + 16, y + 16, 3.5, 12, { fill: col, r: 1.7 }); d.text(M + 26, y + 26, 'Transfiere a esta cuenta', 11.5, { b: 1, c: '#0f172a' });
-      ca.rows.forEach(function (row, i) { var yy = y + 40 + i * rh; if (i % 2 === 0) d.rect(M + 8, yy, W - 16, rh, { fill: '#f5f7fa', r: 8 }); d.text(M + 22, yy + 21, row[0], 9.5, { c: '#6b7585' }); d.text(M + W - 22, yy + 21, d.fit(row[1], 13, W - 170, true), 13, { b: 1, c: '#0f172a', align: 'right' }); });
-      y += bh + 18;
+      ca.rows.forEach(function (row, i) { var yy = y + 40 + i * rh; if (i % 2 === 0) d.rect(M + 8, yy, W - 16, rh, { fill: '#f5f7fa', r: 8 }); d.text(M + 22, yy + rh / 2 + 3.5, row[0], 9.5, { c: '#6b7585' }); d.text(M + W - 22, yy + rh / 2 + 3.5, d.fit(String(row[1]), 11, W - 190, true), 11, { b: 1, c: '#0f172a', align: 'right' }); });
+      y += bh + 14;
+      /* código QR con los datos (se escanea y queda el texto listo para copiar) */
+      var qm = QR.encode(ca.text, 'M'), qh = 138;
+      d.shadowBox(M, y, W, qh, 16);
+      if (qm) {
+        var qn = qm.length, qs = 112 / (qn + 6), qx = M + 18, qy = y + (qh - 112) / 2;
+        d.rect(qx - 4, qy - 4, 120, 120, { fill: '#ffffff', r: 10 }); d.rect(qx - 4, qy - 4, 120, 120, { stroke: '#e3e8ef', lw: 0.8, r: 10 });
+        qm.forEach(function (row, ry) { var rx = 0; while (rx < qn) { if (!row[rx]) { rx++; continue; } var st = rx; while (rx < qn && row[rx]) rx++; d.rect(qx + (3 + st) * qs - 0.15, qy + (3 + ry) * qs - 0.15, (rx - st) * qs + 0.3, qs + 0.3, { fill: '#0a0a0b' }); } });
+      }
+      var tx2 = M + 18 + 128;
+      d.rect(tx2, y + 30, 3.5, 12, { fill: col, r: 1.7 });
+      d.text(tx2 + 10, y + 40, 'Escanea para copiar los datos', 12, { b: 1, c: '#0f172a' });
+      d.text(tx2, y + 62, 'Apunta la cámara de tu celular al código y verás los datos', 9, { c: '#6b7585' });
+      d.text(tx2, y + 75, 'de la cuenta listos para copiar o compartir.', 9, { c: '#6b7585' });
+      d.rect(tx2, y + 90, 156, 24, { fill: '#eaf8f1', r: 12 }); d.text(tx2 + 78, y + 105.5, 'Pago seguro · verifica el titular', 8.2, { b: 1, c: '#0b7a4b', align: 'center' });
+      y += qh + 14;
       d.rect(M, y, W, 44, { fill: '#0a0a0b', r: 10 });
       d.text(M + 16, y + 19, 'Cuando hagas el pago, envíanos el comprobante para registrarlo.', 8.8, { c: '#e5e9ef' });
       d.text(M + 16, y + 33, 'Verifica el titular y el número antes de confirmar la transferencia.', 8, { c: '#aab3c0' });
       pdfFinish(d, LG);
-      download(d.build(), 'EUKO-datos-de-pago-' + String((c ? c.name : ca.name) || 'cuenta').replace(/[^\w\-]+/g, '_').slice(0, 30) + '.pdf'); I.toast('PDF de pago generado');
+      var fname = 'EUKO-datos-de-pago-' + String((c ? c.name : ca.name) || 'cuenta').replace(/[^\w\-]+/g, '_').slice(0, 30) + '.pdf', bytes = d.build();
+      if (share && window.File && navigator.canShare && navigator.share) {
+        try {
+          var file = new File([bytes], fname, { type: 'application/pdf' });
+          if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Datos de pago · EUKO', text: 'Datos para realizar tu pago' }); I.toast('PDF compartido'); return; }
+        } catch (e) { if (e && e.name === 'AbortError') return; }
+      }
+      download(bytes, fname); I.toast(share ? 'PDF listo para compartir' : 'PDF de pago generado');
     }
-    ACT.cobPdf = function (el) { payPdf(el.dataset.a, el.dataset.c).catch(function (e) { console.error(e); I.toast('No se pudo generar el PDF'); }); };
+    ACT.cobPdf = function (el) { payPdf(el.dataset.a, el.dataset.c, true).catch(function (e) { console.error(e); I.toast('No se pudo generar el PDF'); }); };
     ACT.expRow = function (el) { exportTx(el.dataset.k, el.dataset.id).catch(function (e) { console.error(e); I.toast('No se pudo generar el comprobante'); }); };
   });
 })();
