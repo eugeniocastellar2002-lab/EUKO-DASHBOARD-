@@ -537,7 +537,7 @@ function tcInner(id){
     const lbl=st.wd?b.name.slice(0,3):st.fecha&&D.tf==='MES'?String(+b.s.split('-')[2]):b.mon?mTiny(b.s):dTiny(b.s);
     s+='<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle">'+lbl+'</text>'}
   let li=n-1;while(li>0&&bk[li].fut)li--;const L=bk[li],ly=Math.max(pt,Math.min(pt+ph,y(L.c)));
-  s+='<line class="tl" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+ly+'" y2="'+ly+'" stroke="var(--acc,#6c4dff)" stroke-dasharray="3 3" stroke-opacity=".7"/><rect x="'+(W-pr+1)+'" y="'+(ly-8)+'" width="'+(pr-1)+'" height="16" rx="5" fill="var(--acc,#6c4dff)"/><text x="'+(W-pr+1+(pr-1)/2)+'" y="'+(ly+3.5)+'" text-anchor="middle" class="tagt">'+kfmt(L.c)+'</text>'
+  s+='<line class="tl" x1="'+pl+'" x2="'+(W-pr)+'" y1="'+ly+'" y2="'+ly+'" stroke="var(--tcacc,var(--acc,#6c4dff))" stroke-dasharray="3 3" stroke-opacity=".7"/><rect x="'+(W-pr+1)+'" y="'+(ly-8)+'" width="'+(pr-1)+'" height="16" rx="5" fill="var(--tcacc,var(--acc,#6c4dff))"/><text x="'+(W-pr+1+(pr-1)/2)+'" y="'+(ly+3.5)+'" text-anchor="middle" class="tagt">'+kfmt(L.c)+'</text>'
    +'<g class="tcz0"><rect x="'+(W-pr+1)+'" y="'+(zy-8)+'" width="'+(pr-1)+'" height="16" rx="5"/><text x="'+(W-pr+1+(pr-1)/2)+'" y="'+(zy+3.5)+'" text-anchor="middle">'+(zin?'0':(y(0)<pt?'0 ↑':'0 ↓'))+'</text></g>'
    +'<line class="tcx" x1="0" x2="0" y1="'+pt+'" y2="'+(H-pb)+'" style="opacity:0"/>';
   return s;
@@ -2357,7 +2357,7 @@ document.addEventListener('keydown',e=>{
       const u=lgMap(Math.max(8,w>>1),Math.max(8,h>>1),r/2,bz/2);fi.setAttribute('href',u);fi.setAttributeNS('http://www.w3.org/1999/xlink','href',u)};
     let st=0;new ResizeObserver(()=>{run();clearTimeout(st);st=setTimeout(run,120)}).observe(el);run();jobs.push(run)}
   function enable(){
-    if(!isChromium){root.classList.remove('lgx');return}
+    if(!isChromium||matchMedia('(hover:none)').matches){root.classList.remove('lgx');return}
     const top=document.querySelector('.top.glass'),dock=document.querySelector('.dock.glass');
     if(!top||!dock)return;
     if(!enable.done){enable.done=1;setup(top,'top',32,22);setup(dock,'dock',24,18)}
