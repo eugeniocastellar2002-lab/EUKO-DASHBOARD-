@@ -1864,7 +1864,7 @@ const THEMES=[
   ['liquid-light','Liquid Glass','Cristal líquido · claro','liquid','light'],
   ['noir','Noir','Plano oscuro · verde EUKO','noir'],
   ['marfil','Marfil','Plano claro · esmeralda','marfil'],
-  ['mozta','Mozta','Plano oscuro · mostaza y morado','mozta'],
+  ['mozta','Mozta','Negro puro · detalles violeta','mozta'],
   ['amoled','AMOLED','Negro puro · detalles azules','noir','dark','amoled'],
   ['cielo','Cielo','Plano claro · detalles azules','marfil','light','cielo']
 ];
@@ -1886,7 +1886,7 @@ function setTheme(t){
   if(t)document.documentElement.setAttribute('data-theme',t);
   const dark=t?t==='dark':!matchMedia('(prefers-color-scheme: light)').matches;
   const b=$('#themebtn');if(b)b.innerHTML=ico('gear');const pb=$('#perbtn');if(pb)pb.innerHTML=ico('palette');
-  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=SKIN==='noir'?(TONE==='amoled'?'#000000':'#090b0a'):SKIN==='mozta'?'#0b0a0c':SKIN==='marfil'?(TONE==='cielo'?'#eaf1fc':'#f2efe7'):dark?'#050506':'#e5e7eb';
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=SKIN==='noir'?(TONE==='amoled'?'#000000':'#090b0a'):SKIN==='mozta'?'#000000':SKIN==='marfil'?(TONE==='cielo'?'#eaf1fc':'#f2efe7'):dark?'#050506':'#e5e7eb';
 }
 function pickTheme(v){
   const d=THEMES.find(x=>x[0]===v);if(!d)return;
