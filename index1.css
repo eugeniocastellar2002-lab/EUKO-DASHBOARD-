@@ -3185,3 +3185,57 @@ html .top #morebtn,html .top #profilebtn,.demo-pill{z-index:40}
   :root:not([data-skin]){--blob-o:.5}
   :root[data-theme="light"]:not([data-skin]){--blob-o:1}
 }
+
+/* 98 · 2.5.3 móvil: quitar la "sombra/diseño duplicado" bajo tarjetas y botones, un solo borde de cristal */
+@media (hover:none) and (max-width:900px){
+  :root:not([data-skin]) .sg,:root:not([data-skin]) .card.sg,:root:not([data-skin]) .kpi,:root:not([data-skin]) .stage.glass,:root:not([data-skin]) .card.glass,:root:not([data-skin]) .kpi.glass{
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.13)!important}
+  :root[data-theme="light"]:not([data-skin]) .sg,:root[data-theme="light"]:not([data-skin]) .card.sg,:root[data-theme="light"]:not([data-skin]) .kpi,:root[data-theme="light"]:not([data-skin]) .stage.glass,:root[data-theme="light"]:not([data-skin]) .card.glass,:root[data-theme="light"]:not([data-skin]) .kpi.glass{
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 6px 16px -12px rgba(40,50,80,.22)!important}
+  :root:not([data-skin]) .sg.hero,:root:not([data-skin]) .kpi.hero{box-shadow:0 8px 20px -14px rgba(0,0,0,.5)!important}
+  :root:not([data-skin]) .btn.ghost,:root:not([data-skin]) .iconbtn,:root:not([data-skin]) .chip:not(.on){
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.16)!important}
+  :root[data-theme="light"]:not([data-skin]) .btn.ghost,:root[data-theme="light"]:not([data-skin]) .iconbtn,:root[data-theme="light"]:not([data-skin]) .chip:not(.on){box-shadow:inset 0 1px 0 #fff,0 1px 3px rgba(30,34,48,.08)!important}
+  :root:not([data-skin]) .btn.pri{box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 14px -8px var(--mint)!important}
+  .glass::after,.sg::after{display:none!important}
+  /* menos capas = sin parpadeo: botones superiores y chips sin blur */
+  html .top #morebtn,html .top #profilebtn,.mpill,.demo-pill{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .view .rev{backface-visibility:hidden}
+
+  /* etiqueta activa de la barra: luz más visible en Liquid Glass (solo brillo, sin cambiar la barra) */
+  :root:not([data-skin]){--dk-glow:rgba(190,220,255,1);--dk-glow2:rgba(110,170,255,.8)}
+  :root[data-theme="light"]:not([data-skin]){--dk-glow:rgba(30,100,255,.75);--dk-glow2:rgba(30,100,255,.45)}
+  :root:not([data-skin]) .dock .dk.on{color:#fff;text-shadow:0 0 5px var(--dk-glow),0 0 12px var(--dk-glow),0 0 24px var(--dk-glow2),0 0 38px var(--dk-glow2)}
+  :root[data-theme="light"]:not([data-skin]) .dock .dk.on{color:#0b2a66;text-shadow:0 0 10px var(--dk-glow2),0 0 22px var(--dk-glow2)}
+  :root:not([data-skin]) .dock .dk.on svg{filter:drop-shadow(0 0 4px var(--dk-glow)) drop-shadow(0 0 10px var(--dk-glow2))}
+
+  /* botón Trabajo: solo icono, pequeño, color por modo */
+  html .top #morebtn{width:32px!important;height:32px!important;padding:0!important;border-radius:11px!important;gap:0!important}
+  html .top #morebtn .mbl{display:none!important}
+  html .top #morebtn .mi{width:18px!important;height:18px!important}
+  html .top #profilebtn{left:50px!important}
+}
+/* 99 · clientes: teléfono con país, errores, plan, ficha */
+.phw{display:grid;grid-template-columns:116px minmax(0,1fr);gap:10px;align-items:end}
+.phc .dd{width:100%}
+.phh{margin:-4px 0 2px;font-size:11.5px;color:var(--fg3)}
+.fl.has-err input,.fl.has-err select,.fl.has-err .ddb{border-color:var(--bad)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 18%,transparent)!important}
+.ferr{color:var(--bad);font-size:12px;font-weight:700;line-height:1.3;animation:ferr .25s ease-out}
+@keyframes ferr{from{opacity:0;transform:translateY(-3px)}}
+.planx[hidden]{display:none}
+.ccard{border-radius:22px;padding:16px;background:var(--field);border:1px solid var(--line);margin-bottom:14px}
+.cc-top{display:flex;gap:14px;align-items:center}
+.cc-av.av{width:72px;height:72px;font-size:24px;box-shadow:0 0 0 3px var(--line-s)}
+.cc-nm{min-width:0}.cc-nm h3{margin:0;font-size:19px;line-height:1.15;overflow-wrap:anywhere}.cc-nm>small{display:block;color:var(--fg3);margin-top:2px}
+.cc-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.cc-ent{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--fg2);font-weight:600}
+.cc-act{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.cc-act .btn{height:42px;padding:0 8px;justify-content:center;font-size:13px}
+.cc-act .btn[disabled]{opacity:.38;pointer-events:none}
+.cc-kp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.cc-kp>div{padding:10px 12px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
+.cc-kp small{display:block;font-size:11px;color:var(--fg3);font-weight:700;text-transform:uppercase;letter-spacing:.04em}.cc-kp b{font-size:17px}
+.cc-r{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-top:1px solid var(--line);font-size:13.5px}
+.cc-r span{color:var(--fg3)}.cc-r b{text-align:right;font-weight:600;overflow-wrap:anywhere}.cc-r i{font-style:normal;color:var(--warn)}.cc-r i.bad{color:var(--bad)}
+.cc-n{border-top:1px solid var(--line);padding-top:9px}.cc-n span{font-size:12px;color:var(--fg3)}.cc-n p{margin:4px 0 0;font-size:13.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.cc-h h3 small{color:var(--fg3);font-weight:600}
