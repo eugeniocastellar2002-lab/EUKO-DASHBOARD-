@@ -1719,7 +1719,7 @@ html.swdrag,html.swdrag *{-webkit-user-select:none!important;user-select:none!im
 .skp[data-k="liquid-light"]{--a:#1a1d24;--b:rgba(255,255,255,.7);--c:#fff;background:radial-gradient(90% 90% at 0% 0%,#c7d6ff,transparent 60%),radial-gradient(90% 90% at 100% 100%,#bff0dc,transparent 60%),#eef1f6}
 .skp[data-k="noir"]{--a:#2fe08e;--b:#141916;--c:rgba(255,255,255,.08);background:#090b0a}
 .skp[data-k="marfil"]{--a:#0b7a4b;--b:#fffdf9;--c:rgba(20,26,23,.12);background:#f2efe7}
-.skp[data-k="mozta"]{--a:#e3b023;--b:#17141a;--c:rgba(155,123,255,.35);background:#0b0a0c}
+.skp[data-k="mozta"]{--a:#a76bff;--b:#08080a;--c:rgba(167,107,255,.35);background:#000}
 
 /* listas en tarjetas angostas (panel abierto): el nombre no se aplasta, la etiqueta baja a otra línea */
 .sg .li{flex-wrap:wrap;row-gap:6px}
@@ -1758,24 +1758,25 @@ html.swdrag,html.swdrag *{-webkit-user-select:none!important;user-select:none!im
 
 /* ---------- 44. MOZTA: oscuro plano con mostaza y pequeños detalles morados ---------- */
 :root[data-skin="mozta"]{
-  --bg:#0b0a0c; --bg2:#121014;
-  --fg:#efecf0; --fg2:rgba(239,236,240,.7); --fg3:rgba(239,236,240,.46);
-  --line:rgba(255,255,255,.08); --line-s:rgba(255,255,255,.17); --field:rgba(255,255,255,.05);
-  --mint:#e3b023; --mint2:#c8961a; --ink:#1b1305; --mint-text:#f0c54d; --mint-soft:rgba(227,176,35,.14);
-  --good:#7fd18b; --warn:#f29a4a; --bad:#ff6b6b; --vio:#a78bfa;
-  --btn-dark:rgba(255,255,255,.07); --btn-dark-fg:#efecf0; --tip:rgba(24,20,28,.98);
-  --modal-bg:#15121a; --pop-bg:#15121a; --dim:rgba(0,0,0,.68);
-  --hero-bg:linear-gradient(150deg,#2a1f3d,#150f20); --hero-fg:#f6f1fb; --hero-fg2:rgba(246,241,251,.66);
-  --sk-s:#121014; --sk-c:#17141a; --sk-h:#1f1b25; --sk-sh:0 1px 0 rgba(255,255,255,.03) inset,0 10px 30px -18px rgba(0,0,0,.85);
-  --glow:rgba(167,139,250,.3); --lens-a:rgba(227,176,35,.18); --lens-b:rgba(227,176,35,.08);
-  --c1:#f0c54d; --c2:#a78bfa; --c3:#f29a4a; --c4:#7fd18b; --c5:#ff6b6b; --c6:#e58bd0;
+  --bg:#000; --bg2:#040405;
+  --fg:#f1eff5; --fg2:rgba(241,239,245,.72); --fg3:rgba(241,239,245,.46);
+  --line:rgba(255,255,255,.09); --line-s:rgba(255,255,255,.2); --field:rgba(255,255,255,.055);
+  --mint:#a76bff; --mint2:#8a49f0; --ink:#fff; --mint-text:#c3a0ff; --mint-soft:rgba(167,107,255,.16);
+  --good:#4fe0a0; --warn:#f5b24a; --bad:#ff6b7a; --vio:#c3a0ff;
+  --btn-dark:rgba(255,255,255,.08); --btn-dark-fg:#f1eff5; --tip:rgba(8,8,10,.98);
+  --modal-bg:#070709; --pop-bg:#070709; --dim:rgba(0,0,0,.78);
+  --hero-bg:linear-gradient(150deg,#1b1b20,#030304); --hero-fg:#f6f4fa; --hero-fg2:rgba(246,244,250,.66);
+  --sk-s:#020203; --sk-c:#08080a; --sk-h:#111114; --sk-sh:0 1px 0 rgba(255,255,255,.04) inset,0 10px 30px -18px rgba(0,0,0,.95);
+  --glow:rgba(167,107,255,.3); --lens-a:rgba(167,107,255,.22); --lens-b:rgba(167,107,255,.08);
+  --acc:#a76bff; --c1:#c3a0ff; --c2:#4cc9f0; --c3:#f5b24a; --c4:#4fe0a0; --c5:#ff6b7a; --c6:#ff7ad1;
 }
-:root[data-skin="mozta"] .chip.on{background:rgba(167,139,250,.16);color:#c9b8ff}
-:root[data-skin="mozta"] .brand .bn,:root[data-skin="mozta"] .top .dchip::before{color:#b9a4ff}
-:root[data-skin="mozta"] .sg.hero::after{display:block!important;content:"";position:absolute;right:-30px;top:-30px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(167,139,250,.28),transparent 68%);pointer-events:none;opacity:1}
+:root[data-skin="mozta"] .btn.pri{background:linear-gradient(180deg,#b583ff,#8a49f0)!important;color:#fff!important}
+:root[data-skin="mozta"] .chip.on{background:rgba(167,107,255,.16);color:#d3baff}
+:root[data-skin="mozta"] .brand .bn,:root[data-skin="mozta"] .top .dchip::before{color:#c3a0ff}
+:root[data-skin="mozta"] .sg.hero::after{display:block!important;content:"";position:absolute;right:-30px;top:-30px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(167,107,255,.2),transparent 68%);pointer-events:none;opacity:1}
 :root[data-skin="mozta"] .rbtn[data-dot]::after{box-shadow:0 0 0 2px var(--pop-bg)}
-:root[data-skin="mozta"] ::selection{background:rgba(167,139,250,.35)}
-:root[data-skin="mozta"] .pill.vio,:root[data-skin="mozta"] .avatar,:root[data-skin="mozta"] .pf-btn{box-shadow:0 0 0 2px rgba(167,139,250,.35)}
+:root[data-skin="mozta"] ::selection{background:rgba(167,107,255,.35)}
+:root[data-skin="mozta"] .pill.vio,:root[data-skin="mozta"] .avatar,:root[data-skin="mozta"] .pf-btn{box-shadow:0 0 0 2px rgba(167,107,255,.35)}
 
 /* ---------- 45. menú de temas ---------- */
 .thmenu{position:fixed;z-index:75;padding:6px;border-radius:18px;display:flex;flex-direction:column;gap:2px;opacity:0;visibility:hidden;pointer-events:none;
@@ -3150,4 +3151,37 @@ html .top #morebtn,html .top #profilebtn,.demo-pill{z-index:40}
   .btn:active,.iconbtn:active,.chip:active{transform:scale(.95);filter:brightness(1.22) saturate(1.2);
     box-shadow:inset 0 0 18px rgba(255,255,255,.5),inset 1px 1px 0 rgba(255,255,255,.8),0 0 0 3px rgba(255,255,255,.08)}
   .kpi:active,.card.tap:active,.mini.tap:active{transform:scale(.975);filter:brightness(1.12) saturate(1.15)}
+}
+
+/* 97 · 2.5.2 móvil: barra con esquinas como en PC, luz en la etiqueta activa, cristal en tarjetas sin backdrop-filter (sin parpadeo) */
+@media (hover:none) and (max-width:900px){
+  .dock{border-radius:24px!important}
+  .dock.glass::before{border-radius:24px!important}
+  .dock .lens{border-radius:18px!important}
+  /* etiqueta activa: se ilumina con la cápsula */
+  :root{--dk-glow:rgba(170,205,255,.95);--dk-glow2:rgba(120,170,255,.55)}
+  :root[data-theme="light"]{--dk-glow:rgba(40,110,255,.55);--dk-glow2:rgba(40,110,255,.3)}
+  :root[data-skin] .dock .dk.on{--dk-glow:var(--mint-text);--dk-glow2:var(--mint)}
+  .dock .dk.on{color:var(--fg);text-shadow:0 0 6px var(--dk-glow),0 0 16px var(--dk-glow2),0 0 28px var(--dk-glow2)}
+  .dock .dk.on svg{filter:drop-shadow(0 0 5px var(--dk-glow)) drop-shadow(0 0 12px var(--dk-glow2))}
+  :root[data-theme="light"] .dock .dk.on{text-shadow:0 0 10px var(--dk-glow2)}
+  .dock .lens{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  /* sin backdrop-filter en lo que se desplaza: causa del parpadeo en tarjetas, widgets y botones */
+  .glass:not(.modal):not(.dock):not(.top):not(.moremenu):not(.thmenu):not(.quick):not(.toast):not(.demo-pill):not(.pf-menu),
+  .sg,.card,.kpi,.stage,.stage.glass,.btn,.iconbtn,.chip,.mini,.field,.hc-card,.tcb-card{
+    -webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  .view .rev{will-change:auto!important}
+  /* mismo cristal de la barra, ahora en tarjetas y widgets: transparente, luz especular y colores del fondo a través */
+  :root:not([data-skin]) .card.glass,:root:not([data-skin]) .kpi.glass,:root:not([data-skin]) .sg:not(.hero),:root:not([data-skin]) .stage.glass{
+    background:
+      radial-gradient(130% 90% at 6% -10%,rgba(255,255,255,.2) 0%,rgba(255,255,255,.04) 38%,transparent 62%),
+      radial-gradient(90% 70% at 100% 110%,rgba(150,190,255,.1) 0%,transparent 60%),
+      linear-gradient(165deg,rgba(255,255,255,.05),rgba(255,255,255,.01) 55%,rgba(255,255,255,.04))!important}
+  :root[data-theme="light"]:not([data-skin]) .card.glass,:root[data-theme="light"]:not([data-skin]) .kpi.glass,:root[data-theme="light"]:not([data-skin]) .sg:not(.hero),:root[data-theme="light"]:not([data-skin]) .stage.glass{
+    background:
+      radial-gradient(130% 90% at 6% -10%,rgba(255,255,255,.95) 0%,rgba(255,255,255,.3) 40%,transparent 66%),
+      linear-gradient(165deg,rgba(255,255,255,.5),rgba(255,255,255,.2) 55%,rgba(255,255,255,.42))!important}
+  /* los colores del fondo se ven más (como en PC) */
+  :root:not([data-skin]){--blob-o:.5}
+  :root[data-theme="light"]:not([data-skin]){--blob-o:1}
 }
