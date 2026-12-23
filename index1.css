@@ -3090,3 +3090,64 @@ html .top #morebtn,html .top #profilebtn,.demo-pill{z-index:40}
   .top,.dockwrap{transition-timing-function:var(--ease-sm)}
   .ddmenu,.dpm,.thmenu,.pf-menu{transition-duration:.34s}
 }
+
+/* 96 · 2.5.1 Liquid Glass auténtico en móvil: bisel con volumen, refracción (Chromium), vidrio vivo y respuesta al toque */
+@media (hover:none) and (max-width:900px){
+  /* barra inferior: píldora flotante separada de los bordes */
+  .dockwrap{padding:0 max(14px,var(--safe-r)) calc(var(--safe-b) + 14px) max(14px,var(--safe-l))}
+  .dock{border-radius:999px!important;max-width:480px;padding:6px}
+  /* sin opacidad en el ocultado (solo traslación) → evita parpadeo del vidrio */
+  html.hd-dock .dockwrap{opacity:1!important}
+  .top,.dockwrap{transition:transform .38s cubic-bezier(.22,1,.36,1)!important}
+  /* cuerpo: claridad alta en el centro, saturación y contraste realzados, sin lechosidad */
+  :root:not([data-skin]) .dock.glass,:root.lgx:not([data-skin]) .dock.glass,:root:not([data-skin]):not(.lgx) .dock.glass{
+    background:
+      radial-gradient(120% 140% at 12% -10%,rgba(255,255,255,.34) 0%,rgba(255,255,255,.07) 34%,transparent 60%),
+      radial-gradient(90% 120% at 92% 120%,rgba(160,200,255,.16) 0%,transparent 60%),
+      linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 50%,rgba(255,255,255,.06))!important;
+    -webkit-backdrop-filter:blur(3px) saturate(185%) contrast(112%) brightness(1.06)!important;
+    backdrop-filter:blur(3px) saturate(185%) contrast(112%) brightness(1.06)!important;
+    border:0!important;
+    box-shadow:
+      inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.85),      /* luz especular arriba-izquierda */
+      inset -1px -1px 1px -.5px rgba(255,255,255,.35),        /* rebote abajo-derecha */
+      inset 0 0 0 1px rgba(255,255,255,.14),
+      inset 0 10px 16px -10px rgba(255,255,255,.4),           /* grosor del vidrio curvo */
+      inset 0 -10px 16px -12px rgba(120,170,255,.28),
+      0 18px 38px -16px rgba(0,0,0,.6),0 2px 6px rgba(0,0,0,.18)!important}
+  /* Chromium/Android: refracción real en los bordes + realces */
+  :root.lgx:not([data-skin]) .dock.glass{
+    -webkit-backdrop-filter:url(#lg-dock) blur(2px) saturate(185%) contrast(112%)!important;
+    backdrop-filter:url(#lg-dock) blur(2px) saturate(185%) contrast(112%)!important}
+  /* borde fino degradado (en vez de border plano) */
+  .dock.glass::before{padding:1.2px!important;opacity:1!important;
+    background:conic-gradient(from 210deg at 50% 50%,rgba(255,255,255,.95),rgba(255,255,255,.12) 18%,rgba(255,255,255,.04) 40%,rgba(255,255,255,.5) 55%,rgba(255,255,255,.1) 75%,rgba(255,255,255,.95))!important;
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+  /* icono activo: su propia cápsula de cristal líquido */
+  .dock .lens{border-radius:999px;
+    background:
+      radial-gradient(80% 90% at 28% 8%,rgba(255,255,255,.55),rgba(255,255,255,.08) 55%,transparent 75%),
+      linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06) 55%,rgba(255,255,255,.16))!important;
+    -webkit-backdrop-filter:saturate(200%) brightness(1.18) contrast(108%);backdrop-filter:saturate(200%) brightness(1.18) contrast(108%);
+    box-shadow:inset 1.5px 1.5px 1px -.5px rgba(255,255,255,.95),inset -1px -1.5px 1px -.5px rgba(255,255,255,.4),inset 0 0 0 1px rgba(255,255,255,.18),inset 0 -6px 10px -6px rgba(140,180,255,.45),0 6px 14px -6px rgba(0,0,0,.55)!important}
+  :root[data-theme="light"] .dock .lens{background:radial-gradient(80% 90% at 28% 8%,#fff,rgba(255,255,255,.4) 55%,rgba(255,255,255,.2)),linear-gradient(180deg,rgba(255,255,255,.8),rgba(255,255,255,.4))!important;
+    box-shadow:inset 1.5px 1.5px 1px -.5px #fff,inset -1px -1.5px 1px -.5px rgba(255,255,255,.8),0 6px 14px -6px rgba(40,50,80,.35)!important}
+  /* gota líquida al tocar */
+  .dock .dk{transition:transform .35s cubic-bezier(.34,1.56,.64,1),filter .25s}
+  .dock .dk:active{transform:scale(.9);filter:brightness(1.35)}
+
+  /* botones: bisel fino */
+  .btn,.iconbtn,.chip,.mini{--bz:1px}
+  .btn.ghost,.iconbtn,.chip{box-shadow:inset 1px 1px 0 rgba(255,255,255,.5),inset -1px -1px 0 rgba(255,255,255,.14),inset 0 6px 8px -6px rgba(255,255,255,.35)}
+  .btn.pri{box-shadow:inset 1px 1.5px 0 rgba(255,255,255,.65),inset 0 -2px 3px rgba(0,0,0,.18),0 8px 18px -8px rgba(0,0,0,.5)}
+  /* tarjetas y widgets: bisel profundo, proporcional al tamaño */
+  .card.glass,.kpi.glass,.hero.glass,.sg{
+    box-shadow:inset 2px 2px 1px -1px rgba(255,255,255,.5),inset -1.5px -1.5px 1px -1px rgba(255,255,255,.2),inset 0 14px 22px -16px rgba(255,255,255,.28),inset 0 -14px 22px -18px rgba(120,160,255,.2),0 14px 30px -18px rgba(0,0,0,.5)}
+  :root[data-theme="light"] .card.glass,:root[data-theme="light"] .kpi.glass,:root[data-theme="light"] .hero.glass,:root[data-theme="light"] .sg{
+    box-shadow:inset 2px 2px 1px -1px #fff,inset -1.5px -1.5px 1px -1px rgba(255,255,255,.8),inset 0 14px 22px -16px rgba(255,255,255,.9),0 14px 30px -18px rgba(40,50,80,.28)}
+  /* respuesta al toque: brillo que se hunde como una gota */
+  .btn,.iconbtn,.chip,.kpi,.card.tap,.mini.tap{-webkit-tap-highlight-color:transparent;transition:transform .32s cubic-bezier(.34,1.56,.64,1),filter .2s,box-shadow .25s}
+  .btn:active,.iconbtn:active,.chip:active{transform:scale(.95);filter:brightness(1.22) saturate(1.2);
+    box-shadow:inset 0 0 18px rgba(255,255,255,.5),inset 1px 1px 0 rgba(255,255,255,.8),0 0 0 3px rgba(255,255,255,.08)}
+  .kpi:active,.card.tap:active,.mini.tap:active{transform:scale(.975);filter:brightness(1.12) saturate(1.15)}
+}
