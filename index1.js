@@ -2377,7 +2377,7 @@ document.addEventListener('keydown',e=>{
       const u=lgMap(Math.max(8,w>>1),Math.max(8,h>>1),r/2,bz/2);fi.setAttribute('href',u);fi.setAttributeNS('http://www.w3.org/1999/xlink','href',u)};
     let st=0;new ResizeObserver(()=>{run();clearTimeout(st);st=setTimeout(run,120)}).observe(el);run();jobs.push(run)}
   function enable(){
-    if(!isChromium||matchMedia('(hover:none)').matches){root.classList.remove('lgx');return}
+    if(!isChromium){root.classList.remove('lgx');return}
     const top=document.querySelector('.top.glass'),dock=document.querySelector('.dock.glass');
     if(!top||!dock)return;
     if(!enable.done){enable.done=1;setup(top,'top',32,22);setup(dock,'dock',24,18)}
