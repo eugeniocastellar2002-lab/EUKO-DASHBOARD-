@@ -235,6 +235,27 @@ function saveUI(pulse){
 const undoStack=[];
 function snap(){undoStack.push(snapshotJSON());if(undoStack.length>25)undoStack.shift()}
 function doUndo(){const s=undoStack.pop();if(!s){toast('No hay nada que deshacer');return}Object.assign(S,sanitize(JSON.parse(s)));save();render(false);refreshFiles();toast('Cambio deshecho')}
+
+/* 2.5.6 · feedback animado al registrar Gasto/Ingreso (datos ya guardados antes de llamar) */
+let txpT1=0,txpT2=0,txpT3=0;
+function playTxFeedback(type,o){
+  o=o||{};const out=type==='egreso',lbl=o.msg||(out?'Gasto registrado':'Ingreso registrado');
+  const fin=()=>{closeOverlay(true);commit(lbl,true)};
+  const md=document.querySelector('#overlay .modal, #overlayR .modal, .modal');
+  if(!md||matchMedia('(prefers-reduced-motion:reduce)').matches||o.plain){fin();return}
+  const sb=md.querySelector('[type=submit]');
+  if(sb){sb.style.minHeight=sb.offsetHeight+'px';sb.classList.add('tx-btn','is-loading');if(!sb.querySelector('.tx-bl')){sb.dataset.lbl=sb.textContent.trim();sb.innerHTML='<span class="tx-bl">'+esc(sb.dataset.lbl)+'</span><span class="tx-spin" aria-hidden="true"></span><svg class="tx-chk" viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.2 4.2 8.8-9.4"/></svg>'}}
+  md.classList.add('tx-ok',out?'tx-out':'tx-in');
+  let p=document.getElementById('txpill');if(!p){p=document.createElement('div');p.id='txpill';p.setAttribute('role','status');document.body.appendChild(p)}
+  clearTimeout(txpT1);clearTimeout(txpT2);clearTimeout(txpT3);
+  p.className='';p.dataset.t=out?'out':'in';
+  p.innerHTML='<span class="tp-i"><i class="tp-sp"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.2 4.2 8.8-9.4"/></svg></span><span class="tp-t" data-a="Enviando…" data-b="'+esc(lbl)+'">Enviando…</span>'
+   +(o.id?'<button type="button" class="tp-v" data-act="'+(o.act||'editTx')+'" data-id="'+esc(o.id)+'">Ver</button>':'')+'<button type="button" class="tp-u" data-act="undo">Deshacer</button>';
+  void p.offsetWidth;p.classList.add('on');
+  save();render(false);haptic('success');
+  txpT1=setTimeout(()=>{md.classList.add('tx-done');if(sb){sb.classList.remove('is-loading');sb.classList.add('is-done')}p.classList.add('done');p.querySelector('.tp-t').textContent=lbl},620);
+  txpT2=setTimeout(()=>{closeOverlay(true)},1000);
+  txpT3=setTimeout(()=>{p.classList.remove('on','done')},5000)}
 function commit(msg,canUndo){save();render(false);if(msg)haptic('success');if(msg)toast(msg,canUndo?'Deshacer':'',canUndo?'undo':'')}
 function upsert(coll,o){const a=S[coll],i=a.findIndex(x=>x.id===o.id);if(i>=0)a[i]=o;else a.push(o)}
 function removeItem(coll,id){S[coll]=S[coll].filter(x=>x.id!==id)}
@@ -936,6 +957,18 @@ function morphInto(el,html){const t=document.createElement('template');t.innerHT
 function fitNums(){document.querySelectorAll('.big,.mid,.vw-amt,.cob-n,.mini b,span.mv,.v.num,.wgt-amt').forEach(el=>{if(!el.offsetParent)return;el.style.fontSize='';const w=el.clientWidth;if(!w)return;const cs=parseFloat(getComputedStyle(el).fontSize);let fs=cs;while(el.scrollWidth>w+1&&fs>Math.max(11,cs*.38)){fs-=1;el.style.fontSize=fs+'px'}})}
 let fitT=0;function fitNumsSoon(){clearTimeout(fitT);fitT=setTimeout(()=>{fitNums();setTimeout(fitNums,950)},60)}
 addEventListener('resize',fitNumsSoon);
+/* 2.5.6 · marquee solo cuando el texto realmente desborda (ResizeObserver, con limpieza al cambiar de vista) */
+const MQSEL='.tr .who b,.tr .who small,.li .grow b,.li .grow small,.wk-mo span,.wk-tabs button,.cc-h b,#txpill .tp-t,.dock button span,.card .lbl,.chip';
+let mqRO=null,mqT=0;
+function mqClear(){if(mqRO){mqRO.disconnect();mqRO=null}document.querySelectorAll('.is-overflowing').forEach(el=>{el.classList.remove('is-overflowing');el.style.removeProperty('--mq');const i=el.querySelector(':scope>.mq-in');if(i){while(i.firstChild)el.insertBefore(i.firstChild,i);i.remove()}})}
+function mqCheck(el){if(!el.isConnected||!el.offsetParent)return;const inn=el.querySelector(':scope>.mq-in');const w=inn?inn.scrollWidth:el.scrollWidth,c=el.clientWidth;
+  if(w>c+1&&c>0&&!reduced()){if(!inn){const s=document.createElement('span');s.className='mq-in';while(el.firstChild)s.appendChild(el.firstChild);el.appendChild(s)}el.style.setProperty('--mq',(c-w-6)+'px');el.classList.add('is-overflowing')}
+  else if(el.classList.contains('is-overflowing')&&w<=c){el.classList.remove('is-overflowing');el.style.removeProperty('--mq');if(inn){while(inn.firstChild)el.insertBefore(inn.firstChild,inn);inn.remove()}}}
+function mqScan(){mqClear();if(!window.ResizeObserver)return;mqRO=new ResizeObserver(es=>es.forEach(e=>mqCheck(e.target)));document.querySelectorAll(MQSEL).forEach(el=>{mqRO.observe(el);mqCheck(el)})}
+function mqSoon(){clearTimeout(mqT);mqT=setTimeout(mqScan,350)}
+addEventListener('resize',mqSoon);
+/* 2.5.6 · teclado virtual: el dock no se monta sobre el teclado (solo comportamiento, no cambia su diseño) */
+(function(){const vv=window.visualViewport;if(!vv)return;let t=0;const chk=()=>{const kb=matchMedia('(pointer:coarse)').matches&&(innerHeight-vv.height>140);document.documentElement.classList.toggle('kb-open',kb)};vv.addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(chk,60)})})();
 function render(animate){
   const view=$('#view');
   const ae=document.activeElement;const fid=ae&&ae.id&&view.contains(ae)?ae.id:null;const pos=fid&&ae.selectionStart!=null?ae.selectionStart:null;
@@ -950,7 +983,7 @@ function render(animate){
   try{applyHome(view)}catch(e){}
   navUI();
   if(window.EUKOX&&EUKOX.afterRender){try{EUKOX.afterRender()}catch(e){}}
-  fitNumsSoon();
+  fitNumsSoon();mqSoon();
   try{applyPins();swSchedule()}catch(e){}
   if(animate)runCounts();
   if(fid){const el=document.getElementById(fid);if(el){el.focus({preventScroll:true});if(pos!=null&&el.setSelectionRange)try{el.setSelectionRange(pos,pos)}catch(e){}}}
@@ -960,10 +993,13 @@ function render(animate){
 function runCounts(){
   if(reduced())return;
   const els=Array.from(document.querySelectorAll('[data-count]'));if(!els.length)return;
+  /* reserva el ancho final: el número crece sin mover el widget ni la página */
+  els.forEach(el=>{const to=+el.dataset.count,f=el.dataset.fmt;el.textContent=f==='n'?to:copRaw(to);const w=el.getBoundingClientRect().width,h=el.getBoundingClientRect().height;if(w){if(getComputedStyle(el).display==='inline')el.style.display='inline-block';el.style.minWidth=Math.ceil(w)+'px';el.style.textAlign=getComputedStyle(el.parentNode).textAlign==='right'||getComputedStyle(el.parentNode).textAlign==='end'?'right':'left';el.style.whiteSpace='nowrap'}el.textContent=f==='n'?0:copRaw(0)});
   const t0=performance.now(),dur=850;
+  const unlock=()=>els.forEach(el=>{el.style.display=el.style.minWidth=el.style.textAlign=el.style.whiteSpace=el.style.minHeight=''});
   const step=t=>{const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,4);
     els.forEach(el=>{if(!el.isConnected)return;const to=+el.dataset.count,f=el.dataset.fmt,v=to*e;el.textContent=f==='n'?Math.round(v):copRaw(v)});
-    if(p<1)requestAnimationFrame(step);else els.forEach(el=>{if(el.isConnected){const to=+el.dataset.count;el.textContent=el.dataset.fmt==='n'?to:copRaw(to)}})};
+    if(p<1)requestAnimationFrame(step);else{els.forEach(el=>{if(el.isConnected){const to=+el.dataset.count;el.textContent=el.dataset.fmt==='n'?to:copRaw(to)}});unlock()}};
   requestAnimationFrame(step);
 }
 function refreshClients(){const a=$('#clist'),b=$('#cfbar');if(!a){return render(false)}a.innerHTML=clientList();b.innerHTML=clientFbar()}
@@ -1705,7 +1741,9 @@ const ACT={
   showDemo:()=>{S.settings.hideDemo=false;save();closeOverlay(true);render(false);toast('Ejemplos visibles')},
   toggleTask:el=>{if(guardDemo())return;const t=S.tasks.find(x=>x.id===el.dataset.id);if(t){snap();t.done=!t.done;commit('')}},
   swTog:el=>{const k=el.dataset.k;SWC[k]=!SWC[k];swSave();const b=$('#swbox');if(b){const t=b.querySelector('.setrow');if(t)b.outerHTML=swSettings()}haptic('tap')},
-  moreTop:()=>moreMenu(),
+  moreTop:()=>{if(PANE()){moreMenu();return}openWork()},
+  wkMode:el=>{window.__euWork=1;try{ACT.setMode(el)}finally{window.__euWork=0}refreshWork()},
+  wkGo:el=>{const t=document.querySelector(el.dataset.t),m=t&&t.closest('.modal');if(t&&m)m.scrollTo({top:t.offsetTop-m.offsetTop-6,behavior:'smooth'})},
   logoTop:()=>window.__topToggle&&window.__topToggle(),
   railReset:()=>{try{localStorage.removeItem(RKEY)}catch(e){}buildNav();navUI();toast('Orden de la barra restablecido')},
   swTry:()=>{if(!PANE())closeOverlay(true);setTimeout(()=>{swHint(true)},PANE()?80:520)},
@@ -1852,7 +1890,7 @@ document.addEventListener('submit',async e=>{
     snap();let cliId=v.clientId||'';const ncn=str(v.ncl_name).slice(0,80);if(ncn){cliId=uid();upsert('clients',Object.assign({id:cliId,name:ncn,phone:phoneVal(v),email:str(v.email),plan:planVal(v),fee:numOnly(v.fee),status:STATUS_C.indexOf(v.ncl_status)>=0?v.ncl_status:'Activo',joined:v.joined||today(),nextPay:v.nextPay||'',notes:str(v.ncl_notes),payEntity:resolveEnt(v.payEntity).slice(0,40),photo:okPhoto(v.photo),alias:str(v.alias).slice(0,40),code:str(v.code).slice(0,24)},window.EUKOX&&EUKOX.cobroSave?EUKOX.cobroSave(v,{}):{}))}
     upsert('transactions',Object.assign({},old,xs.fields||{},{id:tid,type:v.type==='egreso'?'egreso':'ingreso',amount:amt,date:v.date,concept:str(v.concept),category:str(v.category)||'Otros',status:v.status==='Pendiente'?'Pendiente':'Completado',clientId:cliId,method,entity:entity.slice(0,40),installments:method==='Crédito'?Math.min(60,numOnly(v.installments)):0}));
     S.files.push(...metas);
-    closeOverlay(true);commit(f.dataset.id?'Movimiento actualizado':(ncn?(v.type==='egreso'?'Egreso registrado · cliente creado':'Ingreso registrado · cliente creado'):(v.type==='egreso'?'Egreso registrado':'Ingreso registrado')),true);
+    playTxFeedback(v.type==='egreso'?'egreso':'ingreso',{id:tid,act:'editTx',msg:f.dataset.id?'Movimiento actualizado':(ncn?(v.type==='egreso'?'Egreso registrado · cliente creado':'Ingreso registrado · cliente creado'):(v.type==='egreso'?'Egreso registrado':'Ingreso registrado'))});
   }else if(k==='goal'){
     snap();S.settings.goal=numOnly(v.goal);closeOverlay(true);commit('Meta actualizada',true);
   }else if(k==='task'){
@@ -2539,6 +2577,30 @@ function moreHtml(){
   return '<div class="mmh">Modo de trabajo</div><div class="mmm" role="group">'+modes.map((x,i)=>'<button type="button" class="mmo'+(x[0]===m?' on':'')+'" data-act="setMode" data-v="'+x[0]+'" style="--i:'+i+'" aria-pressed="'+(x[0]===m)+'">'+ico(x[2])+'<span>'+x[1]+'</span></button>').join('')+'</div>'
    +'<div class="mmg">'+tile('settings','gear','Configuración','Respaldo, datos y ajustes')+tile('personal','palette','Personalización','Barra inferior, tema y más')+'</div>';
 }
+
+/* panel «Modo de trabajo» (móvil): modos + Personalización + Configuración en una sola vista */
+const WKMODES=[['negocio','Negocio','briefcase'],['personal','Personal','person'],['global','Global','globe']];
+function workHtml(){
+  const m=document.documentElement.getAttribute('data-mode')||'negocio';
+  const mh=/^<div class="mh">.*?<\/div>/;
+  const per=personalForm().replace(mh,'');
+  const cfg=settingsForm().replace(mh,'').replace(/<div class="setsec"><h3>Personalización<\/h3>.*?<\/div><\/div>/,'');
+  return '<div class="mh"><h2>Modo de trabajo</h2>'+xbtn+'</div>'
+   +'<div class="wk-modes" role="group" aria-label="Modo de trabajo">'+WKMODES.map((x,i)=>'<button type="button" class="wk-mo'+(x[0]===m?' on':'')+'" data-act="wkMode" data-v="'+x[0]+'" aria-pressed="'+(x[0]===m)+'">'+ico(x[2])+'<span>'+x[1]+'</span></button>').join('')+'</div>'
+   +'<div class="wk-tabs" role="group" aria-label="Ir a"><button type="button" class="chip" data-act="wkGo" data-t="#wk-per">'+ico('palette')+'Personalización</button><button type="button" class="chip" data-act="wkGo" data-t="#wk-cfg">'+ico('gear')+'Configuración</button></div>'
+   +'<div class="wk-sec" id="wk-per"><h2 class="wk-h">Personalización</h2>'+per+'</div>'
+   +'<div class="wk-sec" id="wk-cfg"><h2 class="wk-h">Configuración</h2>'+cfg+'</div>';
+}
+function openWork(){
+  if(isOpen(ov)&&ov.querySelector('.modal.wk')){closeOverlay(true);return}
+  closeQuick();themeMenu(false);moreMenu(false);
+  closeOverlay(true);openOverlay(workHtml(),true);
+  const m=ov.querySelector('.modal');if(m)m.classList.add('wk');
+}
+function refreshWork(){
+  const m=ov.querySelector('.modal.wk');if(!m)return;const st=m.scrollTop;
+  m.innerHTML='<div class="grab" aria-hidden="true"></div>'+workHtml();m.scrollTop=st;
+}
 function moreMenu(open){
   let m=$('#moremenu');const b=$('#morebtn');
   if(open===false){if(m&&m.classList.contains('open')){m.classList.remove('open');document.body.classList.remove('mm');b&&b.setAttribute('aria-expanded','false')}return}
@@ -2624,7 +2686,7 @@ try{HIDE=localStorage.getItem('euko-hide')==='1'}catch(e){}
 try{localStorage.setItem('euko-probe','1');localStorage.removeItem('euko-probe')}catch(e){meta.noStorage=true}
 if(window.EUKOX_MODS){async function fileBlob(id){let b=null;try{b=await fget(id)}catch(e){}if(!b&&window.EUKOCloud&&cloudSession()){try{if(await EUKOCloud.fetchFile(id))b=await fget(id)}catch(e){}}return b}
 ACT.tcTf=tcTfAct;ACT.tcFecha=tcFechaAct;ACT.tcYm=tcYmAct;ACT.tcZoom=tcZoomAct;ACT.tcBig=tcBigAct;ACT.tcBigX=tcBigClose;ACT.toggleVol=()=>{try{localStorage.setItem('euko-tcvol',tcVol()?'0':'1')}catch(e){}toast(tcVol()?'Volumen activado':'Volumen oculto');render(false)};
-const I={trade,candles,fsec,fhero,delta,filesBox,setOwner:o=>{fOwner=o||'';draft=[]},flushDraft,dropFilesOf,clipHtml,fileBlob,viewFile,S,V,ACT,PANELS,VIEWS,ui,IC,ico,cop,copRaw,esc,uid,today,fdate,parse,addDays,addMonths,diffDays,pad,monthKey,mlong,mlabel,MESL,MES,DIASL,head,count,statusPill,donut,barChart,openOverlay,closeOverlay,toast,haptic,save,render,commit,snap,numOnly,group,kfmt,entPicker,logoHtml,ENT,entName,entById,dueInfo,pending,D,demoOn,navUI,buildNav,openPanel,refreshPanel,cname,drillA,xbtn,pnSec,pnK,pnEmpty,COLORS,hashColor,initials,resolveEnt,guardDemo,applyHide,closeQuick,get:{ov:()=>ov,curPanel:()=>curPanel,setDirty:()=>{ovDirty=true},navigate:v=>navigate(v)}};
+const I={playTxFeedback,trade,candles,fsec,fhero,delta,filesBox,setOwner:o=>{fOwner=o||'';draft=[]},flushDraft,dropFilesOf,clipHtml,fileBlob,viewFile,S,V,ACT,PANELS,VIEWS,ui,IC,ico,cop,copRaw,esc,uid,today,fdate,parse,addDays,addMonths,diffDays,pad,monthKey,mlong,mlabel,MESL,MES,DIASL,head,count,statusPill,donut,barChart,openOverlay,closeOverlay,toast,haptic,save,render,commit,snap,numOnly,group,kfmt,entPicker,logoHtml,ENT,entName,entById,dueInfo,pending,D,demoOn,navUI,buildNav,openPanel,refreshPanel,cname,drillA,xbtn,pnSec,pnK,pnEmpty,COLORS,hashColor,initials,resolveEnt,guardDemo,applyHide,closeQuick,get:{ov:()=>ov,curPanel:()=>curPanel,setDirty:()=>{ovDirty=true},navigate:v=>navigate(v)}};
   Object.defineProperty(I,'evScope',{set:f=>{evScopeFn=f},get:()=>evScopeFn});
   window.EUKOX_MODS.forEach(f=>{try{f(I)}catch(e){console.error('mod',e)}})}
 if(DEMO_ON){document.documentElement.classList.add('is-demo');const dp=document.createElement('div');dp.className='demo-pill';dp.innerHTML='<i></i><b><span class="dl">MODO </span>DEMO</b><button type="button" data-act="demoExit">Salir</button>';document.body.appendChild(dp)}
