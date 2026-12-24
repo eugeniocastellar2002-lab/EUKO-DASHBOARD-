@@ -160,7 +160,7 @@
 
     function setMode(m) {
       if (m === mode || ['negocio', 'personal', 'global'].indexOf(m) < 0) return;
-      I.closeOverlay(true, 'A'); mode = m; inb.scope = ''; saveMode(); I.buildNav(); renderModeBar();
+      if (!window.__euWork) I.closeOverlay(true, 'A'); mode = m; inb.scope = ''; saveMode(); I.buildNav(); renderModeBar();
       ui.view = E.homeView();
       try { history.replaceState(null, '', '#' + ui.view); } catch (e) {}
       I.render(true); window.scrollTo(0, 0); badges();
@@ -616,7 +616,7 @@
         var o = { id: id, type: type, date: v.date, amount: amt, cat: cat, concept: String(v.concept || '').trim().slice(0, 120), acc: v.acc, code: code, status: stt, paidAt: old.paidAt || '', inst: isC && type === 'egreso' ? Math.max(1, Math.min(60, I.numOnly(v.inst) || 1)) : 1 };
         if (o.status === 'Completado' && old.status === 'Pendiente') o.paidAt = today();
         var i = F().ptx.findIndex(function (x) { return x.id === id; }); if (i >= 0) F().ptx[i] = o; else F().ptx.push(o);
-        I.closeOverlay(true); I.commit(f.dataset.id ? 'Movimiento actualizado' : (type === 'egreso' ? 'Gasto registrado' : 'Ingreso registrado'), true);
+        I.playTxFeedback(type, { id: id, act: 'editPTx', msg: f.dataset.id ? 'Movimiento actualizado' : (type === 'egreso' ? 'Gasto registrado' : 'Ingreso registrado') });
       },
       xfer: async function (v, f) {
         var amt = I.numOnly(v.amount); if (!amt) { I.toast('Escribe un monto mayor a cero'); return; }
