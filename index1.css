@@ -3305,3 +3305,90 @@ html .top #morebtn,html .top #profilebtn,.demo-pill{z-index:40}
 .cc-h .li .grow{grid-area:t;min-width:0}.cc-h .li .grow b{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.2}.cc-h .li .grow small{display:block;margin-top:2px}
 .cc-h .li .amt{grid-area:a;justify-self:end;white-space:nowrap}
 .cc-h .li .pill{grid-area:s;justify-self:end;font-size:11px;padding:2px 8px;white-space:nowrap}
+
+/* 103 · 2.5.6 panel «Modo de trabajo» (móvil) */
+.wk-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:5px;border-radius:20px;background:var(--field);border:1px solid var(--line);margin:2px 0 12px}
+.wk-mo{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:11px 4px;border-radius:15px;border:0;background:none;color:var(--fg2);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;transition:transform .25s cubic-bezier(.34,1.56,.64,1),opacity .2s}
+.wk-mo svg{width:20px;height:20px}.wk-mo span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-mo.on{background:var(--fg);color:var(--bg)}
+.wk-mo:active{transform:scale(.95)}
+.wk-tabs{display:flex;gap:8px;overflow-x:auto;margin:0 -2px 6px;padding:2px;scrollbar-width:none;position:sticky;top:0;z-index:3}
+.wk-tabs::-webkit-scrollbar{display:none}.wk-tabs .chip{flex:none;display:inline-flex;align-items:center;gap:6px}
+.wk-tabs .chip svg{width:16px;height:16px}
+.wk-h{font-size:19px;margin:20px 2px 4px;letter-spacing:-.01em}
+.wk-sec .mh{display:none}
+@media (max-width:700px){
+  .modal.wk{height:calc(100dvh - var(--safe-t,0px) - 14px);max-height:none!important;overflow-y:auto;overscroll-behavior:contain}
+}
+
+/* ===== 104 · 2.5.6 feedback animado de Gasto/Ingreso (solo transform/opacity/clip-path) ===== */
+.tx-btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center}
+.tx-btn .tx-bl{transition:opacity .22s,transform .22s}
+.tx-btn .tx-spin,.tx-btn .tx-chk{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;opacity:0;pointer-events:none}
+.tx-btn .tx-spin{border-radius:50%;border:2px solid currentColor;border-right-color:transparent;transform:scale(.6)}
+.tx-btn .tx-chk{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;transform:scale(.7)}
+.tx-btn.is-loading .tx-bl,.tx-btn.is-done .tx-bl{opacity:0;transform:translateY(-6px)}
+.tx-btn.is-loading .tx-spin{opacity:1;transform:scale(1);animation:txspin .7s linear infinite;transition:opacity .2s,transform .2s}
+.tx-btn.is-done .tx-chk{opacity:1;transform:scale(1);stroke-dashoffset:0;transition:opacity .2s,transform .25s var(--ease,ease),stroke-dashoffset .35s .05s}
+@keyframes txspin{to{transform:rotate(360deg)}}
+/* modal: icono superior -> check circular con glow + barrido luminoso en el borde */
+.modal.tx-ok{position:relative;pointer-events:none}
+.modal.tx-ok .ef-hero{position:relative}
+.modal.tx-ok .ef-hero::before{content:"";position:absolute;right:14px;top:14px;width:34px;height:34px;border-radius:50%;background:var(--txc,#43d98c);opacity:0;transform:scale(.4);box-shadow:0 0 0 0 var(--txc,#43d98c);z-index:2;
+  -webkit-mask:none;animation:txpop .5s .05s var(--ease,cubic-bezier(.2,.8,.2,1)) forwards}
+.modal.tx-ok .ef-hero::after{content:"";position:absolute;right:14px;top:14px;width:34px;height:34px;z-index:3;opacity:0;
+  background:no-repeat center/18px 18px url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23051' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='m5.5 12.5 4.2 4.2 8.8-9.4'/></svg>");
+  animation:txfade .25s .3s forwards}
+.modal.tx-out{--txc:#ff6f61}.modal.tx-in{--txc:#43d98c}
+@keyframes txpop{60%{opacity:1;transform:scale(1.12)}to{opacity:1;transform:scale(1);box-shadow:0 0 22px 4px color-mix(in srgb,var(--txc) 55%,transparent)}}
+@keyframes txfade{to{opacity:1}}
+.modal.tx-ok>.tx-sweep,.modal.tx-ok .tx-sweep{display:none}
+.modal.tx-ok{--txa:0deg}
+.modal.tx-ok.tx-ok::before{display:block!important;content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;pointer-events:none;z-index:5;
+  background:linear-gradient(115deg,transparent 30%,var(--txc,#43d98c) 50%,transparent 70%) -140% 0/260% 100% no-repeat;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+  opacity:0;animation:txsweep .85s .05s ease-out forwards}
+.modal.tx-ok.tx-ok::after{display:block!important;content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--txc) 55%,transparent);opacity:0;animation:txring .5s .7s forwards;z-index:4}
+@keyframes txsweep{0%{opacity:1;background-position:140% 0}85%{opacity:1}100%{opacity:0;background-position:-40% 0}}
+@keyframes txring{to{opacity:1}}
+/* pastilla inferior */
+#txpill{position:fixed;left:50%;bottom:calc(var(--safe-b,0px) + 96px);z-index:150;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 28px);min-width:0;padding:8px 10px 8px 12px;border-radius:999px;
+  background:var(--tip,#0f1f1a);color:#ecfbf6;font:700 13px/1.2 inherit;opacity:0;transform:translate(-50%,16px) scale(.96);pointer-events:none;overflow:hidden;
+  transition:opacity .3s,transform .35s var(--ease,cubic-bezier(.2,.8,.2,1));border:1px solid rgba(255,255,255,.12)}
+#txpill.on{opacity:1;transform:translate(-50%,0) scale(1);pointer-events:auto}
+#txpill::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,rgba(255,255,255,.16) 50%,transparent 65%);transform:translateX(-100%);animation:txshim 1.1s linear infinite;pointer-events:none}
+#txpill.done::before{animation:none;opacity:0}
+@keyframes txshim{to{transform:translateX(100%)}}
+#txpill .tp-i{position:relative;flex:none;width:22px;height:22px;display:grid;place-items:center}
+#txpill .tp-sp{position:absolute;inset:2px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:txspin .7s linear infinite;transition:opacity .2s}
+#txpill .tp-i svg{position:absolute;inset:0;width:22px;height:22px;fill:none;stroke:#43d98c;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;opacity:0;transition:stroke-dashoffset .4s,opacity .2s}
+#txpill.done .tp-sp{opacity:0}
+#txpill.done .tp-i svg{opacity:1;stroke-dashoffset:0}
+#txpill .tp-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#txpill button{flex:none;border-radius:999px;font-weight:800;font-size:12px;padding:6px 12px;opacity:0;transform:translateX(8px);pointer-events:none;transition:opacity .25s .1s,transform .3s .1s;-webkit-tap-highlight-color:transparent}
+#txpill .tp-v{background:#fff;color:#111}
+#txpill .tp-u{color:var(--c1,#7dd3c0);padding:6px 4px}
+#txpill.done button{opacity:1;transform:none;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){#txpill,#txpill *,.tx-btn *,.modal.tx-ok,.modal.tx-ok *{animation:none!important;transition:none!important}}
+
+/* ===== 105 · 2.5.6 tap sin parpadeo + sin scroll horizontal en Android (<=480px) ===== */
+[data-act],button,a,.li,.tr,.card,.kpi,.chip{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+html{overflow-x:clip}
+
+/* ===== 106 · marquee solo con .is-overflowing (lo añade el detector JS) ===== */
+.is-overflowing{text-overflow:clip!important;overflow:hidden}
+.is-overflowing>.mq-in{display:inline-block;white-space:nowrap;will-change:transform;animation:mqgo 7s ease-in-out 1.2s infinite alternate}
+@keyframes mqgo{to{transform:translateX(var(--mq,0))}}
+@media (prefers-reduced-motion:reduce){.is-overflowing>.mq-in{animation:none}.is-overflowing{text-overflow:ellipsis!important}}
+
+/* ===== 107 · Android <=480px: teclado, dvh y seguridad de ancho ===== */
+html.kb-open .dockwrap{transform:translateY(130%);opacity:0;pointer-events:none;transition:transform .25s,opacity .2s}
+@media (max-width:480px){
+  html,body{max-width:100vw}
+  .modal{max-height:calc(100dvh - var(--safe-t,0px) - 10px)}
+  .modal img,.modal video,.modal canvas{max-width:100%}
+  .btn,.chip,.wk-mo,.wk-tabs button{min-width:0}
+  .btn>span,.chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .wk-mo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(11px,3.3vw,13px)}
+  #txpill{max-width:calc(100vw - 20px)}
+}
