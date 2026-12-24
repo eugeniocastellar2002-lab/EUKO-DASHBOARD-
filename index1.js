@@ -1200,7 +1200,7 @@ function railDots(){
 function clientDueRow(x){
   const c=x.c,wa=waLink(c.phone);
   return '<div class="li">'+avHtml(c)+'<div class="grow" data-act="openClient" data-id="'+esc(c.id)+'" tabindex="0" role="button"><b>'+esc(c.name)+'</b><small>'+cop(c.fee)+' · '+esc(c.plan||'Sin plan')+' · <span class="due '+x.i.cls+'">'+esc(x.i.txt)+'</span></small></div>'
-   +(wa?'<a class="iconbtn sm" href="'+wa+'" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp" data-tip="WhatsApp">'+ico('phone')+'</a>':'')
+   +(wa?'<a class="iconbtn sm" href="'+wa+'" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp" data-tip="WhatsApp">'+icChat+'</a>':'')
    +'<button class="btn sm pri" data-act="payClient" data-id="'+esc(c.id)+'">Cobrar</button></div>';
 }
 function cobrosHtml(){
@@ -1278,6 +1278,7 @@ function refreshPanel(){
   const a=document.activeElement;if(a&&H.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
   const h=document.createElement('div');h.innerHTML=panelHtml(curPanel);w.replaceWith(h.firstChild);
 }
+const icChat='<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 20.5l1.7-5.5A8.4 8.4 0 1 1 21 11.5z"/></svg>';
 function waLink(p){const n=String(p||'').replace(/\D/g,'');if(n.length<7)return '';return 'https://wa.me/'+(n.length===10&&n[0]==='3'?'57'+n:n)}
 
 /* ----- teléfono con código de país, plan y validaciones de cliente ----- */
@@ -1428,7 +1429,7 @@ function clientCard(c){
   +'<div class="cc-tags">'+statusPill(c.status)+(c.plan?'<span class="pill off">'+esc(c.plan)+'</span>':'')+(c.payEntity?'<span class="cc-ent">'+logoHtml(c.payEntity,18)+esc(entName(c.payEntity))+'</span>':'')+'</div></div></div>'
   +'<div class="cc-act">'
    +'<'+(tel?'a href="tel:'+esc(tel)+'"':'button disabled type="button"')+' class="btn ghost">'+ico('phone')+'Llamar</'+(tel?'a':'button')+'>'
-   +'<'+(wa?'a href="'+esc(wa)+'" target="_blank" rel="noopener"':'button disabled type="button"')+' class="btn ghost">'+ico('phone')+'WhatsApp</'+(wa?'a':'button')+'>'
+   +'<'+(wa?'a href="'+esc(wa)+'" target="_blank" rel="noopener"':'button disabled type="button"')+' class="btn ghost">'+icChat+'WhatsApp</'+(wa?'a':'button')+'>'
    +'<'+(c.email?'a href="mailto:'+esc(c.email)+'"':'button disabled type="button"')+' class="btn ghost">'+ico('mail')+'Correo</'+(c.email?'a':'button')+'>'
   +'</div>'
   +'<div class="cc-kp"><div><small>Cuota mensual</small><b>'+(c.fee?cop(c.fee):'—')+'</b></div><div><small>Total aportado</small><b>'+cop(total)+'</b></div></div>'
@@ -1446,7 +1447,7 @@ function clientForm(c,demoView){
   const tel=String(c.phone||'').replace(/[^\d+]/g,''),wa=waLink(c.phone);
   if(!demoView){fOwner=c.id?'client:'+c.id:'';draft=[]}
   return '<div class="mh"><h2 class="flex" style="gap:12px">'+(c.payEntity?logoHtml(c.payEntity,34):'')+'<span>'+(isNew?'Nuevo cliente':esc(c.name))+'</span></h2>'+xbtn+'</div>'
-  +(!isNew&&(tel||wa||c.email)?'<div class="qa">'+(tel?'<a class="btn sm ghost" href="tel:'+esc(tel)+'">'+ico('phone')+'Llamar</a>':'')+(wa?'<a class="btn sm ghost" href="'+esc(wa)+'" target="_blank" rel="noopener">'+ico('phone')+'WhatsApp</a>':'')+(c.email?'<a class="btn sm ghost" href="mailto:'+esc(c.email)+'">'+ico('mail')+'Correo</a>':'')+'</div>':'')
+  +(!isNew&&(tel||wa||c.email)?'<div class="qa">'+(tel?'<a class="btn sm ghost" href="tel:'+esc(tel)+'">'+ico('phone')+'Llamar</a>':'')+(wa?'<a class="btn sm ghost" href="'+esc(wa)+'" target="_blank" rel="noopener">'+icChat+'WhatsApp</a>':'')+(c.email?'<a class="btn sm ghost" href="mailto:'+esc(c.email)+'">'+ico('mail')+'Correo</a>':'')+'</div>':'')
   +(demoView?'<div class="banner" style="margin-bottom:12px"><span><b>Dato de ejemplo.</b> Solo lectura.</span></div>':'')
   +'<form class="ef-form" data-form="'+(demoView?'demo':'client')+'" data-id="'+esc(c.id||'')+'" autocomplete="off"><div class="ef">'
   +clientSecs(c,isNew,demoView,plans)
@@ -1494,13 +1495,36 @@ function taskForm(t){
   +'<label class="fl">Cliente<select name="clientId"><option value="">Sin cliente</option>'+d.clients.map(c=>'<option value="'+esc(c.id)+'"'+(t.clientId===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label></div>'
   +'<div class="mf"><button type="button" class="btn ghost danger" data-act="delTask" data-id="'+esc(t.id)+'" data-close="1">'+ico('trash')+'Eliminar</button><button class="btn pri" type="submit">Guardar</button></div></form>';
 }
+const SFIL=[['todo','Todo'],['clientes','Clientes'],['cuentas','Cuentas'],['mov','Movimientos'],['ing','Ingresos'],['gas','Gastos']];
+let sfil='todo';
+function searchChips(){return SFIL.map(f=>'<button type="button" class="chip'+(f[0]===sfil?' on':'')+'" data-act="sfil" data-v="'+f[0]+'">'+f[1]+'</button>').join('')}
 function searchSheet(){
-  return '<div class="mh"><h2>Buscar cliente</h2>'+xbtn+'</div><label class="field" style="max-width:none;margin-bottom:10px">'+ico('search')+'<input id="msq" type="search" placeholder="Nombre, teléfono o plan" autocomplete="off"></label><div id="msr" class="ul"></div>';
+  sfil='todo';
+  return '<div class="mh"><h2>Buscar</h2>'+xbtn+'</div><label class="field" style="max-width:none;margin-bottom:10px">'+ico('search')+'<input id="msq" type="search" placeholder="Cliente, cuenta, teléfono, número o monto" autocomplete="off" inputmode="search"></label><div class="chips sfil" id="msf" role="group" aria-label="Filtros">'+searchChips()+'</div><div id="msr" class="ul"></div>';
 }
 function searchResults(q){
-  q=q.trim().toLowerCase();
-  const list=D().clients.filter(c=>!q||(c.name+' '+(c.phone||'')+' '+(c.plan||'')).toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'es')).slice(0,12);
-  return list.length?list.map(c=>'<div class="li" data-act="openClient" data-id="'+c.id+'" tabindex="0">'+avHtml(c)+'<div class="grow"><b>'+esc(c.name)+'</b><small>'+esc(c.plan||'Sin plan')+' · '+esc(c.status)+'</small></div>'+ico('chevR')+'</div>').join(''):'<div class="empty" style="padding:18px 0"><b>Sin resultados</b>Prueba con otro nombre.</div>';
+  q=String(q||'').trim();const ql=q.toLowerCase(),dg=q.replace(/\D/g,''),isNum=!!q&&/^[\d\s.,$+\-()]+$/.test(q)&&dg.length>0;
+  const d=D(),F=d.fin||{},em=ql;
+  const hit=(arr)=>!ql||arr.some(v=>String(v==null?'':v).toLowerCase().includes(ql));
+  const hitN=(arr)=>isNum&&arr.some(v=>{const t=String(v==null?'':v).replace(/\D/g,'');return t&&t.includes(dg)});
+  const want=k=>sfil==='todo'||sfil===k;
+  const sec=(t,n,h)=>n?'<div class="sr-h">'+t+' <small>'+n+'</small></div>'+h:'';
+  let out='';
+  if(want('clientes')){
+    const l=d.clients.filter(c=>hit([c.name,c.phone,c.plan,c.email,c.alias,c.code,c.status,c.notes])||hitN([c.phone,c.fee])||(isNum&&+dg===c.fee)).sort((a,b)=>a.name.localeCompare(b.name,'es'));
+    out+=sec('Clientes',l.length,l.slice(0,q?8:5).map(c=>'<div class="li" data-act="openClient" data-id="'+esc(c.id)+'" tabindex="0">'+avHtml(c)+'<div class="grow"><b>'+esc(c.name)+'</b><small>'+esc(c.plan||'Sin plan')+' · '+esc(c.status)+(c.phone?' · '+esc(c.phone):'')+'</small></div>'+ico('chevR')+'</div>').join(''));
+  }
+  if(want('cuentas')){
+    const l=(F.acc||[]).filter(a=>hit([a.name,a.num,a.llave,a.tipo,a.titular,a.code,a.doc,entName(a.ent)])||hitN([a.num,a.llave,a.doc]));
+    out+=sec('Cuentas',l.length,l.slice(0,q?8:5).map(a=>'<div class="li" data-act="editAcc" data-id="'+esc(a.id)+'" tabindex="0"><span class="sr-ic">'+esc(a.ic||'🏦')+'</span><div class="grow"><b>'+esc(a.name)+'</b><small>'+esc([entName(a.ent),a.tipo,a.num?'Nº '+a.num:''].filter(Boolean).join(' · '))+'</small></div>'+ico('chevR')+'</div>').join(''));
+  }
+  if(want('mov')||want('ing')||want('gas')){
+    let l=d.transactions.slice();
+    if(sfil==='ing')l=l.filter(x=>x.type==='ingreso');else if(sfil==='gas')l=l.filter(x=>x.type!=='ingreso');
+    l=l.filter(x=>hit([x.concept,x.category,entName(x.entity),x.status,x.date,fdate(x.date)])||(isNum&&(+dg===x.amount||(dg.length>=3&&String(x.amount).includes(dg))))).sort((a,b)=>b.date.localeCompare(a.date));
+    out+=sec('Movimientos',l.length,l.slice(0,q?10:5).map(x=>'<div class="li" data-act="editTx" data-id="'+esc(x.id)+'" tabindex="0"><div class="tico '+(x.type==='ingreso'?'in':'out')+'">'+ico(x.type==='ingreso'?'in':'out')+'</div><div class="grow"><b>'+esc(x.concept||x.category)+'</b><small>'+fdate(x.date)+' · '+esc(x.category||'')+'</small></div><span class="amt '+(x.type==='ingreso'?'in':'out')+'">'+cop(x.amount)+'</span></div>').join(''));
+  }
+  return out||'<div class="empty" style="padding:18px 0"><b>Sin resultados</b>Prueba con otro nombre, número o monto.</div>';
 }
 
 /* ajustes y respaldo */
@@ -1662,6 +1686,7 @@ const ACT={
   haptic:el=>{HAP=!HAP;try{localStorage.setItem('euko-haptic',HAP?'1':'0')}catch(e){}el.textContent=HAP?'Activada · toca para desactivar':'Desactivada · toca para activar';if(HAP){lastHap=0;haptic('success')}},
   calNav:el=>{const n=+el.dataset.n;calM=n?addMonths(calM||today().slice(0,7)+'-01',n):today().slice(0,7)+'-01';refreshPanel()},
   calDay:el=>{if(!isDate(el.dataset.v))return;closeOverlay(true);ui.day=el.dataset.v;show('agenda')},
+  sfil:el=>{sfil=el.dataset.v||'todo';const f=$('#msf');if(f)f.innerHTML=searchChips();const r=$('#msr'),i=$('#msq');if(r)r.innerHTML=searchResults(i?i.value:'')},
   searchm:()=>{openOverlay(searchSheet(),false);const r=$('#msr');if(r)r.innerHTML=searchResults('')},
   addClient:()=>{closeQuick();openOverlay(clientForm(null),true)},
   openClient:el=>{const c=D().clients.find(x=>x.id===el.dataset.id);if(!c){toast('No se encontró el cliente');return}closeOverlay(true);openOverlay(clientCard(c),true)},
@@ -2585,6 +2610,10 @@ function setDateChip(){const d=new Date(),c=$('#dchip');c.textContent=DIASL[d.ge
 $('#i-s').innerHTML=IC.search;
 $('#gearbtn').innerHTML=ico('gear');$('#searchbtn').innerHTML=ico('search');(function(){const mb=$('#morebtn');const MI={negocio:'briefcase',personal:'person',global:'globe'},NM={negocio:'Negocio',personal:'Personal',global:'Global'};
   const sync=()=>{const m=document.documentElement.getAttribute('data-mode')||'negocio';mb.innerHTML=ico(MI[m]||'briefcase','mi')+'<span class="mbl">Trabajo</span>';mb.setAttribute('aria-label','Trabajo · modo '+(NM[m]||''));mb.title='Modo '+(NM[m]||'')};
+  const mkSw=function(){const pb=$('#profilebtn');if(!mb||!pb||$('#modesw'))return;const sw=document.createElement('div');sw.id='modesw';sw.setAttribute('aria-hidden','true');sw.innerHTML='<i></i>';mb.parentNode.insertBefore(sw,mb);
+    const R=document.documentElement,set=v=>R.setAttribute('data-sw',v);set('w');
+    mb.addEventListener('click',()=>set('w'),true);pb.addEventListener('click',()=>set('p'),true)};
+  mkSw();if(!$('#modesw')){setTimeout(mkSw,0);setTimeout(mkSw,700);setTimeout(mkSw,2000)}
   sync();if(window.MutationObserver)new MutationObserver(sync).observe(document.documentElement,{attributes:true,attributeFilter:['data-mode']})})();
 setDateChip();
 try{const t=localStorage.getItem('euko-theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}
