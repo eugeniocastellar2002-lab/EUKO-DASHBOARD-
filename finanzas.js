@@ -797,13 +797,15 @@
     };
 
     /* ----- Movimientos personales y globales ----- */
-    var pf = { type: 'todos', month: 'todos', cat: 'todos', acc: 'todos', scope: 'todos', q: '', lim: 40 };
+    var pf = { type: 'todos', month: 'todos', cat: 'todos', acc: 'todos', scope: 'todos', q: '', from: '', to: '', lim: 40 };
     function filtRows(all) {
       var q = pf.q.trim().toLowerCase();
       return rowsAll(all ? (pf.scope === 'negocio' ? 'negocio' : pf.scope === 'personal' ? 'personal' : 'all') : 'personal').filter(function (r) {
         if (all && pf.scope === 'personal' && r.scope === 'negocio') return false;
         if (pf.type !== 'todos' && r.type !== pf.type) return false;
         if (pf.month !== 'todos' && mkOf(r.date) !== pf.month) return false;
+        if (pf.from && r.date < pf.from) return false;
+        if (pf.to && r.date > pf.to) return false;
         if (pf.cat !== 'todos' && r.catName !== pf.cat) return false;
         if (pf.acc !== 'todos' && (!r.acc || r.acc.id !== pf.acc)) return false;
         if (q && (r.title + ' ' + r.catName + ' ' + (r.code || '') + ' ' + (r.acc ? r.acc.name : '')).toLowerCase().indexOf(q) < 0) return false;
@@ -825,6 +827,7 @@
       return '<div class="tools"><label class="field" aria-label="Buscar">' + ico('search') + '<input data-fx="q" type="search" value="' + esc(pf.q) + '" placeholder="Buscar por concepto, categoría o código" autocomplete="off"></label>'
         + '<div class="chips">' + [['todos', 'Todo'], ['ingreso', 'Ingresos'], ['egreso', 'Gastos'], ['transf', 'Transferencias']].map(function (t) { return '<button class="chip' + (pf.type === t[0] ? ' on' : '') + '" data-act="pfSet" data-k="type" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>'
         + (all ? '<div class="chips">' + [['todos', 'Negocio + personal'], ['negocio', 'Negocio'], ['personal', 'Personal']].map(function (t) { return '<button class="chip' + (pf.scope === t[0] ? ' on' : '') + '" data-act="pfSet" data-k="scope" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' : '')
+        + '<div class="drng" role="group" aria-label="Rango de fechas"><label><span>Desde</span><input type="date" data-fx="from" value="' + esc(pf.from) + '" max="' + esc(pf.to) + '"></label><label><span>Hasta</span><input type="date" data-fx="to" value="' + esc(pf.to) + '" min="' + esc(pf.from) + '"></label></div>'
         + '<select class="sel" data-fx="month" aria-label="Mes"><option value="todos">Todos los meses</option>' + months.map(function (m) { return '<option value="' + m + '"' + (pf.month === m ? ' selected' : '') + '>' + I.mlong(m) + '</option>'; }).join('') + '</select>'
         + '<select class="sel" data-fx="cat" aria-label="Categoría"><option value="todos">Todas las categorías</option>' + cats.map(function (c) { return '<option value="' + esc(c) + '"' + (pf.cat === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>'
         + '<select class="sel" data-fx="acc" aria-label="Bolsillo"><option value="todos">Todos los bolsillos</option>' + accOptGroups(accs, pf.acc, 'Cuentas') + '</select></div>';
@@ -837,6 +840,16 @@
       return head('Todos los movimientos', 'Negocio y personal juntos, cada uno con su etiqueta', '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button>')
         + '<article class="card sg rev" style="--d:1">' + pbar(true) + '<div id="pflist">' + plist(true) + '</div></article>';
     };
+    /* 2.5.7 · desde una vela: abre Dinero ya filtrado por el rango de fechas */
+    ACT.fxClearRange = function () { pf.from = ''; pf.to = ''; pf.lim = 40; I.render(false); };
+    I.fxRange = function (scope, from, to) {
+      var g = scope === 'global' || scope === 'todos';
+      pf.type = 'todos'; pf.cat = 'todos'; pf.acc = 'todos'; pf.q = ''; pf.scope = 'todos'; pf.month = 'todos'; pf.from = from; pf.to = to; pf.lim = 40;
+      var v = g && mode === 'global' ? 'g-mov' : 'p-mov';
+      if (g && mode !== 'global') setMode('global'), v = 'g-mov';
+      else if (!g && mode === 'negocio') { setMode('personal'); }
+      if (I.ui.view === v) { I.render(false); window.scrollTo(0, 0); } else { I.get.navigate(v); }
+    };
     ACT.fxDrill = function (el) { pf.type = 'todos'; pf.cat = 'todos'; pf.acc = 'todos'; pf.q = ''; pf.scope = 'todos'; pf.month = el.dataset.m || 'todos'; pf.lim = 40; I.get.navigate(el.dataset.v || 'p-mov'); };
     ACT.pfSet = function (el) { pf[el.dataset.k] = el.dataset.v; pf.lim = 40; I.render(false); };
     ACT.pfMore = function () { pf.lim += 40; var l = $('#pflist'); if (l) l.innerHTML = plist(I.ui.view === 'g-mov'); };
@@ -845,6 +858,7 @@
     document.addEventListener('change', function (e) {
       var t = e.target; if (!t || !t.dataset || !t.dataset.fx) return; var k = t.dataset.fx;
       if (k === 'month' || k === 'cat' || k === 'acc') { pf[k] = t.value; pf.lim = 40; pfUpdate(); }
+      else if (k === 'from' || k === 'to') { pf[k] = t.value; pf.lim = 40; I.render(false); }
       else if (k === 'inbDay') { inb.day = t.value; inb.range = t.value ? 'day' : '7'; try { t.blur(); } catch (x) {} I.refreshPanel(); }
       else if (k === 'outDay') { out.day = t.value; try { t.blur(); } catch (x) {} I.refreshPanel(); }
     });
