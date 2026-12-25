@@ -3331,26 +3331,34 @@ html .top #morebtn,html .top #profilebtn,.demo-pill{z-index:40}
 .tx-btn.is-loading .tx-spin{opacity:1;transform:scale(1);animation:txspin .7s linear infinite;transition:opacity .2s,transform .2s}
 .tx-btn.is-done .tx-chk{opacity:1;transform:scale(1);stroke-dashoffset:0;transition:opacity .2s,transform .25s var(--ease,ease),stroke-dashoffset .35s .05s}
 @keyframes txspin{to{transform:rotate(360deg)}}
-/* modal: icono superior -> check circular con glow + barrido luminoso en el borde */
-.modal.tx-ok{position:relative;pointer-events:none}
-.modal.tx-ok .ef-hero{position:relative}
-.modal.tx-ok .ef-hero::before{content:"";position:absolute;right:14px;top:14px;width:34px;height:34px;border-radius:50%;background:var(--txc,#43d98c);opacity:0;transform:scale(.4);box-shadow:0 0 0 0 var(--txc,#43d98c);z-index:2;
-  -webkit-mask:none;animation:txpop .5s .05s var(--ease,cubic-bezier(.2,.8,.2,1)) forwards}
-.modal.tx-ok .ef-hero::after{content:"";position:absolute;right:14px;top:14px;width:34px;height:34px;z-index:3;opacity:0;
-  background:no-repeat center/18px 18px url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23051' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='m5.5 12.5 4.2 4.2 8.8-9.4'/></svg>");
-  animation:txfade .25s .3s forwards}
+/* modal: sweep luminoso por el contorno + icono circular -> check con pulso (capa fija, no depende del scroll del modal) */
+.modal.tx-ok{pointer-events:none}
+.modal.tx-ok>*{transition:opacity .35s,transform .35s;opacity:.22;transform:scale(.985)}
 .modal.tx-out{--txc:#ff6f61}.modal.tx-in{--txc:#43d98c}
-@keyframes txpop{60%{opacity:1;transform:scale(1.12)}to{opacity:1;transform:scale(1);box-shadow:0 0 22px 4px color-mix(in srgb,var(--txc) 55%,transparent)}}
-@keyframes txfade{to{opacity:1}}
-.modal.tx-ok>.tx-sweep,.modal.tx-ok .tx-sweep{display:none}
-.modal.tx-ok{--txa:0deg}
-.modal.tx-ok.tx-ok::before{display:block!important;content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;pointer-events:none;z-index:5;
-  background:linear-gradient(115deg,transparent 30%,var(--txc,#43d98c) 50%,transparent 70%) -140% 0/260% 100% no-repeat;
+#txfx{position:fixed;z-index:240;pointer-events:none;--txc:#43d98c}
+#txfx.out{--txc:#ff6f61}
+#txfx .fx-ring{position:absolute;inset:0;border-radius:inherit;padding:2px;opacity:0;
+  background:linear-gradient(115deg,transparent 30%,var(--txc) 50%,transparent 70%) 140% 0/260% 100% no-repeat;
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
-  opacity:0;animation:txsweep .85s .05s ease-out forwards}
-.modal.tx-ok.tx-ok::after{display:block!important;content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--txc) 55%,transparent);opacity:0;animation:txring .5s .7s forwards;z-index:4}
+  box-shadow:0 0 0 0 transparent}
+#txfx.go .fx-ring{animation:txsweep .78s ease-out forwards}
+#txfx::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--txc) 60%,transparent),0 0 28px color-mix(in srgb,var(--txc) 35%,transparent);opacity:0;transition:opacity .4s .75s}
+#txfx.go::after{opacity:1}
+#txfx.out2{opacity:0;transition:opacity .3s}
+#txfx .fx-core{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;display:grid;place-items:center;
+  background:color-mix(in srgb,var(--bg,#0b0b0d) 70%,transparent);border:2px solid color-mix(in srgb,var(--txc) 35%,transparent);opacity:0;transform:scale(.6);transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.3,1.2),background .3s,border-color .3s,box-shadow .4s}
+#txfx.go .fx-core{opacity:1;transform:scale(1)}
+#txfx .fx-sp{position:absolute;inset:-2px;border-radius:50%;border:3px solid transparent;border-top-color:var(--txc);animation:txspin .8s linear infinite;transition:opacity .2s}
+#txfx.done .fx-sp{opacity:0}
+#txfx .fx-core svg{width:38px;height:38px;fill:none;stroke:var(--txc);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:26;stroke-dashoffset:26;transition:stroke-dashoffset .4s .05s}
+#txfx.done .fx-core{background:var(--txc);border-color:var(--txc);box-shadow:0 0 34px 6px color-mix(in srgb,var(--txc) 55%,transparent);animation:txbeat .45s cubic-bezier(.2,.9,.3,1.3)}
+#txfx.done .fx-core svg{stroke:#04150c;stroke-dashoffset:0}
+#txfx.out.done .fx-core svg{stroke:#1a0503}
+#txfx .fx-pulse{position:absolute;inset:0;border-radius:50%;border:2px solid var(--txc);opacity:0}
+#txfx.done .fx-pulse{animation:txpulse .7s ease-out}
+@keyframes txbeat{0%{transform:scale(.8)}55%{transform:scale(1.14)}100%{transform:scale(1)}}
+@keyframes txpulse{0%{opacity:.8;transform:scale(1)}100%{opacity:0;transform:scale(1.9)}}
 @keyframes txsweep{0%{opacity:1;background-position:140% 0}85%{opacity:1}100%{opacity:0;background-position:-40% 0}}
-@keyframes txring{to{opacity:1}}
 /* pastilla inferior */
 #txpill{position:fixed;left:50%;bottom:calc(var(--safe-b,0px) + 96px);z-index:150;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 28px);min-width:0;padding:8px 10px 8px 12px;border-radius:999px;
   background:var(--tip,#0f1f1a);color:#ecfbf6;font:700 13px/1.2 inherit;opacity:0;transform:translate(-50%,16px) scale(.96);pointer-events:none;overflow:hidden;
@@ -3369,7 +3377,7 @@ html .top #morebtn,html .top #profilebtn,.demo-pill{z-index:40}
 #txpill .tp-v{background:#fff;color:#111}
 #txpill .tp-u{color:var(--c1,#7dd3c0);padding:6px 4px}
 #txpill.done button{opacity:1;transform:none;pointer-events:auto}
-@media (prefers-reduced-motion:reduce){#txpill,#txpill *,.tx-btn *,.modal.tx-ok,.modal.tx-ok *{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){#txpill,#txpill *,.tx-btn *,.modal.tx-ok,.modal.tx-ok *,#txfx,#txfx *{animation:none!important;transition:none!important}}
 
 /* ===== 105 · 2.5.6 tap sin parpadeo + sin scroll horizontal en Android (<=480px) ===== */
 [data-act],button,a,.li,.tr,.card,.kpi,.chip{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -3391,4 +3399,48 @@ html.kb-open .dockwrap{transform:translateY(130%);opacity:0;pointer-events:none;
   .btn>span,.chip>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .wk-mo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:clamp(11px,3.3vw,13px)}
   #txpill{max-width:calc(100vw - 20px)}
+}
+
+/* ===== 108 · 2.5.7 botón VER en la vela + filtro de rango de fechas ===== */
+.tc-read .tcr-h{align-items:center}
+.tc-read .tcr-r{display:inline-flex;align-items:center;gap:8px;min-width:0;flex:none}
+.tcr-ver{display:inline-flex;align-items:center;gap:3px;height:26px;padding:0 9px 0 11px;border-radius:999px;font:800 11.5px var(--f-d);letter-spacing:.02em;color:var(--fg);background:var(--field);border:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .15s,background .2s,border-color .2s}
+.tcr-ver:hover{border-color:var(--fg3)}.tcr-ver:active{transform:scale(.94)}
+.tcr-ver svg{flex:none}
+.drng{display:flex;gap:8px;align-items:flex-end;min-width:0}
+.drng label{display:flex;flex-direction:column;gap:2px;min-width:0}
+.drng span{font:700 10.5px var(--f-d);color:var(--fg3);letter-spacing:.04em;text-transform:uppercase;padding-left:4px}
+.drng input[type=date]{height:34px;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--fg);font:600 12.5px var(--f-d);min-width:0;width:100%;color-scheme:dark light}
+@media (max-width:700px){.drng{width:100%}.drng label{flex:1}.drng input[type=date]{height:38px}}
+
+/* ===== 109 · 2.5.7 modo compatible (APK Android WebView / Comet): aislar el compositor =====
+   Diagnóstico: Blink en WebView re-compone cada backdrop-filter (y más si lleva url(#svg)) en cada fotograma de scroll/tap.
+   Con varias capas apiladas (cards, modales, menús, toasts) + las dos barras, el compositor parpadea. Aquí:
+   1) sin refracción SVG (la clase lgx se retira por JS),
+   2) backdrop-filter solo en las 2 barras fijas (dock y top); el resto usa fondo sólido equivalente,
+   3) contención de layout/estilo en tarjetas y capas propias solo en las barras (sin will-change masivo). */
+html.sgpu *:not(.dock):not(.top):not(.dock *):not(.top *){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.sgpu .modal.glass,html.sgpu .mdmenu,html.sgpu .pf-menu,html.sgpu .ddmenu,html.sgpu .toast,html.sgpu .tip,html.sgpu #txpill{background-color:var(--bg2,#0e0e11)!important}
+html.sgpu .dock.glass{-webkit-backdrop-filter:blur(9px) saturate(170%)!important;backdrop-filter:blur(9px) saturate(170%)!important}
+html.sgpu .top.glass{-webkit-backdrop-filter:blur(9px) saturate(160%)!important;backdrop-filter:blur(9px) saturate(160%)!important}
+html.sgpu .card,html.sgpu .kpi,html.sgpu .tr,html.sgpu .li{contain:layout style}
+html.sgpu .view,html.sgpu main.stage{transform:none;filter:none!important}
+html.sgpu [data-act]:active,html.sgpu button:active{transition-duration:.08s}
+html.sgpu #txfx,html.sgpu #txfx *{filter:none!important}
+
+/* ===== 110 · 2.5.7 header móvil minimalista (360–393px): píldora perfil+modo, fila de búsqueda, ojito ===== */
+@media (max-width:700px){
+  /* píldora única: contorno fino, sin sombra pesada, tope y thumb totalmente redondeados y concéntricos */
+  #modesw{width:68px!important;height:34px!important;border-radius:999px!important;border:1px solid color-mix(in srgb,var(--fg) 13%,transparent)!important;background:color-mix(in srgb,var(--bg2,#111) 58%,transparent)!important;box-shadow:none!important}
+  #modesw i{left:2px!important;top:2px!important;width:30px!important;height:28px!important;border-radius:999px!important}
+  html[data-sw="p"] #modesw i{transform:translateX(31px)!important}
+  html .top #morebtn,html .top #profilebtn{top:calc(var(--safe-t,0px) - 1px)!important;width:30px!important;height:28px!important;border-radius:999px!important}
+  html .top #morebtn{left:3px!important}
+  html .top #profilebtn{left:34px!important;border-radius:999px!important}
+  html .top #morebtn .mi{width:17px!important;height:17px!important}
+  html .top #profilebtn .pf-av{width:22px!important;height:22px!important}
+  /* fila de búsqueda: logo | campo flexible | ojito pegado al borde derecho (misma línea que el pill DEMO·Salir) */
+  html .top #searchbtn{left:calc(var(--ox,64px) + 8px)!important;right:calc(var(--rx,10px) + 36px + 8px)!important;width:auto!important;min-width:0;height:36px!important;box-shadow:none!important;border:1px solid color-mix(in srgb,var(--fg) 12%,transparent)!important}
+  html .top #searchbtn::after{overflow:hidden;text-overflow:ellipsis;min-width:0;line-height:34px!important}
+  html .top #hidebtn{left:auto!important;right:var(--rx,10px)!important;width:36px!important;height:36px!important;box-shadow:none!important;border:1px solid color-mix(in srgb,var(--fg) 12%,transparent)!important}
 }
