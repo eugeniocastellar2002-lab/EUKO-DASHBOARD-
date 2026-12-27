@@ -131,12 +131,13 @@
     E.panelKeys = function () {
       var base = ['inbox'];
       if (mode === 'negocio') return base.concat(['cobros', 'metas', 'diagnostico', 'categorias', 'cuentas', 'calendario', 'respaldo']);
-      return base.concat(['diagnostico', 'categorias', 'respaldo']);
+      return base.concat(mode === 'personal' ? ['calendario', 'diagnostico', 'categorias', 'respaldo'] : ['diagnostico', 'categorias', 'respaldo']);
     };
     var VPERS = [
       { id: 'p-resumen', label: 'Resumen personal', short: 'Inicio', icon: 'home' },
       { id: 'p-mov', label: 'Gastos e ingresos', short: 'Dinero', icon: 'swap' },
       { id: 'p-cuentas', label: 'Bolsillos', short: 'Cuentas', icon: 'wallet' },
+      { id: 'p-agenda', label: 'Gestión diaria', short: 'Agenda', icon: 'check' },
       { id: 'p-presup', label: 'Presupuesto', short: 'Topes', icon: 'target' },
       { id: 'p-reporte', label: 'Reportes', short: 'Reportes', icon: 'chart' }
     ];
@@ -797,7 +798,7 @@
     };
 
     /* ----- Movimientos personales y globales ----- */
-    var pf = { type: 'todos', month: 'todos', cat: 'todos', acc: 'todos', scope: 'todos', q: '', from: '', to: '', lim: 40 };
+    var pf = { type: 'todos', month: 'todos', cat: 'todos', acc: 'todos', scope: 'todos', q: '', from: '', to: '', dow: '', lim: 40 };
     function filtRows(all) {
       var q = pf.q.trim().toLowerCase();
       return rowsAll(all ? (pf.scope === 'negocio' ? 'negocio' : pf.scope === 'personal' ? 'personal' : 'all') : 'personal').filter(function (r) {
@@ -806,6 +807,7 @@
         if (pf.month !== 'todos' && mkOf(r.date) !== pf.month) return false;
         if (pf.from && r.date < pf.from) return false;
         if (pf.to && r.date > pf.to) return false;
+        if (pf.dow !== '' && pf.dow != null && new Date(r.date + 'T12:00:00').getDay() !== +pf.dow) return false;
         if (pf.cat !== 'todos' && r.catName !== pf.cat) return false;
         if (pf.acc !== 'todos' && (!r.acc || r.acc.id !== pf.acc)) return false;
         if (q && (r.title + ' ' + r.catName + ' ' + (r.code || '') + ' ' + (r.acc ? r.acc.name : '')).toLowerCase().indexOf(q) < 0) return false;
@@ -828,6 +830,7 @@
         + '<div class="chips">' + [['todos', 'Todo'], ['ingreso', 'Ingresos'], ['egreso', 'Gastos'], ['transf', 'Transferencias']].map(function (t) { return '<button class="chip' + (pf.type === t[0] ? ' on' : '') + '" data-act="pfSet" data-k="type" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>'
         + (all ? '<div class="chips">' + [['todos', 'Negocio + personal'], ['negocio', 'Negocio'], ['personal', 'Personal']].map(function (t) { return '<button class="chip' + (pf.scope === t[0] ? ' on' : '') + '" data-act="pfSet" data-k="scope" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' : '')
         + '<div class="drng" role="group" aria-label="Rango de fechas"><label><span>Desde</span><input type="date" data-fx="from" value="' + esc(pf.from) + '" max="' + esc(pf.to) + '"></label><label><span>Hasta</span><input type="date" data-fx="to" value="' + esc(pf.to) + '" min="' + esc(pf.from) + '"></label></div>'
+        + (pf.dow !== '' ? '<button type="button" class="chip on" data-act="fxClearRange" aria-label="Quitar filtro de día de la semana">Solo ' + ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'][+pf.dow] + ' ✕</button>' : '')
         + '<select class="sel" data-fx="month" aria-label="Mes"><option value="todos">Todos los meses</option>' + months.map(function (m) { return '<option value="' + m + '"' + (pf.month === m ? ' selected' : '') + '>' + I.mlong(m) + '</option>'; }).join('') + '</select>'
         + '<select class="sel" data-fx="cat" aria-label="Categoría"><option value="todos">Todas las categorías</option>' + cats.map(function (c) { return '<option value="' + esc(c) + '"' + (pf.cat === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>'
         + '<select class="sel" data-fx="acc" aria-label="Bolsillo"><option value="todos">Todos los bolsillos</option>' + accOptGroups(accs, pf.acc, 'Cuentas') + '</select></div>';
@@ -841,16 +844,16 @@
         + '<article class="card sg rev" style="--d:1">' + pbar(true) + '<div id="pflist">' + plist(true) + '</div></article>';
     };
     /* 2.5.7 · desde una vela: abre Dinero ya filtrado por el rango de fechas */
-    ACT.fxClearRange = function () { pf.from = ''; pf.to = ''; pf.lim = 40; I.render(false); };
-    I.fxRange = function (scope, from, to) {
+    ACT.fxClearRange = function () { pf.from = ''; pf.to = ''; pf.dow = ''; pf.lim = 40; I.render(false); };
+    I.fxRange = function (scope, from, to, dow) {
       var g = scope === 'global' || scope === 'todos';
-      pf.type = 'todos'; pf.cat = 'todos'; pf.acc = 'todos'; pf.q = ''; pf.scope = 'todos'; pf.month = 'todos'; pf.from = from; pf.to = to; pf.lim = 40;
+      pf.type = 'todos'; pf.cat = 'todos'; pf.acc = 'todos'; pf.q = ''; pf.scope = 'todos'; pf.month = 'todos'; pf.from = from; pf.to = to; pf.dow = dow || ''; pf.lim = 40;
       var v = g && mode === 'global' ? 'g-mov' : 'p-mov';
       if (g && mode !== 'global') setMode('global'), v = 'g-mov';
       else if (!g && mode === 'negocio') { setMode('personal'); }
       if (I.ui.view === v) { I.render(false); window.scrollTo(0, 0); } else { I.get.navigate(v); }
     };
-    ACT.fxDrill = function (el) { pf.type = 'todos'; pf.cat = 'todos'; pf.acc = 'todos'; pf.q = ''; pf.scope = 'todos'; pf.month = el.dataset.m || 'todos'; pf.lim = 40; I.get.navigate(el.dataset.v || 'p-mov'); };
+    ACT.fxDrill = function (el) { pf.from = ''; pf.to = ''; pf.dow = ''; pf.type = 'todos'; pf.cat = 'todos'; pf.acc = 'todos'; pf.q = ''; pf.scope = 'todos'; pf.month = el.dataset.m || 'todos'; pf.lim = 40; I.get.navigate(el.dataset.v || 'p-mov'); };
     ACT.pfSet = function (el) { pf[el.dataset.k] = el.dataset.v; pf.lim = 40; I.render(false); };
     ACT.pfMore = function () { pf.lim += 40; var l = $('#pflist'); if (l) l.innerHTML = plist(I.ui.view === 'g-mov'); };
     function pfUpdate() { var l = $('#pflist'); if (l) l.innerHTML = plist(I.ui.view === 'g-mov'); }
@@ -1295,6 +1298,36 @@
     /* ====================================================================
        INICIO de Personal y Global (misma estructura que el inicio de Negocio)
        ==================================================================== */
+    /* 2.5.8 · «Saldo personal» → carrusel de cuentas (auto 5 s, swipe, toque abre la cuenta) */
+    function accCar(accs, d) {
+      if (!accs.length) return hkpi('Saldo personal', 'wallet', I.count(scopeBal('personal')), '<span class="sub">0 cuentas</span>', d, true, tapK('p-cuentas', '', 'Ver mis cuentas'));
+      var n = accs.length;
+      return '<div class="kpi sg hero acc-car rev" style="--d:' + d + '" data-n="' + n + '"><div class="top2"><span class="lbl">Cuentas</span><span class="ico">' + ico('wallet') + '</span></div>'
+        + '<div class="acc-track" tabindex="0" aria-roledescription="carrusel" aria-label="Mis cuentas">'
+        + accs.map(function (o, i) {
+          return '<div class="acc-sl" data-act="editAcc" data-id="' + esc(o.acc.id) + '" role="button" tabindex="0" aria-label="' + esc(o.acc.name) + ' ' + (i + 1) + ' de ' + n + '"><span class="acc-nm">' + esc(o.acc.name) + '</span><b class="acc-v num">' + copRaw(o.bal) + '</b></div>';
+        }).join('') + '</div>'
+        + '<div class="acc-ft"><span class="sub" title="Total en cuentas"><span class="tl">Total </span>' + copRaw(scopeBal('personal')) + '</span>' + (n > 1 ? '<span class="acc-dots" aria-hidden="true">' + accs.map(function (_, i) { return '<i' + (i ? '' : ' class="on"') + '></i>'; }).join('') + '</span>' : '') + '</div></div>';
+    }
+    (function accCarInit() {
+      if (window.__accCar) return; window.__accCar = 1;
+      var hold = 0;
+      function hit() { hold = Date.now() + 9000; }
+      ['pointerdown', 'wheel', 'keydown', 'pointerenter'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.target.closest && e.target.closest('.acc-track')) hit(); }, true); });
+      document.addEventListener('scroll', function (e) {
+        var t = e.target; if (!t || !t.classList || !t.classList.contains('acc-track')) return;
+        var w = t.clientWidth || 1, i = Math.round(t.scrollLeft / w), ds = t.parentNode.querySelectorAll('.acc-dots i');
+        for (var k = 0; k < ds.length; k++) ds[k].classList.toggle('on', k === i);
+      }, true);
+      setInterval(function () {
+        if (document.hidden || Date.now() < hold) return;
+        var t = document.querySelector('.acc-track'); if (!t || !t.isConnected) return;
+        var n = t.children.length; if (n < 2 || (window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches)) return;
+        var r = t.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+        var w = t.clientWidth, i = Math.round(t.scrollLeft / w) + 1; if (i >= n) i = 0;
+        t.scrollTo({ left: i * w, behavior: 'smooth' });
+      }, 5000);
+    })();
     function tapK(v, m, tip) { return ' data-act="fxDrill" data-v="' + v + '" data-m="' + (m || '') + '" data-tip="' + esc(tip) + '" role="button" tabindex="0" aria-label="' + esc(tip) + '"'; }
     function hkpi(label, icon, val, extra, d, hero, tap) {
       return '<div class="kpi sg ' + (hero ? 'hero ' : '') + (tap ? 'tap ' : '') + 'rev" style="--d:' + d + '"' + (tap || '') + '><div class="top2"><span class="lbl">' + label + '</span><span class="ico">' + ico(icon) + '</span></div><div class="mid">' + val + '</div>' + (extra || '') + '</div>';
@@ -1362,7 +1395,7 @@
         + '<div class="grid">'
         + safeHero('personal')
         + '<div class="kpis">'
-        + hkpi('Saldo personal', 'wallet', I.count(scopeBal('personal')), '<span class="sub">' + accs.length + (accs.length === 1 ? ' cuenta' : ' cuentas') + '</span>', 2, true, tapK('p-cuentas', '', 'Ver mis cuentas'))
+        + accCar(accs, 2)
         + hkpi('Ingresos', 'in', I.count(pm.inc), I.delta(pm.inc, prev.inc), 3, false, tapK('p-mov', ck, 'Ver movimientos del mes'))
         + hkpi('Gastos', 'out', I.count(pm.exp), I.delta(pm.exp, prev.exp, true), 4, false, tapK('p-mov', ck, 'Ver movimientos del mes'))
         + (cardList('personal').length ? hkpi('Deuda tarjetas', 'card', I.count(debtTotal('personal')), '<span class="sub">' + cardList('personal').length + ' tarjeta' + (cardList('personal').length === 1 ? '' : 's') + '</span>', 5, false, tapK('p-cuentas', '', 'Ver mis tarjetas')) : hkpi('Por pagar', 'clock', I.count(pendSum), '<span class="sub">' + pend.length + (pend.length === 1 ? ' pago pendiente' : ' pagos pendientes') + '</span>', 5, false, tapK('p-mov', '', 'Ver movimientos')))
@@ -1589,7 +1622,7 @@
           if (x.status === 'Pendiente') push({ key: 't' + x.id, date: x.date, dir: x.type === 'ingreso' ? 'cobrar' : 'pagar', scope: 'negocio', title: (x.type === 'ingreso' ? 'Por cobrar: ' : 'Por pagar: ') + (x.concept || x.category), sub: 'Negocio · ' + x.category + (x.code ? ' · ' + x.code : ''), amt: x.amount, ic: x.type === 'ingreso' ? 'in' : 'out', act: 'editTx', id: x.id, btn: x.type === 'ingreso' ? ['markPaid', 'Cobrado'] : null });
           else if (x.type === 'ingreso' && x.clientId) push({ key: 'h' + x.id, date: x.date, dir: 'cobrar', scope: 'negocio', done: true, title: 'Cobro recibido: ' + (x.concept || x.category), sub: 'Negocio · ' + x.category, amt: x.amount, ic: 'tick', act: 'editTx', id: x.id });
         });
-        S.tasks.forEach(function (k) { push({ key: 'k' + k.id, date: k.date, dir: 'tarea', scope: 'negocio', done: !!k.done, title: k.text, sub: 'Tarea' + (k.clientId ? ' · ' + (I.cname(k.clientId) || '') : ''), amt: 0, ic: 'check', act: 'editTask', id: k.id, btn: k.done ? null : ['toggleTask', 'Hecha'] }); });
+        S.tasks.forEach(function (k) { push({ key: 'k' + k.id, date: k.date, dir: 'tarea', scope: k.scope === 'personal' ? 'personal' : 'negocio', done: !!k.done, title: k.text, sub: 'Tarea' + (k.clientId ? ' · ' + (I.cname(k.clientId) || '') : ''), amt: 0, ic: 'check', act: 'editTask', id: k.id, btn: k.done ? null : ['toggleTask', 'Hecha'] }); });
       }
       if (scope !== 'negocio') {
         F().ptx.forEach(function (x) {
