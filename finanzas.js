@@ -77,6 +77,7 @@
     arr(has && r.ptx).forEach(function (x) {
       if (!x || typeof x !== 'object') return; var amount = num(x.amount); if (!amount || (x.type !== 'ingreso' && x.type !== 'egreso')) return;
       o.ptx.push({ id: uniq(x.id), type: x.type, date: isD(x.date) ? x.date : todayS(), amount: amount, cat: str(x.cat).slice(0, 40), concept: str(x.concept).slice(0, 120), acc: str(x.acc).slice(0, 40), code: normCode(x.code), status: x.status === 'Pendiente' ? 'Pendiente' : 'Completado', paidAt: isD(x.paidAt) ? x.paidAt : '', inst: Math.max(1, Math.min(60, Math.round(Number(x.inst)) || 1)) });
+      if (str(x.note).trim()) o.ptx[o.ptx.length - 1].note = str(x.note).trim().slice(0, 240);
     });
     o.binst = {}; if (has && r.binst && typeof r.binst === 'object' && !Array.isArray(r.binst)) Object.keys(r.binst).slice(0, 800).forEach(function (k) { var v = Math.round(Number(r.binst[k])) || 0; if (v > 1 && v <= 60) o.binst[str(k).slice(0, 40)] = v; });
     arr(has && r.xf).forEach(function (x) {
@@ -130,8 +131,8 @@
     PANELS.categorias = { label: 'Categorías y logos', icon: 'tag' };
     E.panelKeys = function () {
       var base = ['inbox'];
-      if (mode === 'negocio') return base.concat(['cobros', 'metas', 'diagnostico', 'categorias', 'cuentas', 'calendario', 'respaldo']);
-      return base.concat(mode === 'personal' ? ['calendario', 'diagnostico', 'categorias', 'respaldo'] : ['diagnostico', 'categorias', 'respaldo']);
+      if (mode === 'negocio') return base.concat(['cobros', 'metas', 'diagnostico', 'categorias', 'cuentas', 'calendario', 'agenda', 'respaldo']);
+      return base.concat(mode === 'personal' ? ['calendario', 'agenda', 'diagnostico', 'categorias', 'respaldo'] : ['agenda', 'diagnostico', 'categorias', 'respaldo']);
     };
     var VPERS = [
       { id: 'p-resumen', label: 'Resumen personal', short: 'Inicio', icon: 'home' },
@@ -439,6 +440,56 @@
         return '<button type="button" class="ctile' + (c.id === selId ? ' on' : '') + '" data-act="catPick" data-id="' + esc(c.id) + '" data-kind="' + c.kind + '"' + (show ? '' : ' hidden') + '><span class="ce">' + esc(c.ic) + '</span><b>' + esc(c.name) + '</b></button>';
       }).join('') + '</div>';
     }
+    function catCombo(selId) {
+      var c = selId && F().cats.filter(function (k) { return k.id === selId; })[0];
+      return '<div class="cbx" data-cbx="p"><span class="cbx-ic">' + (c ? esc(c.ic) : '🏷️') + '</span><input class="cbx-in" type="text" role="combobox" aria-expanded="false" aria-label="Categoría" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Busca: gasolina, parqueadero…" value="' + (c ? esc(c.name) : '') + '" data-sel="' + esc(c ? c.name : '') + '"></div>';
+    }
+    /* combobox de categorías: logo + filtro al escribir (personal: tiles ocultos; negocio: texto libre) */
+    (function () {
+      var KW = { transporte: 'gasolina parqueadero parqueo peaje taxi uber bus moto carro combustible', comida: 'restaurante almuerzo cena desayuno mercado domicilio cafe supermercado', hogar: 'arriendo alquiler servicios luz agua internet gas', salud: 'medico farmacia drogueria medicina dentista eps', ocio: 'cine fiesta juego juegos salida concierto streaming netflix', educacion: 'curso universidad colegio libros', ropa: 'zapatos vestuario' };
+      var nz = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }, cur = null, hi = -1;
+      function host(inp) { return inp.closest('.cbx') || inp.closest('.catq'); }
+      function items(inp) {
+        var h = host(inp), out = [];
+        if (h.classList.contains('cbx')) {
+          [].forEach.call(h.parentNode.querySelectorAll('.ctile'), function (t) { if (t.hidden) return; var c = F().cats.filter(function (k) { return k.id === t.dataset.id; })[0] || {}; out.push({ name: t.querySelector('b').textContent, ic: t.querySelector('.ce').textContent, code: c.code || '', el: t, on: t.classList.contains('on') }); });
+        } else {
+          [].forEach.call(h.querySelectorAll('.catchip[data-v]'), function (t) { var c = F().cats.filter(function (k) { return nz(k.name) === nz(t.dataset.v); })[0]; out.push({ name: t.dataset.v, ic: c ? c.ic : '🏷️', code: c ? c.code || '' : '', el: t, on: t.classList.contains('on') }); });
+        }
+        return out;
+      }
+      function close() { if (!cur) return; var l = cur.h.querySelector('.cbx-list'); if (l) l.hidden = true; cur.inp.setAttribute('aria-expanded', 'false'); cur = null; hi = -1; }
+      function paint(inp, q) {
+        var h = host(inp), l = h.querySelector('.cbx-list'); if (!l) { l = document.createElement('div'); l.className = 'cbx-list'; l.setAttribute('role', 'listbox'); h.appendChild(l); }
+        var n = nz(q), all = items(inp), kwOf = function (o) { var k = ''; nz(o.name).split(/[^a-z]+/).forEach(function (w) { if (KW[w]) k += ' ' + KW[w]; }); return k; }, list = all.filter(function (o) { return !n || nz(o.name).indexOf(n) >= 0 || (o.code && nz(o.code).indexOf(n) === 0) || kwOf(o).split(' ').some(function (w) { return w && w.indexOf(n) === 0; }); });
+        list.sort(function (a, b) { var A = nz(a.name).indexOf(n) === 0 || nz(a.code).indexOf(n) === 0 ? 0 : 1, B = nz(b.name).indexOf(n) === 0 || nz(b.code).indexOf(n) === 0 ? 0 : 1; return n ? A - B : 0; });
+        l.innerHTML = list.length ? list.map(function (o, i) { return '<button type="button" role="option" class="cbx-o' + (o.on ? ' on' : '') + (i === 0 && n ? ' hi' : '') + '" data-i="' + i + '"><span class="cbx-ic">' + esc(o.ic) + '</span><span>' + esc(o.name) + '</span></button>'; }).join('') : '<div class="cbx-e">Sin coincidencias' + (h.classList.contains('catq') ? ' · se usará lo que escribas' : '') + '</div>';
+        l._items = list; hi = n && list.length ? 0 : -1;
+        var r = inp.getBoundingClientRect(), hr = h.getBoundingClientRect(); l.style.top = (r.bottom - hr.top + 4) + 'px'; l.hidden = false;
+        inp.setAttribute('aria-expanded', 'true'); cur = { inp: inp, h: h, l: l };
+      }
+      function pick(o) {
+        var inp = cur.inp, h = cur.h; if (!o) return;
+        if (h.classList.contains('cbx')) { o.el.click(); inp.value = o.name; inp.dataset.sel = o.name; h.querySelector('.cbx-ic').textContent = o.ic; }
+        else { inp.value = o.name; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+        close(); try { inp.blur(); } catch (e) {}
+      }
+      function isIn(e) { var t = e.target; return t && t.matches && (t.matches('.cbx-in') || t.matches('.catq [data-catq]')) ? t : null; }
+      document.addEventListener('focusin', function (e) { var i = isIn(e); if (!i) return; if (i.classList.contains('cbx-in')) i.select(); paint(i, i.classList.contains('cbx-in') ? '' : i.value); });
+      document.addEventListener('input', function (e) { var i = isIn(e); if (i) paint(i, i.value); });
+      document.addEventListener('keydown', function (e) {
+        var i = isIn(e); if (!i || !cur) return; var l = cur.l, n = (l._items || []).length;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!n) return; hi = (hi + (e.key === 'ArrowDown' ? 1 : -1) + n) % n; [].forEach.call(l.querySelectorAll('.cbx-o'), function (b, k) { b.classList.toggle('hi', k === hi); }); var b = l.querySelectorAll('.cbx-o')[hi]; if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' }); }
+        else if (e.key === 'Enter') { if (hi >= 0 && l._items[hi]) { e.preventDefault(); pick(l._items[hi]); } else if (i.classList.contains('cbx-in') && n) { e.preventDefault(); pick(l._items[0]); } }
+        else if (e.key === 'Escape') { if (cur) { e.stopPropagation(); close(); } }
+      }, true);
+      document.addEventListener('pointerdown', function (e) {
+        var o = e.target.closest && e.target.closest('.cbx-o');
+        if (o && cur) { e.preventDefault(); pick(cur.l._items[+o.dataset.i]); return; }
+        if (cur && !(e.target.closest && (e.target.closest('.cbx-list') || e.target === cur.inp))) { var inp = cur.inp; if (inp.classList.contains('cbx-in')) inp.value = inp.dataset.sel || ''; close(); }
+      }, true);
+      document.addEventListener('focusout', function (e) { var i = isIn(e); if (!i) return; setTimeout(function () { if (cur && cur.inp === i && document.activeElement !== i) { if (i.classList.contains('cbx-in')) i.value = i.dataset.sel || ''; close(); } }, 150); });
+    })();
     ACT.catPick = function (el) {
       var f = el.closest('form'); if (!f) return; f.elements.cat.value = el.dataset.id;
       f.querySelectorAll('.ctile').forEach(function (b) { b.classList.toggle('on', b === el); }); I.get.setDirty();
@@ -448,6 +499,7 @@
       var f = b.closest('form[data-form="ptx"]'); if (!f) return;
       var t = b.dataset.v, cur = f.elements.cat.value;
       f.querySelectorAll('.ctile').forEach(function (c) { var ok = c.dataset.kind === 'ambos' || c.dataset.kind === t; c.hidden = !ok; if (!ok && c.classList.contains('on')) { c.classList.remove('on'); f.elements.cat.value = ''; } });
+      var ci = f.querySelector('.cbx-in'); if (ci && !f.elements.cat.value) { ci.value = ''; ci.dataset.sel = ''; f.querySelector('.cbx .cbx-ic').textContent = '🏷️'; }
     });
     E.catNames = function (scope) { return F().cats.filter(function (c) { return c.scope === scope || c.scope === 'ambos'; }).map(function (c) { return c.name; }); };
 
@@ -484,12 +536,12 @@
         + '<form class="ef-form" data-form="ptx" data-id="' + esc(x.id || '') + '" autocomplete="off"><input type="hidden" name="type" value="' + type + '"><input type="hidden" name="cat" value="' + esc(x.cat || '') + '"><div class="ef">'
         + I.fhero({ seg: '<button type="button" class="' + (type === 'ingreso' ? 'on in' : '') + '" data-act="txType" data-v="ingreso">Ingreso</button><button type="button" class="' + (type === 'egreso' ? 'on out' : '') + '" data-act="txType" data-v="egreso">Gasto</button>', amount: x.amount, date: x.date })
         + I.fsec('Detalles', '<label class="fl full">Concepto<input name="concept" maxlength="120" value="' + esc(x.concept || '') + '" placeholder="Ej. Almuerzo, gasolina, Netflix…"></label>'
-          + '<div class="full"><div class="elbl">Categoría</div>' + catTiles(type, x.cat) + '</div>' + ncBlock('personal'))
+          + '<div class="full cbx-w"><div class="elbl">Categoría</div>' + catCombo(x.cat) + catTiles(type, x.cat) + '</div>' + ncBlock('personal'))
         + I.fsec('Cuenta y estado', '<label class="fl full">Cuenta / bolsillo<select name="acc">' + accOptGroups(accs, selAcc, 'Mis cuentas') + (accs.length ? '' : '<option value="">Crea un bolsillo primero</option>') + '</select></label>'
           + '<label class="fl full cc-inst"' + (isCard(accById(selAcc)) ? '' : ' hidden') + '>Cuotas de la compra con tarjeta<input name="inst" type="number" min="1" max="60" inputmode="numeric" value="' + (x.inst || 1) + '" placeholder="1"></label>'
           + '<label class="fl">Estado<select name="status">' + ['Completado', 'Pendiente'].map(function (s) { return '<option' + ((x.status || 'Completado') === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></label>'
           + '<label class="fl">Código del apunte<input name="code" maxlength="24" value="' + esc(code) + '" placeholder="Auto: PER-0001" autocapitalize="characters"></label>')
-        + '<section class="vw-sec fsec nohead">' + I.filesBox(x.status === 'Pendiente' ? 'Pendiente por cobrar' : 'Comprobante de pago') + '</section></div>'
+        + '<section class="vw-sec fsec nohead">' + I.filesBox(x.status === 'Pendiente' ? 'Pendiente por cobrar' : 'Comprobante de pago') + '</section>' + I.noteSec(x.note) + '</div>'
         + '<div class="mf">' + (isNew ? '<span></span>' : '<button type="button" class="btn ghost danger" data-act="delPTx" data-id="' + esc(x.id) + '">' + ico('trash') + 'Eliminar</button>') + '<div class="flex">' + (isNew ? '' : '<button type="button" class="btn ghost" data-act="expRow" data-k="p" data-id="' + esc(x.id) + '">' + ico('download') + 'Comprobante</button>') + '<button class="btn pri" type="submit">Guardar</button></div></div></form>';
     }
     function xferForm(x) {
@@ -504,8 +556,8 @@
         + I.fsec('De dónde a dónde', '<p class="full pn-line" style="margin:0">Mueve dinero entre tus bolsillos o abona a una tarjeta sin contarlo como ingreso ni gasto.</p>'
           + '<label class="fl">Desde<select name="from">' + opts(from, true) + '</select></label><label class="fl">Hacia<select name="to">' + opts(to) + '</select></label>')
         + I.fsec('Detalles', '<label class="fl full">Tipo<select name="kind"><option value=""' + (x.kind ? '' : ' selected') + '>Transferencia entre bolsillos</option><option value="sueldo"' + (x.kind === 'sueldo' ? ' selected' : '') + '>Sueldo / retiro del negocio</option></select></label>'
-          + '<label class="fl full">Nota<input name="note" maxlength="120" value="' + esc(x.note || '') + '" placeholder="Ej. Sueldo de noviembre"></label>'
           + '<label class="fl full">Código del apunte<input name="code" maxlength="24" value="' + esc(x.code || '') + '" placeholder="Auto: TRF-0001" autocapitalize="characters"></label>')
+        + '<section class="vw-sec fsec nohead tx-note"><label class="fl full">Nota<textarea name="note" rows="2" maxlength="120" placeholder="Ej. Sueldo de noviembre">' + esc(x.note || '') + '</textarea></label></section>'
         + '</div><div class="mf">' + (isNew ? '<span></span>' : '<button type="button" class="btn ghost danger" data-act="delXfer" data-id="' + esc(x.id) + '">' + ico('trash') + 'Eliminar</button>') + '<div class="flex"><button class="btn pri" type="submit">Guardar</button></div></div></form>';
     }
     function accForm(a) {
@@ -615,6 +667,7 @@
         var metas = await I.flushDraft('ptx:' + id);
         I.snap(); if (res && res.cat) { F().cats.push(res.cat); } S.files.push.apply(S.files, metas);
         var o = { id: id, type: type, date: v.date, amount: amt, cat: cat, concept: String(v.concept || '').trim().slice(0, 120), acc: v.acc, code: code, status: stt, paidAt: old.paidAt || '', inst: isC && type === 'egreso' ? Math.max(1, Math.min(60, I.numOnly(v.inst) || 1)) : 1 };
+        var nt = String(v.note || '').trim().slice(0, 240); if (nt) o.note = nt;
         if (o.status === 'Completado' && old.status === 'Pendiente') o.paidAt = today();
         var i = F().ptx.findIndex(function (x) { return x.id === id; }); if (i >= 0) F().ptx[i] = o; else F().ptx.push(o);
         I.playTxFeedback(type, { id: id, act: 'editPTx', msg: f.dataset.id ? 'Movimiento actualizado' : (type === 'egreso' ? 'Gasto registrado' : 'Ingreso registrado') });
@@ -844,6 +897,10 @@
         + '<article class="card sg rev" style="--d:1">' + pbar(true) + '<div id="pflist">' + plist(true) + '</div></article>';
     };
     /* 2.5.7 · desde una vela: abre Dinero ya filtrado por el rango de fechas */
+    ACT.rpGoCats = function () {
+      I.get.navigate('p-reporte');
+      var n = 0, t = setInterval(function () { var e = document.getElementById('rp-cats'); if (e || ++n > 12) { clearInterval(t); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }, 120);
+    };
     ACT.fxClearRange = function () { pf.from = ''; pf.to = ''; pf.dow = ''; pf.lim = 40; I.render(false); };
     I.fxRange = function (scope, from, to, dow) {
       var g = scope === 'global' || scope === 'todos';
@@ -1359,7 +1416,7 @@
         + '<div class="ssh-r out"><span>Pagos por hacer (' + o.ob.length + ')</span><b class="num">− ' + cop(o.tot) + '</b></div>'
         + bar(o.commit, o.tone) + '<small class="sub">' + o.commit + '% de lo disponible ya está comprometido</small></div>'
         + '<div class="ssh-act"><button class="btn pri" data-act="panel" data-p="inbox">' + ico('inbox') + 'Ver pagos</button>'
-        + (scope === 'all' ? '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button>' : '<button class="btn ghost" data-act="addPTx" data-type="egreso">' + ico('out') + 'Nuevo gasto</button>') + '</div></article>';
+        + (scope === 'all' ? '<button class="btn ghost" data-act="addXfer">' + ico('transfer') + 'Transferir</button>' : '<button class="btn ghost" data-act="nav" data-v="p-agenda">' + ico('check') + 'Agenda</button>') + '</div></article>';
     }
     function budgetList() {
       var ck = curMK(), cats = spendByCat(ck);
@@ -1403,7 +1460,7 @@
         + '<article class="card sg s4 rev" style="--d:3"><div class="flex sb wrap"><h2 class="ct">Ingresos vs gastos</h2>' + legendIE() + '</div><p class="sub" style="margin:2px 0 8px">Velas de balance · toca o desliza para ver cada día</p><div class="chartbox">' + bars(ms, 'personal') + '</div></article>'
         + '<article class="card sg s4 rev" style="--d:1"><div class="lbl up">Ahorro del mes</div><div class="big">' + I.count(sv) + '</div><div class="flex">' + I.delta(sv, psv) + '<span class="sub">vs. mes anterior</span></div>'
         + '<div class="minis">' + (cats.length ? cats.slice(0, 3).map(function (c) { return '<button class="mini tap" data-act="fxDrill" data-v="p-mov" data-m="' + ck + '"><b class="num mv">' + I.kfmt(c.v) + '</b><span>' + esc(c.k) + '</span></button>'; }).join('') : '<div class="mini" style="grid-column:1/-1"><span>Sin gastos este mes todavía</span></div>') + '</div>'
-        + '<div class="btnrow"><button class="btn dark" data-act="addPTx" data-type="egreso">' + ico('out') + 'Nuevo gasto</button><button class="btn ghost" data-act="nav" data-v="p-reporte">' + ico('chart') + 'Reportes</button></div></article>'
+        + '<div class="btnrow"><button class="btn dark" data-act="rpGoCats">' + ico('tag') + 'Gastos por categoría</button><button class="btn ghost" data-act="panel" data-p="diagnostico">' + ico('pulse') + 'Salud</button></div></article>'
         + (cardList('personal').length ? '<div class="s4 stack">' + miniCards('personal') + '</div>' : '')
         + '<article class="card sg ' + (cardList('personal').length ? 's8' : 's12') + ' rev" style="--d:6"><div class="flex sb" style="margin-bottom:8px"><h2 class="ct">Actividad reciente</h2><button class="btn sm ghost" data-act="nav" data-v="p-mov">Ver todo</button></div><div class="ul">' + actRows('personal') + '</div></article>'
         + budgetList() + fixedPanel('personal')
@@ -1480,6 +1537,7 @@
       vwOpen(vwHead('Movimiento del negocio')
         + vwTicket({ cls: inn ? 'in' : 'out', ic: c ? esc(c.ic) : (inn ? '💰' : '🧾'), kicker: 'Negocio · ' + esc(x.category || 'Sin categoría') + ' · ' + (inn ? 'Ingreso' : 'Egreso'), title: x.concept || x.category || 'Movimiento', amount: (inn ? '+' : '-') + cop(x.amount), date: x.date, code: x.code, pill: I.statusPill(x.status) })
         + vwSec('Detalles', '<div class="vw-g">' + vwRow('Cliente', cl ? esc(cl) : '') + vwRow('Método', esc(x.method || '')) + vwRow('Entidad', x.entity ? '<span class="vw-acc">' + I.logoHtml(x.entity, 26) + esc(I.entName(x.entity)) + '</span>' : '') + vwRow('Cuenta / bolsillo', accChip(a), 1) + vwRow('Cuotas de la tarjeta', instNote(n, x.amount)) + vwRow('Crédito al cliente', x.installments > 1 ? x.installments + ' cuotas' : '') + vwRow('Categoría', c ? esc(c.ic + ' ' + c.name) : esc(x.category || '')) + '</div>')
+        + (x.note ? vwSec('Nota', '<p class="vw-note">' + esc(x.note) + '</p>') : '')
         + vwFiles('tx:' + x.id)
         + vwFoot('', '<button type="button" class="btn ghost" data-act="expRow" data-k="n" data-id="' + esc(x.id) + '">' + ico('download') + 'Comprobante PDF</button>' + (x.status === 'Pendiente' && inn ? '<button type="button" class="btn ghost" data-act="markPaid" data-id="' + esc(x.id) + '">' + ico('tick') + 'Marcar cobrado</button>' : '') + '<button type="button" class="btn pri" data-act="doEditTx" data-id="' + esc(x.id) + '">' + ico('edit') + 'Editar</button>'));
     };
@@ -1489,6 +1547,7 @@
       vwOpen(vwHead('Movimiento personal')
         + vwTicket({ cls: inn ? 'in' : 'out', ic: c ? esc(c.ic) : '🧾', kicker: 'Personal · ' + esc(c ? c.name : 'Sin categoría') + ' · ' + (inn ? 'Ingreso' : 'Gasto'), title: x.concept || (c ? c.name : 'Movimiento'), amount: (inn ? '+' : '-') + cop(x.amount), date: x.date, code: x.code, pill: I.statusPill(x.status) })
         + vwSec('Detalles', '<div class="vw-g">' + vwRow('Cuenta / bolsillo', accChip(a), 1) + vwRow('Categoría', c ? esc(c.ic + ' ' + c.name) : 'Sin categoría') + vwRow(pend ? 'Estado' : 'Pagado el', pend ? 'Pendiente' : (x.paidAt ? fdate(x.paidAt) : '')) + vwRow('Cuotas', instNote(x.inst || 1, x.amount)) + '</div>')
+        + (x.note ? vwSec('Nota', '<p class="vw-note">' + esc(x.note) + '</p>') : '')
         + vwFiles('ptx:' + x.id)
         + vwFoot('', '<button type="button" class="btn ghost" data-act="expRow" data-k="p" data-id="' + esc(x.id) + '">' + ico('download') + 'Comprobante PDF</button>' + (pend ? '<button type="button" class="btn ghost" data-act="payPTx" data-id="' + esc(x.id) + '">' + ico('tick') + (inn ? 'Marcar cobrado' : 'Marcar pagado') + '</button>' : '') + '<button type="button" class="btn pri" data-act="doEditPTx" data-id="' + esc(x.id) + '">' + ico('edit') + 'Editar</button>'));
     };
