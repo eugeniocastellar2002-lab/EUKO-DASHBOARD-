@@ -148,7 +148,7 @@
     var S = I.S, ACT = I.ACT, esc = I.esc, ico = I.ico, copRaw = I.copRaw, kfmt = I.kfmt;
     var PAL = ['#19c39a', '#4f8cff', '#f5a524', '#a06bff', '#ef5da8', '#2ec4d6'];
     var CSSC = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)'];
-    var rp = { period: 6 }, CATR = [];
+    var rp = { period: 6, cr: {} }, CATR = [];
     var WD = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     var SC = { negocio: { t: 'Reporte del negocio', k: 'negocio' }, personal: { t: 'Reporte personal', k: 'personal' }, global: { t: 'Reporte global', k: 'global' } };
 
@@ -162,7 +162,9 @@
     function dayKeys(n, off) { var t = new Date(), a = [], i; for (i = n - 1; i >= 0; i--) { var d = new Date(t.getFullYear(), t.getMonth(), t.getDate() - i - (off || 0)); a.push(d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())); } return a; }
     function ml(k) { if (!isDay(k)) return I.mlong(k); var p = String(k).split('-'); return DAYN[wdOf(k)] + ' ' + (+p[2]) + ' ' + I.MES[+p[1] - 1].toLowerCase() + ' ' + p[0]; }
     function mb(k) { if (!isDay(k)) return I.mlabel(k); var p = String(k).split('-'); return String(+p[2]); }
-    function perTxt(n) { return n === 'w' ? 'los últimos 7 días' : n === 'mo' ? 'este mes' : 'los últimos ' + n + ' meses'; }
+    function isDm(n) { return typeof n === 'string'; }
+    function perTxt(n) { return n === 'w' ? 'los últimos 7 días' : n === 'mo' ? 'este mes' : n === 'd30' ? 'los últimos 30 días' : n === 'd90' ? 'los últimos 90 días' : 'los últimos ' + n + ' meses'; }
+    function perTag(n) { return n === 'w' ? 'SEMANA' : n === 'mo' ? 'MES' : n === 'd30' ? '30 DÍAS' : n === 'd90' ? '90 DÍAS' : n + ' MESES'; }
     function keysBack(n, off) { var t = new Date(), a = [], i; for (i = n - 1; i >= 0; i--) { var d = new Date(t.getFullYear(), t.getMonth() - i - (off || 0), 1); a.push(d.getFullYear() + '-' + pad(d.getMonth() + 1)); } return a; }
     function wdOf(d) { var p = String(d).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getDay(); }
     function pct(v) { return v == null ? '—' : (Math.round(v * 10) / 10).toString().replace('.', ',') + '%'; }
@@ -183,8 +185,8 @@
     function top(list, n) { if (list.length <= n) return list; var h = list.slice(0, n - 1), r = 0; list.slice(n - 1).forEach(function (x) { r += x.v; }); h.push({ k: 'Otros', v: r }); return h; }
 
     function build(scope, n) {
-      var dm = n === 'w' || n === 'mo', kf = dm ? function (d) { return String(d).slice(0, 10); } : mkOf, keys, pkeys, ev = events(scope), cum = 0;
-      if (n === 'w') { keys = dayKeys(7); pkeys = dayKeys(7, 7); }
+      var dm = isDm(n), kf = dm ? function (d) { return String(d).slice(0, 10); } : mkOf, keys, pkeys, ev = events(scope), cum = 0;
+      if (n === 'w' || n === 'd30' || n === 'd90') { var cnt = n === 'w' ? 7 : n === 'd30' ? 30 : 90; keys = dayKeys(cnt); pkeys = dayKeys(cnt, cnt); }
       else if (n === 'mo') { var nowD = new Date(), dn = nowD.getDate(); keys = dayKeys(dn); var pm = new Date(nowD.getFullYear(), nowD.getMonth() - 1, 1), pl = new Date(nowD.getFullYear(), nowD.getMonth(), 0).getDate(); pkeys = []; for (var q = 1; q <= Math.min(dn, pl); q++) pkeys.push(pm.getFullYear() + '-' + pad(pm.getMonth() + 1) + '-' + pad(q)); }
       else { keys = keysBack(n); pkeys = keysBack(n, n); }
       var inK = {}; keys.forEach(function (k) { inK[k] = 1; }); var inP = {}; pkeys.forEach(function (k) { inP[k] = 1; });
@@ -231,7 +233,9 @@
       return s;
     }
     function barsChart(R, series, label) {
-      if (series.length === 2 && series[0].k === 'inc' && series[1].k === 'exp' && R.months.length && !R.months[0].lbl && I.trade && R.scope) return I.trade(R.scope, { label: label, tf: R.months.length <= 1 ? '30D' : R.months.length <= 3 ? '90D' : R.months.length <= 6 ? '6M' : 'MES' });
+      var isIE = series.length === 2 && series[0].k === 'inc' && series[1].k === 'exp';
+      if (isIE && isDm(R.n) && I.trade && R.scope) return I.trade(R.scope, { label: label, tf: R.n === 'w' ? '7D' : R.n === 'd30' ? '30D' : R.n === 'd90' ? '90D' : 'MES', fecha: R.n === 'mo' });
+      if (isIE && R.months.length && !R.months[0].lbl && I.trade && R.scope) return I.trade(R.scope, { label: label, tf: R.months.length <= 1 ? '30D' : R.months.length <= 3 ? '90D' : R.months.length <= 6 ? '6M' : 'MES' });
       if (series.length === 2 && series[0].k === 'inc' && series[1].k === 'exp') {
         return I.candles(R.months, function (m) {
           var tx = (m.lbl || ml(m.key)) + '\n' + series.map(function (q) { return q.l + ' ' + copRaw(m[q.k]); }).join('\n');
@@ -268,7 +272,7 @@
         var ly = pts[n - 1][1], lv = o.pct ? Math.round(pctN(ms[n - 1][q.k])) + '%' : kfmt(pctN(ms[n - 1][q.k]));
         s += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + ly + '" y2="' + ly + '" stroke="' + q.c + '" stroke-opacity=".55" stroke-dasharray="3 4"/><rect x="' + (W - pr + 2) + '" y="' + (ly - 8.5) + '" width="' + (pr - 4) + '" height="17" rx="5.5" fill="' + q.c + '"/><text x="' + (W - pr + 2 + (pr - 4) / 2) + '" y="' + (ly + 3.6) + '" text-anchor="middle" class="tagt">' + lv + '</text>';
       });
-      var every = n > 8 ? 2 : 1, hw = Math.max(step, 30);
+      var every = Math.max(1, Math.ceil(n / 8)), hw = Math.max(step, 30);
       ms.forEach(function (m, i) {
         var tx = ml(m.key) + '\n' + series.map(function (q) { return q.l + ' ' + (o.pct ? pct(m[q.k]) : copRaw(m[q.k])); }).join('\n');
         if (i % every === 0 || i === n - 1) s += '<text x="' + X(i) + '" y="' + (H - 7) + '" text-anchor="middle">' + mb(m.key) + '</text>';
@@ -277,11 +281,11 @@
       });
       return s + '</svg>';
     }
-    function donutX(items, total, scope, label) {
+    function donutX(items, total, scope, label, seg) {
       var R0 = 52, C = 2 * Math.PI * R0, off = 0, s = '<div class="dwrap"><svg viewBox="0 0 140 140" width="160" height="160" role="img" aria-label="' + esc(label) + '"><circle cx="70" cy="70" r="' + R0 + '" fill="none" stroke="var(--field)" stroke-width="15"/>';
       items.forEach(function (it, i) {
         var len = Math.max(total ? it.v / total * C - 3 : 0, 0), p = total ? Math.round(it.v / total * 100) : 0;
-        s += '<circle class="seg seg-c" style="--i:' + i + '" cx="70" cy="70" r="' + R0 + '" fill="none" stroke="' + CSSC[i % 6] + '" stroke-width="15" stroke-linecap="butt" stroke-dasharray="' + len + ' ' + (C - len) + '" stroke-dashoffset="' + (-off) + '" transform="rotate(-90 70 70)" tabindex="0" role="button" aria-label="' + esc(it.k) + '"' + tip(it.k + '\n' + copRaw(it.v) + ' · ' + p + '%') + '/>';
+        s += '<circle class="seg seg-c" style="--i:' + i + '" cx="70" cy="70" r="' + R0 + '" fill="none" stroke="' + CSSC[i % 6] + '" stroke-width="15" stroke-linecap="butt" stroke-dasharray="' + len + ' ' + (C - len) + '" stroke-dashoffset="' + (-off) + '" transform="rotate(-90 70 70)" tabindex="0" role="button" aria-label="' + esc(it.k) + ' · ' + p + '%"' + (seg ? ' data-act="rpSeg" data-i="' + i + '"' : tip(it.k + '\n' + copRaw(it.v) + ' · ' + p + '%')) + '/>';
         off += total ? it.v / total * C : 0;
       });
       return s + '</svg><div class="dtxt"><div><b class="num mv">' + kfmt(total) + '</b><small>total</small></div></div></div>';
@@ -305,8 +309,15 @@
     }
     function periodChips() { return '<div class="chips rpch">' + ['w', 'mo', 3, 6, 12].map(function (p) { return '<button class="chip' + (rp.period === p ? ' on' : '') + '" data-act="rpPeriod" data-v="' + p + '">' + (p === 'w' ? 'Semana' : p === 'mo' ? 'Mes' : p + ' meses') + '</button>'; }).join('') + '</div>'; }
 
+    var RCK = {};
+    function Rc(scope, key, R, dflt) { var v = rp.cr[key]; if (v == null) v = dflt != null ? dflt : rp.period; if (v === rp.period) return R; var k = scope + '|' + v; return RCK[k] || (RCK[k] = build(scope, v)); }
+    function crCur(key, dflt) { var v = rp.cr[key]; return v != null ? v : (dflt != null ? dflt : rp.period); }
+    function rangeChips(key, dflt, list) {
+      var cur = crCur(key, dflt); list = list || [['7D', 'w'], ['30D', 'd30'], ['90D', 'd90'], ['MES', 'mo'], ['6M', 6], ['12M', 12]];
+      return '<div class="chips rpr" role="group" aria-label="Rango de esta gráfica">' + list.map(function (p) { return '<button class="chip' + (String(cur) === String(p[1]) ? ' on' : '') + '" data-act="rpCr" data-k="' + key + '" data-v="' + p[1] + '">' + p[0] + '</button>'; }).join('') + '</div>';
+    }
     function reportView(scope) {
-      var R = build(scope, rp.period), L = labels(scope), T = R.T, P = R.P, st = SC[scope];
+      RCK = {}; var R = build(scope, rp.period), L = labels(scope), T = R.T, P = R.P, st = SC[scope];
       var acts = periodChips() + '<button class="btn pri" data-act="rpPdf" data-s="' + scope + '">' + ico('download') + 'Exportar PDF</button>' + (scope === 'negocio' ? '<button class="btn ghost" data-act="export" data-k="report">' + ico('download') + 'CSV</button>' : '');
       var sub = scope === 'negocio' ? 'Estado de resultados, ROI y yield de ' + perTxt(rp.period) : scope === 'personal' ? 'Tus ingresos, gastos y ahorro de ' + perTxt(rp.period) : 'Negocio y finanzas personales juntos (el sueldo no se cuenta dos veces)';
       var h = I.head(st.t, sub, acts);
@@ -319,20 +330,20 @@
         + kpiBox(L.roi + ' · ' + L.yld, pct(T.roi) + ' · ' + pct(T.yld), 'Retorno y margen del periodo', 'target', utCls) + '</div>';
       var c = '<div class="rp-grid">';
       c += '<article class="rp-c card sg w rev" style="--d:2"><h2>' + L.inc + ' vs ' + L.exp.toLowerCase() + '</h2><p class="sub">Velas de balance · toca o desliza para ver qué pasó cada día</p>' + barsChart(R, [{ k: 'inc', c: PAL[0], l: L.inc }, { k: 'exp', c: PAL[4], l: L.exp }], L.inc + ' y ' + L.exp.toLowerCase() + ' por mes') + legend([{ c: PAL[0], l: L.inc }, { c: PAL[4], l: L.exp }]) + '</article>';
-      CATR = R.catD; var ctot = R.cats.reduce(function (t, x) { return t + x.v; }, 0), cmx = Math.max.apply(null, [1].concat(R.catD.map(function (x) { return Math.max(x.v, x.p); })));
-      c += '<article id="rp-cats" class="rp-c card sg t rev" style="--d:3"><div class="rpc-h"><h2>' + L.exp + ' por categoría</h2>' + (R.cats.length ? '<button class="chip" data-act="rpCatCmp" aria-pressed="false">Comparar</button>' : '') + '</div>' + (R.cats.length
-        ? '<div class="donutwrap">' + donutX(R.cats, ctot, scope, 'Distribución de ' + L.exp.toLowerCase()) + '<div class="lg rpc-lg">' + R.catD.map(function (x, i) { return '<button class="fx-lg rpc-r" data-act="rpCat" data-i="' + i + '"><i style="background:' + CSSC[i % 6] + '"></i><span>' + esc(x.k) + '</span><b class="num">' + Math.round(x.v / ctot * 100) + '%</b></button>'; }).join('') + '</div></div>'
-          + '<div class="rpc-cmp">' + R.catD.map(function (x, i) { var d = x.p ? Math.round((x.v - x.p) / x.p * 100) : null; return '<div class="rpc-c"><div class="rpc-t"><span>' + esc(x.k) + '</span><b class="num">' + (d === null ? 'nuevo' : (d > 0 ? '+' : '') + d + '%') + '</b></div><div class="rpc-bb"><i style="--w:' + Math.max(2, Math.round(x.v / cmx * 100)) + '%;--c:' + CSSC[i % 6] + '"></i><em class="num">' + copRaw(x.v) + '</em></div><div class="rpc-bb p"><i style="--w:' + Math.max(x.p ? 2 : 0, Math.round(x.p / cmx * 100)) + '%"></i><em class="num">' + copRaw(x.p) + '</em></div></div>'; }).join('') + '<p class="sub">Barra de color: este periodo · gris: periodo anterior</p></div>'
+      var Rk = Rc(scope, 'cats', R); CATR = Rk.catD; var ctot = Rk.cats.reduce(function (t, x) { return t + x.v; }, 0), cmx = Math.max.apply(null, [1].concat(Rk.catD.map(function (x) { return Math.max(x.v, x.p); })));
+      c += '<article id="rp-cats" class="rp-c card sg t rev" style="--d:3"><div class="rpc-h"><h2>' + L.exp + ' por categoría</h2>' + (Rk.cats.length ? '<button class="chip" data-act="rpCatCmp" aria-pressed="false">Comparar</button>' : '') + '</div>' + rangeChips('cats') + (Rk.cats.length
+        ? '<div class="donutwrap">' + donutX(Rk.cats, ctot, scope, 'Distribución de ' + L.exp.toLowerCase(), 1) + '<div class="lg rpc-lg">' + Rk.catD.map(function (x, i) { return '<button class="fx-lg rpc-r" data-act="rpCat" data-i="' + i + '"><i style="background:' + CSSC[i % 6] + '"></i><span>' + esc(x.k) + '</span><b class="num">' + Math.round(x.v / ctot * 100) + '%</b></button>'; }).join('') + '</div></div>'
+          + '<div class="rpc-cmp">' + Rk.catD.map(function (x, i) { var d = x.p ? Math.round((x.v - x.p) / x.p * 100) : null; return '<div class="rpc-c" data-i="' + i + '"><div class="rpc-t"><span>' + esc(x.k) + '</span><b class="num">' + (d === null ? 'nuevo' : (d > 0 ? '+' : '') + d + '%') + '</b></div><div class="rpc-bb"><i style="--w:' + Math.max(2, Math.round(x.v / cmx * 100)) + '%;--c:' + CSSC[i % 6] + '"></i><em class="num">' + copRaw(x.v) + '</em></div><div class="rpc-bb p"><i style="--w:' + Math.max(x.p ? 2 : 0, Math.round(x.p / cmx * 100)) + '%"></i><em class="num">' + copRaw(x.p) + '</em></div></div>'; }).join('') + '<p class="sub">Barra de color: este periodo · gris: periodo anterior</p></div>'
           + '<div class="rpc-d" id="rp-catd"><p class="sub">Toca una categoría para ver su detalle.</p></div>'
         : '<div class="empty"><b>Sin ' + L.exp.toLowerCase() + '</b></div>') + '</article>';
-      c += '<article class="rp-c card sg h rev" style="--d:4"><h2>' + L.ut + ' acumulada</h2><p class="sub">Cómo va creciendo (o bajando) tu resultado mes a mes</p>' + linesChart(R, [{ k: 'cum', c: PAL[1], l: 'Acumulada', area: true }, { k: 'ut', c: PAL[0], l: L.ut + ' del mes' }], L.ut + ' acumulada') + legend([{ c: PAL[1], l: 'Acumulada' }, { c: PAL[0], l: L.ut + ' del mes' }]) + '</article>';
-      c += '<article class="rp-c card sg h rev" style="--d:5"><h2>' + L.roi + ' y ' + L.yld + ' por mes</h2><p class="sub">' + (scope === 'personal' ? 'Tu eficiencia al ahorrar' : 'Rentabilidad mensual') + ' en %</p>' + linesChart(R, [{ k: 'roi', c: PAL[2], l: L.roi }, { k: 'yld', c: PAL[3], l: L.yld }], L.roi + ' y ' + L.yld, { pct: true, fmt: function (v) { return Math.round(v) + '%'; } }) + legend([{ c: PAL[2], l: L.roi }, { c: PAL[3], l: L.yld }]) + '<p class="rp-note"><b>' + L.roi + ':</b> ' + L.roiN + '<br><b>' + L.yld + ':</b> ' + L.yldN + '</p></article>';
-      if (scope === 'global') c += '<article class="rp-c card sg h rev" style="--d:6"><h2>Negocio vs personal</h2><p class="sub">Resultado mensual de cada lado</p>' + barsChart({ scope: scope, months: R.split.map(function (m) { return { key: m.key, neg: Math.max(m.neg, 0), per: Math.max(m.per, 0), nr: m.neg, pr: m.per }; }) }, [{ k: 'neg', c: PAL[1], l: 'Negocio' }, { k: 'per', c: PAL[3], l: 'Personal' }], 'Resultado de negocio y personal') + legend([{ c: PAL[1], l: 'Negocio' }, { c: PAL[3], l: 'Personal' }]) + '<p class="rp-note">Solo se dibujan los meses con resultado positivo; los negativos aparecen en la tabla.</p></article>';
+      var Ra = Rc(scope, 'cum', R); c += '<article class="rp-c card sg h rev" style="--d:4"><h2>' + L.ut + ' acumulada</h2><p class="sub">Cómo va creciendo (o bajando) tu resultado ' + (isDm(Ra.n) ? 'día a día' : 'mes a mes') + '</p>' + rangeChips('cum') + linesChart(Ra, [{ k: 'cum', c: PAL[1], l: 'Acumulada', area: true }, { k: 'ut', c: PAL[0], l: L.ut + ' del mes' }], L.ut + ' acumulada') + legend([{ c: PAL[1], l: 'Acumulada' }, { c: PAL[0], l: L.ut + ' del mes' }]) + '</article>';
+      var Rr = Rc(scope, 'roi', R, isDm(rp.period) ? 6 : null); c += '<article class="rp-c card sg h rev" style="--d:5"><h2>' + L.roi + ' y ' + L.yld + ' por mes</h2><p class="sub">' + (scope === 'personal' ? 'Tu eficiencia al ahorrar' : 'Rentabilidad mensual') + ' en %</p>' + rangeChips('roi', isDm(rp.period) ? 6 : null, [['3M', 3], ['6M', 6], ['12M', 12]]) + linesChart(Rr, [{ k: 'roi', c: PAL[2], l: L.roi }, { k: 'yld', c: PAL[3], l: L.yld }], L.roi + ' y ' + L.yld, { pct: true, fmt: function (v) { return Math.round(v) + '%'; } }) + legend([{ c: PAL[2], l: L.roi }, { c: PAL[3], l: L.yld }]) + '<p class="rp-note"><b>' + L.roi + ':</b> ' + L.roiN + '<br><b>' + L.yld + ':</b> ' + L.yldN + '</p></article>';
+      if (scope === 'global') var Rn = Rc(scope, 'neg', R); if (scope === 'global') c += '<article class="rp-c card sg h rev" style="--d:6"><h2>Negocio vs personal</h2><p class="sub">Resultado de cada lado</p>' + rangeChips('neg') + barsChart({ scope: scope, months: Rn.split.map(function (m) { return { key: m.key, neg: Math.max(m.neg, 0), per: Math.max(m.per, 0), nr: m.neg, pr: m.per }; }) }, [{ k: 'neg', c: PAL[1], l: 'Negocio' }, { k: 'per', c: PAL[3], l: 'Personal' }], 'Resultado de negocio y personal') + legend([{ c: PAL[1], l: 'Negocio' }, { c: PAL[3], l: 'Personal' }]) + '<p class="rp-note">Solo se dibujan los meses con resultado positivo; los negativos aparecen en la tabla.</p></article>';
       if (scope !== 'personal' && R.ents && R.ents.length) c += '<article class="rp-c card sg h rev" style="--d:6"><h2>ROI por cuenta o casa</h2><p class="sub">Utilidad ÷ egresos de cada entidad con la que operas</p>' + hbars(R.ents.filter(function (e) { return e.roi != null; }).map(function (e) { return { k: e.k, v: e.roi, tip: 'Ingresos ' + copRaw(e.inc) + '\nEgresos ' + copRaw(e.exp) + '\nUtilidad ' + copRaw(e.ut) }; }), function (v) { return mvs(pct(v)); }) + '<p class="rp-note">Solo entidades con egresos registrados.</p></article>';
       if (R.icats.length) c += '<article class="rp-c card sg h rev" style="--d:7"><h2>' + L.inc + ' por categoría</h2><p class="sub">De dónde viene el dinero</p>' + hbars(R.icats, null, 1) + '</article>';
       if (scope === 'negocio' && R.clients && R.clients.length) c += '<article class="rp-c card sg h rev" style="--d:8"><h2>Clientes que más aportan</h2><p class="sub">Toca un cliente para abrir su ficha</p><div class="rp-bars">' + R.clients.map(function (x, i) { var mx = R.clients[0].v || 1; return '<button class="rp-bar" data-act="openClient" data-id="' + esc(x.id) + '"><span>' + esc(x.k) + '</span><div class="t"><i style="--w:' + Math.max(2, Math.round(x.v / mx * 100)) + '%;--c:' + CSSC[(i + 1) % 6] + '"></i></div><b class="num">' + copRaw(x.v) + '</b></button>'; }).join('') + '</div></article>';
-      c += '<article class="rp-c card sg h rev" style="--d:8"><h2>Por día de la semana</h2><p class="sub">En qué días se mueve más dinero</p>' + (I.trade ? I.trade(scope, { wd: true, keys: R.months.map(function (m) { return m.key; }), label: 'Por día de la semana' }) : '')+ '</article>';
-      c += '<article class="rp-c card sg rev" style="--d:9"><h2>Resultado mensual</h2><p class="sub">Toca un mes para ver sus movimientos</p><div class="rp-tab"><table><thead><tr><th>Mes</th><th>' + L.inc + '</th><th>' + L.exp + '</th><th>' + L.ut + '</th><th>' + L.roi + '</th><th>' + L.yld + '</th></tr></thead><tbody>'
+      var Rw = Rc(scope, 'wd', R); c += '<article class="rp-c card sg h rev" style="--d:8"><h2>Por día de la semana</h2><p class="sub">En qué días se mueve más dinero</p>' + rangeChips('wd') + (I.trade ? I.trade(scope, { wd: true, keys: Rw.months.map(function (m) { return m.key; }), label: 'Por día de la semana' }) : '')+ '</article>';
+      c += '<article class="rp-c card sg rev" style="--d:9"><h2>' + (isDm(rp.period) ? 'Resultado por día' : 'Resultado mensual') + '</h2><p class="sub">Toca ' + (isDm(rp.period) ? 'un día' : 'un mes') + ' para ver sus movimientos</p><div class="rp-tab"><table><thead><tr><th>' + (isDm(rp.period) ? 'Día' : 'Mes') + '</th><th>' + L.inc + '</th><th>' + L.exp + '</th><th>' + L.ut + '</th><th>' + L.roi + '</th><th>' + L.yld + '</th></tr></thead><tbody>'
         + R.months.slice().reverse().map(function (m) { return '<tr' + drill(scope, m.key) + ' style="cursor:pointer"><td>' + ml(m.key) + '</td><td>' + copRaw(m.inc) + '</td><td>' + copRaw(m.exp) + '</td><td class="' + (m.ut >= 0 ? 'good' : 'bad') + '">' + copRaw(m.ut) + '</td><td>' + mvs(pct(m.roi)) + '</td><td>' + mvs(pct(m.yld)) + '</td></tr>'; }).join('')
         + '<tr><td><b>Total</b></td><td><b>' + copRaw(T.inc) + '</b></td><td><b>' + copRaw(T.exp) + '</b></td><td class="' + utCls + '"><b>' + copRaw(T.ut) + '</b></td><td><b>' + mvs(pct(T.roi)) + '</b></td><td><b>' + mvs(pct(T.yld)) + '</b></td></tr></tbody></table></div>'
         + (scope !== 'personal' && R.cartera ? '<p class="rp-note">Por cobrar pendiente (no incluido arriba): <b>' + copRaw(R.cartera) + '</b></p>' : '') + '</article>';
@@ -376,8 +387,15 @@
       d.innerHTML = '<div class="rpc-dh"><b>' + esc(x.k) + '</b><span class="num">' + copRaw(x.v) + '</span></div><div class="rpc-st"><span><small>Del total</small><b class="num">' + Math.round(x.v / tot * 100) + '%</b></span><span><small>Movimientos</small><b class="num">' + x.n + '</b></span><span><small>Promedio</small><b class="num">' + copRaw(x.n ? Math.round(x.v / x.n) : 0) + '</b></span><span><small>Vs anterior</small><b class="num ' + (dl === null ? '' : dl > 0 ? 'neg' : 'pos') + '">' + (dl === null ? 'nuevo' : (dl > 0 ? '+' : '') + dl + '%') + '</b></span></div>'
         + (x.big.length ? '<div class="rpc-bg"><small>Más grandes</small>' + x.big.map(function (m) { return '<div><span>' + esc(I.fdate ? I.fdate(m.d) : m.d) + (m.ent ? ' · ' + esc(m.ent) : '') + '</span><b class="num">' + copRaw(m.a) + '</b></div>'; }).join('') + '</div>' : '');
     };
+    ACT.rpSeg = function (el) {
+      var art = el.closest('#rp-cats'); if (!art) return; var i = el.dataset.i;
+      var b = art.querySelector('[data-act="rpCatCmp"]'); if (!art.classList.contains('cmp') && b) ACT.rpCatCmp(b);
+      art.querySelectorAll('.rpc-c').forEach(function (r) { r.classList.toggle('hl', r.dataset.i === i); });
+      var r = art.querySelector('.rpc-c[data-i="' + i + '"]'); if (r && r.scrollIntoView) setTimeout(function () { r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 60);
+    };
     ACT.rpCatCmp = function (el) { var art = el.closest('#rp-cats'), on = art.classList.toggle('cmp'); el.setAttribute('aria-pressed', on ? 'true' : 'false'); el.classList.toggle('on', on); el.textContent = on ? 'Ver detalle' : 'Comparar'; };
-    ACT.rpPeriod = function (el) { var v = el.dataset.v; rp.period = (v === 'w' || v === 'mo') ? v : (+v || 6); I.render(false); };
+    ACT.rpCr = function (el) { var v = el.dataset.v; rp.cr[el.dataset.k] = isNaN(+v) ? v : +v; I.render(false); };
+    ACT.rpPeriod = function (el) { var v = el.dataset.v; rp.period = isNaN(+v) ? v : (+v || 6); rp.cr = {}; I.render(false); };
 
     /* ---- identidad EUKO para todos los PDF ---- */
     var PP = ['#12a566', '#2f7be0', '#d99a14', '#7c5ce0', '#e5483b', '#d24f93'];   /* paleta de marca, versión impresión */
@@ -472,7 +490,7 @@
       var R = build(scope, rp.period), L = labels(scope), T = R.T, P = R.P, d = new PDF(), st = SC[scope], M = 36, W = d.W - M * 2;
       if (!R.count) { I.toast('No hay datos para exportar'); return; }
       var LG = await logos(), range = ml(R.keys[0]) + ' - ' + ml(R.keys[R.keys.length - 1]);
-      pdfHeader(d, LG, st.t, range, (R.n === 'w' ? 'SEMANA' : R.n === 'mo' ? 'MES' : R.n + ' MESES'));
+      pdfHeader(d, LG, st.t, range, perTag(R.n));
       var y = 140, kw = (W - 30) / 4;
       function dl(c, p, inv) { if (!p) return ['', '']; var q = Math.round((c - p) / Math.abs(p) * 100), good = inv ? q < 0 : q > 0; return [(q > 0 ? '+' : '') + q + '% vs periodo anterior', good ? '#12a566' : q === 0 ? '#6b7585' : '#e5483b']; }
       var kp = [[L.inc, copRaw(T.inc), PP[0]].concat(dl(T.inc, P.inc)), [L.exp, copRaw(T.exp), PP[4]].concat(dl(T.exp, P.exp, true)), [L.ut, copRaw(T.ut), T.ut >= 0 ? PP[0] : PP[4]].concat(dl(T.ut, P.ut)), [L.roi + '  /  ' + L.yld, pct(T.roi) + '  /  ' + pct(T.yld), PP[2], 'Retorno y margen del periodo', '#6b7585']];
@@ -485,7 +503,7 @@
       pdfBox(d, M + hw + 12, y, hw, 190, L.roi + ' y ' + L.yld, 'Rentabilidad mensual (%)', PP[2]); pdfLines(d, M + hw + 24, y + 44, hw - 24, 118, R.months, [{ k: 'roi', c: PP[2], l: L.roi }, { k: 'yld', c: PP[3], l: L.yld }], true); y += 204;
       pdfBox(d, M, y, hw, 140, L.exp + ' por categoría', 'Distribución del periodo', PP[4]); pdfDonut(d, M + 8, y + 40, hw - 8, R.cats);
       pdfBox(d, M + hw + 12, y, hw, 140, L.inc + ' por categoría', 'De dónde viene el dinero', PP[0]); pdfHBars(d, M + hw + 26, y + 54, hw - 28, R.icats.slice(0, 5));
-      d.add(); pdfHeader(d, LG, st.t, range, (R.n === 'w' ? 'SEMANA' : R.n === 'mo' ? 'MES' : R.n + ' MESES')); y = 140;
+      d.add(); pdfHeader(d, LG, st.t, range, perTag(R.n)); y = 140;
       if (R.ents && R.ents.length) {
         var es = R.ents.filter(function (e) { return e.roi != null; }); pdfBox(d, M, y, W, 50 + es.length * 22, 'ROI por cuenta o casa', 'Utilidad / egresos de cada entidad', PP[2]); pdfHBars(d, M + 14, y + 56, W - 28, es.map(function (e) { return { k: e.k, v: e.roi }; }), pct); y += 66 + es.length * 22;
       }
