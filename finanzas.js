@@ -1335,12 +1335,13 @@
     /* cualquier cuenta: tarjeta, billetera o bolsillo según corresponda */
     function accFace(a, o) { var v = accVis(a); return v === 'card' ? ccFace(a, o) : sceneFace(a, o, v); }
     function cardHtml(c, d, cls) {
-      var a = c.acc, nc = a.cut ? nextOcc(a.cut) : '', pc = c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good', last = /^\d{4}$/.test(a.last4 || '') ? a.last4 : '••••';
+      var a = c.acc, nc = a.cut ? nextOcc(a.cut) : '', pd = cardDue(a), pc = c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good', last = /^\d{4}$/.test(a.last4 || '') ? a.last4 : '••••';
       return '<article class="card sg ' + (cls || 's6') + ' rev wgt wgt-cc fx-cc" data-act="editAcc" data-id="' + esc(a.id) + '" role="button" tabindex="0" aria-label="Ver tarjeta ' + esc(a.name) + '" style="--d:' + (d || 1) + ';--cc:' + accColor(a) + '">'
         + '<div class="wgt-p"><div class="wgt-h"><span class="wgt-l">' + lead(a, 26) + '</span><span class="wgt-t"><b>' + esc(a.name) + '</b><small>' + (a.scope === 'negocio' ? 'Negocio' : 'Personal') + ' · •••• ' + esc(last) + '</small></span></div>'
         + '<small class="wgt-k">Cupo disponible</small><div class="wgt-amt num">' + cop(a.limit ? c.avail : 0) + '</div>'
         + (a.limit ? '<div class="wgt-bar ' + pc + '"><i style="width:' + Math.min(100, c.util) + '%"></i></div>' : '')
-        + '<div class="wgt-chips"><span class="wgt-ch ' + (c.debt ? 'out' : 'in') + '">' + (c.debt ? 'Deuda ' + I.kfmt(c.debt) : 'Sin deuda') + '</span>' + (a.limit ? '<span class="wgt-ch">' + c.util + '% usado</span>' : '') + (nc ? '<span class="wgt-ch">' + ico('clock') + fdate(nc) + '</span>' : '') + '</div></div>'
+        + '<div class="wgt-chips"><span class="wgt-ch ' + (c.debt ? 'out' : 'in') + '">' + (c.debt ? 'Deuda ' + I.kfmt(c.debt) : 'Sin deuda') + '</span>' + (a.limit ? '<span class="wgt-ch">Usado ' + I.kfmt(Math.max(0, a.limit - c.avail)) + ' · ' + c.util + '%</span>' : '') + '</div>'
+        + '<div class="wgt-dates">' + (nc ? '<span class="wgt-dt">' + ico('clock') + '<small>Próx. corte</small><b>' + fdate(nc) + '</b></span>' : '') + (pd ? '<span class="wgt-dt">' + ico('card') + '<small>Límite de pago</small><b>' + fdate(pd) + '</b></span>' : '') + '</div></div>'
         + '<div class="wgt-b"><button type="button" class="wgt-btn" data-act="ccAbonar" data-id="' + esc(a.id) + '" data-v="rec">' + ico('transfer') + '<span>Abonar</span></button><button type="button" class="wgt-btn" data-act="ccSpend" data-id="' + esc(a.id) + '">' + ico('out') + '<span>Gastar</span></button></div></article>';
     }
     function cardsSection(scope, d) {
@@ -1392,8 +1393,8 @@
     function greet() { var h = new Date().getHours(); return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; }
     function miniCards(scope) {
       var l = cardList(scope), b = balances(); if (!l.length) return '';
-      return '<article class="card sg rev" style="--d:4"><div class="flex sb"><div class="lbl up">Tarjetas de crédito</div><button class="btn sm ghost" data-act="nav" data-v="p-cuentas">Ver</button></div><div class="ul">'
-        + l.slice(0, 3).map(function (a) { var c = cardInfo(a.id, b[a.id]); return '<div class="li fx-acc" data-act="editAcc" data-id="' + esc(a.id) + '" tabindex="0" role="button">' + lead(a, 36) + '<div class="grow"><b>' + esc(a.name) + '</b><small>Disp. ' + copRaw(c.avail) + ' · deuda ' + copRaw(c.debt) + '</small>' + (a.limit ? bar(c.util, c.util >= 90 ? 'bad' : c.util >= 70 ? 'warn' : 'good') : '') + '</div></div>'; }).join('') + '</div></article>';
+      return '<article class="card sg rev fx-ccs hm-cc" style="--d:4"><div class="flex sb"><div class="lbl up">Tarjetas de crédito</div><button class="btn sm ghost" data-act="nav" data-v="p-cuentas">Ver todas</button></div><div class="grid fx-ccg">'
+        + l.slice(0, 6).map(function (a, i) { return cardHtml(cardInfo(a.id, b[a.id]), 1 + i, 's12'); }).join('') + '</div></article>';
     }
     /* ===== tarjetas del inicio: seguro para gastar, presupuesto y obligaciones (2.3.6b) ===== */
     function monthEnd(d) { var p = d.split('-'), e = new Date(+p[0], +p[1], 0); return p[0] + '-' + p[1] + '-' + pad(e.getDate()); }
