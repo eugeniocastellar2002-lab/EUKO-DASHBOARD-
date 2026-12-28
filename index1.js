@@ -604,7 +604,7 @@ function tcHtml(id){const st=TC[id];st.bk=tcBuild(st).bk;
    +'<div class="tc-read" aria-live="polite">'+tcRead(id,-1)+'</div><div class="tc-svg">'+tcSvg(id)+'</div>'+(st.big?'<p class="tc-hint"><b>Arrastra</b> para moverte · <b>pellizca</b> o usa la <b>rueda</b> para acercar · doble toque para restablecer</p>':'')+tcLeg()+'</div>'}
 function trade(scope,o){
   o=o||{};const id='tc'+(++tcN);const n=new Date();
-  TC[id]={scope,tf:o.tf||'30D',label:o.label,sel:-1,wd:!!o.wd,keys:o.keys||null,big:!!o.big,fecha:false,ym:n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0'),v:null};
+  TC[id]={scope,tf:o.tf||'30D',label:o.label,sel:-1,wd:!!o.wd,keys:o.keys||null,big:!!o.big,fecha:!!o.fecha&&(o.tf==='MES'),ym:n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0'),v:null};
   return tcHtml(id);
 }
 function tcRedraw(id,full){const st=TC[id],root=document.querySelector('.tc[data-tc="'+id+'"]');if(!st||!root)return;
@@ -2154,11 +2154,13 @@ function applyHide(){
 }
 const SKINS={liquid:'Liquid Glass',noir:'Noir',marfil:'Marfil',mozta:'Mozta'};
 let TONE='';try{TONE=localStorage.getItem('euko-tone')||''}catch(e){}
-if(TONE!=='amoled'&&TONE!=='cielo')TONE='';
+if(TONE!=='amoled'&&TONE!=='cielo'&&TONE!=='gcolor')TONE='';
 const THEMES=[
   ['liquid-system','Sistema','Liquid Glass · claro u oscuro según tu dispositivo','liquid',''],
   ['liquid-dark','Liquid Glass','Cristal líquido · oscuro','liquid','dark'],
   ['liquid-light','Liquid Glass','Cristal líquido · claro','liquid','light'],
+  ['glass-dark','Glass Color','Cristal con color de fondo · oscuro','liquid','dark','gcolor'],
+  ['glass-light','Glass Color','Cristal con color de fondo · claro','liquid','light','gcolor'],
   ['noir','Noir','Plano oscuro · verde EUKO','noir'],
   ['marfil','Marfil','Plano claro · esmeralda','marfil'],
   ['mozta','Mozta','Negro puro · detalles violeta','mozta'],
@@ -2171,13 +2173,14 @@ function curTheme(){
   if(SKIN!=='liquid')return SKIN;
   let st=null;try{st=localStorage.getItem('euko-theme')}catch(e){}
   if(st!=='dark'&&st!=='light')return 'liquid-system';
-  return 'liquid-'+st;
+  return (TONE==='gcolor'?'glass-':'liquid-')+st;
 }
 function applySkin(){
   const r=document.documentElement;
   if(SKIN==='liquid')r.removeAttribute('data-skin');else r.setAttribute('data-skin',SKIN);
   if((SKIN==='noir'&&TONE==='amoled')||(SKIN==='marfil'&&TONE==='cielo'))r.setAttribute('data-tone',TONE);else r.removeAttribute('data-tone');
   r.removeAttribute('data-sys');
+  if(SKIN==='liquid'&&TONE==='gcolor')r.setAttribute('data-gc','1');else r.removeAttribute('data-gc');
   if(SKIN==='noir'||SKIN==='mozta')setTheme('dark');else if(SKIN==='marfil')setTheme('light');
   else{let t=null;try{t=localStorage.getItem('euko-theme')}catch(e){}
     if(t==='dark'||t==='light')setTheme(t);
