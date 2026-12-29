@@ -9,25 +9,23 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script>try{var t=localStorage.getItem('euko-theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){document.documentElement.setAttribute('data-theme','dark')}</script>
+<script>try{var t=localStorage.getItem('euko-theme');if(t!=='dark'&&t!=='light')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t)}catch(e){document.documentElement.setAttribute('data-theme','dark')}document.documentElement.className='js'</script>
 <link rel="stylesheet" href="style.css">
 </head>
-<body class="splash">
+<body>
+<script>document.body.className="splash"</script>
 <main class="app" id="app">
 
   <!-- MITAD SUPERIOR: marca -->
   <section class="top" id="top">
     <button id="themebtn" type="button" aria-label="Cambiar entre tema claro y oscuro"></button>
 
-    <div class="w w1" style="--d:.15s" aria-hidden="true"><span class="wi" style="--f:0s"><small>Beneficio</small><b class="up">+12.4%</b><svg viewBox="0 0 80 20" preserveAspectRatio="none"><path pathLength="1" d="M1 16 L14 11 L25 14 L38 6 L50 9 L63 3 L79 5"/></svg></span></div>
-    <div class="w w2" style="--d:.3s" aria-hidden="true"><span class="wi" style="--f:-2s"><small>Trades</small><span class="bars"><i></i><i></i><i></i><i></i><i></i></span></span></div>
-    <div class="w w3" style="--d:.45s" aria-hidden="true"><span class="wi" style="--f:-3.5s"><small>Acierto</small><svg class="ring" viewBox="0 0 36 36"><circle class="t" cx="18" cy="18" r="14"/><circle class="v" cx="18" cy="18" r="14"/></svg></span></div>
-    <div class="w w4" style="--d:.6s" aria-hidden="true"><span class="wi" style="--f:-1.2s"><small>Bankroll</small><b>$ 24.8k</b><svg viewBox="0 0 80 20" preserveAspectRatio="none"><path class="l" pathLength="1" d="M1 14 C12 4 20 18 32 10 S52 2 62 9 S74 8 79 4"/></svg></span></div>
 
     <div class="brand" id="brand" role="img" aria-label="EUKO Sport Trade">
       <svg class="mk" id="mk" viewBox="60 0 340 192" aria-hidden="true">
-        <defs><linearGradient id="mkg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfdcff"/></linearGradient></defs>
+        <defs><linearGradient id="mkg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfdcff"/></linearGradient><linearGradient id="sh" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="120" y2="70"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/><animateTransform attributeName="gradientTransform" type="translate" values="-120 0;420 0;420 0" keyTimes="0;.35;1" dur="7s" repeatCount="indefinite"/></linearGradient></defs>
         <path class="fill" d="M240.0 0.8L239.5 1.2 240.0 3.0 274.2 49.5 276.2 50.0 330.8 50.0 332.5 50.5 334.5 52.0 335.5 56.0 335.5 69.2 335.0 73.2 333.2 75.2 331.8 76.0 328.0 76.2 274.8 76.2 273.5 76.8 192.2 186.5 192.0 187.5 193.0 188.2 344.0 188.2 354.2 187.0 359.8 185.0 365.8 181.8 373.2 175.2 378.0 168.8 380.5 164.2 382.5 158.8 383.5 151.8 383.8 122.8 382.5 115.8 380.0 110.2 378.0 107.2 372.8 101.8 369.0 98.8 369.5 97.5 372.0 96.0 376.2 92.0 380.0 86.8 382.5 80.8 383.5 75.2 383.5 33.8 381.8 26.8 376.8 17.5 370.8 10.8 365.0 6.5 355.2 2.2 348.5 0.8ZM274.8 138.5L280.8 129.2 285.2 123.2 287.8 121.0 331.8 121.0 333.8 122.0 335.2 124.5 335.0 136.2 333.0 138.5 331.0 139.2 275.8 139.2ZM76.2 1.0L75.8 2.0 76.0 187.5 77.2 188.2 166.5 188.2 172.5 188.0 173.5 187.5 209.5 139.0 210.0 137.2 209.2 136.8 124.0 136.8 122.8 135.5 122.8 122.5 123.5 121.5 124.8 121.2 221.2 121.2 222.2 119.8 222.2 77.0 221.5 76.2 126.0 76.2 124.8 75.8 104.5 54.5 102.8 52.5 102.5 51.5 103.2 50.8 249.0 50.8 255.8 50.5 256.2 50.0 255.8 48.5 223.0 3.0 220.5 0.8 85.0 0.5Z"/>
+        <path class="shine" d="M240.0 0.8L239.5 1.2 240.0 3.0 274.2 49.5 276.2 50.0 330.8 50.0 332.5 50.5 334.5 52.0 335.5 56.0 335.5 69.2 335.0 73.2 333.2 75.2 331.8 76.0 328.0 76.2 274.8 76.2 273.5 76.8 192.2 186.5 192.0 187.5 193.0 188.2 344.0 188.2 354.2 187.0 359.8 185.0 365.8 181.8 373.2 175.2 378.0 168.8 380.5 164.2 382.5 158.8 383.5 151.8 383.8 122.8 382.5 115.8 380.0 110.2 378.0 107.2 372.8 101.8 369.0 98.8 369.5 97.5 372.0 96.0 376.2 92.0 380.0 86.8 382.5 80.8 383.5 75.2 383.5 33.8 381.8 26.8 376.8 17.5 370.8 10.8 365.0 6.5 355.2 2.2 348.5 0.8ZM274.8 138.5L280.8 129.2 285.2 123.2 287.8 121.0 331.8 121.0 333.8 122.0 335.2 124.5 335.0 136.2 333.0 138.5 331.0 139.2 275.8 139.2ZM76.2 1.0L75.8 2.0 76.0 187.5 77.2 188.2 166.5 188.2 172.5 188.0 173.5 187.5 209.5 139.0 210.0 137.2 209.2 136.8 124.0 136.8 122.8 135.5 122.8 122.5 123.5 121.5 124.8 121.2 221.2 121.2 222.2 119.8 222.2 77.0 221.5 76.2 126.0 76.2 124.8 75.8 104.5 54.5 102.8 52.5 102.5 51.5 103.2 50.8 249.0 50.8 255.8 50.5 256.2 50.0 255.8 48.5 223.0 3.0 220.5 0.8 85.0 0.5Z" fill-rule="evenodd" fill="url(#sh)"/>
         <path class="ss" pathLength="1" d="M240.0 0.8L239.5 1.2 240.0 3.0 274.2 49.5 276.2 50.0 330.8 50.0 332.5 50.5 334.5 52.0 335.5 56.0 335.5 69.2 335.0 73.2 333.2 75.2 331.8 76.0 328.0 76.2 274.8 76.2 273.5 76.8 192.2 186.5 192.0 187.5 193.0 188.2 344.0 188.2 354.2 187.0 359.8 185.0 365.8 181.8 373.2 175.2 378.0 168.8 380.5 164.2 382.5 158.8 383.5 151.8 383.8 122.8 382.5 115.8 380.0 110.2 378.0 107.2 372.8 101.8 369.0 98.8 369.5 97.5 372.0 96.0 376.2 92.0 380.0 86.8 382.5 80.8 383.5 75.2 383.5 33.8 381.8 26.8 376.8 17.5 370.8 10.8 365.0 6.5 355.2 2.2 348.5 0.8Z"/><path class="ss" pathLength="1" d="M274.8 138.5L280.8 129.2 285.2 123.2 287.8 121.0 331.8 121.0 333.8 122.0 335.2 124.5 335.0 136.2 333.0 138.5 331.0 139.2 275.8 139.2Z"/><path class="ss" pathLength="1" d="M76.2 1.0L75.8 2.0 76.0 187.5 77.2 188.2 166.5 188.2 172.5 188.0 173.5 187.5 209.5 139.0 210.0 137.2 209.2 136.8 124.0 136.8 122.8 135.5 122.8 122.5 123.5 121.5 124.8 121.2 221.2 121.2 222.2 119.8 222.2 77.0 221.5 76.2 126.0 76.2 124.8 75.8 104.5 54.5 102.8 52.5 102.5 51.5 103.2 50.8 249.0 50.8 255.8 50.5 256.2 50.0 255.8 48.5 223.0 3.0 220.5 0.8 85.0 0.5Z"/>
         <circle class="dot" id="dot1" r="5" cx="-20" cy="-20"/><circle class="dot" id="dot2" r="3.6" cx="-20" cy="-20"/>
       </svg>
@@ -45,6 +43,7 @@
 
   <!-- MITAD INFERIOR: hoja -->
   <section class="sheet" id="sheet" aria-label="Acceso a EUKO">
+    <div class="hello"><h1>Bienvenido de nuevo</h1><p>Ingresa para ver el panel de tus clientes y tus resultados.</p></div>
     <div class="sheet-in">
       <div class="seg" id="seg" role="tablist" data-on="0">
         <button type="button" role="tab" id="tab-in" aria-selected="true">Ingresar</button>
@@ -54,27 +53,30 @@
       <div class="views">
         <div class="view on" id="v-in">
           <form id="login-form" novalidate>
-            <div class="field" id="f-user">
+            <div class="field" id="f-user" style="--i:1">
               <span class="lead-i" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/></svg></span>
               <input id="user" name="username" type="text" placeholder="Usuario o correo" aria-label="Usuario o correo" autocomplete="username" autocapitalize="none" spellcheck="false">
               <span class="fmsg" aria-live="polite"></span>
             </div>
-            <div class="field" id="f-pass">
+            <div class="field" id="f-pass" style="--i:2">
               <span class="lead-i" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></span>
               <input id="pass" name="password" type="password" placeholder="Contraseña" aria-label="Contraseña" autocomplete="current-password">
               <button class="tail-i" id="eye" type="button" aria-label="Mostrar contraseña" aria-pressed="false"></button>
               <span class="fmsg" aria-live="polite"></span>
             </div>
-            <div class="row">
+            <div class="row" style="--i:3">
               <label class="chk"><input type="checkbox" id="remember"><span class="box"><svg class="i" viewBox="0 0 24 24" pathLength="1"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>Recordar mi usuario</label>
               <button type="button" class="link" id="forgot">¿Olvidaste tu contraseña?</button>
             </div>
-            <button class="login-button" id="btn" type="submit"><span class="lbl">Ingresar</span><span class="spin" aria-hidden="true"></span></button>
+            <button class="login-button" id="btn" style="--i:4" type="submit"><span class="lbl">Ingresar</span><span class="spin" aria-hidden="true"></span></button>
             <p class="message" id="msg" role="alert" aria-live="polite"></p>
           </form>
           <div id="gwrap">
-            <div class="divider">o</div>
-            <button class="gbutton" id="gbtn" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.1z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span class="lbl">Continuar con Google</span><span class="spin" aria-hidden="true"></span></button>
+            <div class="divider" style="--i:5">o</div>
+            <div class="soc" style="--i:6">
+            <button class="gbutton" id="gbtn" type="button"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.1z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span class="lbl">Google</span><span class="spin" aria-hidden="true"></span></button>
+            <button class="gbutton" id="abtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.2-2.8.8-3.5.8s-1.8-.8-3-.8c-1.5 0-3 .9-3.800 2.300-1.600 2.800-.4 7 1.200 9.300.8 1.100 1.700 2.400 2.900 2.300 1.200 0 1.600-.7 3-.7s1.800.7 3 .7 2-1.100 2.800-2.200c.9-1.300 1.200-2.500 1.300-2.600-.1 0-2.500-1-2.500-3.800ZM14.100 5.800c.6-.8 1.100-1.800.9-2.800-.9 0-2 .6-2.700 1.400-.6.700-1.100 1.800-.9 2.700 1 .1 2-.5 2.700-1.300Z"/></svg><span class="lbl">Apple</span></button>
+          </div>
           </div>
         </div>
 
@@ -172,6 +174,7 @@ try{var qs=new URLSearchParams(location.search).get('s');
   else if(qs==='salio')say('Cerraste sesión correctamente.','success');
   if(qs)history.replaceState(null,'',location.pathname)}catch(e){}
 function shake(){sheet.classList.remove('shake');void sheet.offsetWidth;sheet.classList.add('shake');setTimeout(function(){sheet.classList.remove('shake')},500)}
+user.addEventListener('blur',function(){var v=user.value.trim();if(v&&v.indexOf('@')>-1&&!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v))mark(user,true,'Ese correo no parece válido.')});
 [user,pass].forEach(function(el){el.addEventListener('input',function(){mark(el,false);mark(el===user?pass:user,false);if(msg.classList.contains('error')&&!lockT)say('')})});
 function setBusy(b){busy=b;btn.classList.toggle('loading',b);btn.disabled=b||!!lockT}
 $('#forgot').addEventListener('click',function(){say('Para restablecer tu acceso, comunícate con el administrador de EUKO.','success')});
@@ -189,7 +192,8 @@ var views={'in':$('#v-in'),req:$('#v-req'),key:kform};
 function setView(v){
   seg.setAttribute('data-on',v==='req'?'1':'0');seg.classList.toggle('off',v==='key');
   tabIn.setAttribute('aria-selected',v==='in');tabReq.setAttribute('aria-selected',v==='req');
-  Object.keys(views).forEach(function(k){var on=k===v;views[k].classList.toggle('on',on);views[k].setAttribute('aria-hidden',on?'false':'true')});
+  var ord={'in':0,req:1,key:2};
+  Object.keys(views).forEach(function(k){var on=k===v;views[k].classList.toggle('on',on);views[k].setAttribute('aria-hidden',on?'false':'true');views[k].setAttribute('data-pos',on?'0':(ord[k]<ord[v]?'l':'r'))});
 }
 tabIn.addEventListener('click',function(){if(!busy)setView('in')});
 tabReq.addEventListener('click',function(){if(!busy)setView('req')});
@@ -241,17 +245,19 @@ async function authenticate(username,password,rem){
 }
 
 /* transición de éxito: la hoja baja, el logo se centra y aparece “Acceso concedido” */
-function hideSheet(){sheet.style.marginBottom=-(sheet.offsetHeight+40)+'px'}
+var deskMQ=matchMedia('(min-width:900px) and (min-height:600px), (min-width:700px) and (max-height:599px)');
+function clearHide(){sheet.style.marginBottom='';sheet.style.marginRight=''}
+function hideSheet(){clearHide();if(deskMQ.matches)sheet.style.marginRight=-(sheet.offsetWidth+40)+'px';else sheet.style.marginBottom=-(sheet.offsetHeight+40)+'px'}
 function success(res){
   try{var n=Date.now();sessionStorage.setItem('euko-auth',JSON.stringify({name:res.name,t:n,a:n,cloud:!!res.cloud,email:res.email||''}))}catch(e){}
   try{if(!res.cloud){if(remember.checked)localStorage.setItem('euko-user',user.value.trim());else localStorage.removeItem('euko-user')}}catch(e){}
   say('');if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   hideSheet();body.classList.add('ok');
-  if(CONFIG.DASHBOARD_URL){$('#doneTxt').textContent='Entrando al panel…';setTimeout(function(){location.replace(CONFIG.DASHBOARD_URL)},1700)}
+  if(CONFIG.DASHBOARD_URL){$('#doneTxt').textContent='Entrando al panel…';setTimeout(function(){body.classList.add('leaving')},1650);setTimeout(function(){location.replace(CONFIG.DASHBOARD_URL)},2050)}
   else{$('#doneTxt').textContent='Así se verá al entrar. Aquí te llevaría a tu panel.';$('#again').hidden=false}
 }
 $('#again').addEventListener('click',function(){
-  body.classList.remove('ok');sheet.style.marginBottom='0';$('#again').hidden=true;setView('in');
+  body.classList.remove('ok');clearHide();$('#again').hidden=true;setView('in');
   pass.value='';pass.type='password';paintEye();say('');setTimeout(function(){pass.focus()},600);
 });
 
@@ -300,6 +306,7 @@ gbtn.addEventListener('click',async function(){
   }catch(err){var t=gError(err);if(t){say(t,'error');shake()}}
   gbtn.classList.remove('loading');gbtn.disabled=false;
 });
+$('#abtn').addEventListener('click',function(){if(busy||lockT)return;say('El ingreso con Apple aún no está disponible. Usa tu usuario o Google.','error')});
 $('#kback').addEventListener('click',function(){
   try{EUKOCloud.signOut()}catch(e){}
   gUser=null;setView('in');ksay('');say('');
@@ -325,16 +332,16 @@ kform.addEventListener('submit',async function(e){
 var mk=$('#mk'),eu=$('#eu'),sp=$('#sp'),strokes=[].slice.call(mk.querySelectorAll('.ss')),revealed=false,timers=[],raf=0;
 function later(f,ms){timers.push(setTimeout(f,ms))}
 function easeIO(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2}
-function fixSheet(){if(body.classList.contains('splash'))hideSheet()}
+function fixSheet(){if(body.classList.contains('splash')||body.classList.contains('ok'))hideSheet()}
 addEventListener('resize',fixSheet);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fixSheet);
 function showBrand(){mk.classList.add('filled');eu.classList.add('in');sp.classList.add('in')}
 function reveal(){
   if(revealed)return;revealed=true;timers.forEach(clearTimeout);cancelAnimationFrame(raf);showBrand();
-  body.classList.remove('splash');body.classList.add('ready');sheet.style.marginBottom='0';setBar('#05070d');
+  body.classList.remove('splash');body.classList.add('ready');clearHide();setBar('#05070d');
 }
 if(reduce||fromPanel){showBrand();revealed=true;body.classList.remove('splash');body.classList.add('ready')}
-else{
+else try{
   hideSheet();
   var lens=strokes.map(function(p){return p.getTotalLength()});
   var order=lens.map(function(l,i){return i}).sort(function(a,b){return lens[b]-lens[a]});
@@ -356,7 +363,18 @@ else{
   later(function(){sp.classList.add('in')},DELAY+DRAW+620);
   later(reveal,DELAY+DRAW+1750);
   body.addEventListener('pointerdown',function skip(){body.removeEventListener('pointerdown',skip);reveal()});
+}catch(err){reveal()}
+/* teclado móvil: el marco sigue al viewport visible para que nada quede tapado */
+var vv=window.visualViewport,root=document.documentElement;
+function fitVV(){
+  if(!vv)return;
+  root.style.setProperty('--vh',vv.height+'px');root.style.setProperty('--vt',vv.offsetTop+'px');
+  body.classList.toggle('kb',!deskMQ.matches&&vv.height<innerHeight*.78);
 }
+if(vv){vv.addEventListener('resize',fitVV);vv.addEventListener('scroll',fitVV);fitVV()}
+document.addEventListener('focusin',function(e){if(body.classList.contains('kb')&&e.target.scrollIntoView)setTimeout(function(){e.target.scrollIntoView({block:'center',behavior:'smooth'})},250)});
+/* seguro: pase lo que pase, a los 6 s el login es visible y usable */
+setTimeout(function(){if(!revealed){try{reveal()}catch(e){body.classList.remove('splash');body.classList.add('ready');clearHide()}}},6000);
 paintEye();
 })();
 </script>
