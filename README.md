@@ -1,3 +1,3 @@
 # EUKO-DASHBOARD-
 
-v2.3.3
+v2.6.2
